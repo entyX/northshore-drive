@@ -1,0 +1,37 @@
+/** The player on foot: movement and collision only, no rendering. Runs in Node for tests. */
+import { terrain } from './data.js';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const WALK = 2.1, RUN = 5.8, RADIUS = 0.32;
+
+export class Walker {
+  constructor(ground) { this.g = ground; this.spec = { L: 0.6, W: 0.6, mass: 80 }; this.x = this.y = this.z = this.h = 0; this.stop(); }
+  stop() { this.vx = this.vz = this.vy = 0; this.air = false; this.wade = 0; this.landed = 0; }
+  place(x, z, h = this.h, y) { this.stop(); this.x = x; this.z = z; this.h = h; this.y = this.g.height(x, z, y ?? terrain(this.g.w, x, z)); }
+  get speed() { return Math.hypot(this.vx, this.vz); }
+  /** mx, mz: wanted direction in the world, length 0 to 1. */
+  step(dt, { mx = 0, mz = 0, run = false, jump = false }) {
+    const wet = !this.air && this.g.kind(this.x, this.z, this.y) === 3; this.wade += ((wet ? 1 : 0) - this.wade) * Math.min(1, dt * 5);
+    const l = Math.hypot(mx, mz), top = (run ? RUN : WALK) * (1 - this.wade * 0.6), k = l > 1 ? 1 / l : 1, a = 1 - Math.exp(-dt * (this.air ? 1.5 : 11)); this.vx += (mx * k * top - this.vx) * a; this.vz += (mz * k * top - this.vz) * a;
+    if (l > 0.05) this.h += wrap(Math.atan2(mx, mz) - this.h) * Math.min(1, dt * 11); this.landed = 0;
+    if (jump && !this.air) { this.vy = 4.3; this.air = true; }
+    const n = Math.max(1, Math.ceil((this.speed * dt) / 0.12), Math.ceil(dt * 60)); for (let i = 0; i < n; i++) this.move(dt / n);
+  }
+  /** Railings, cliffs and the edge of the map stop a walker; a normal step or slope does not. */
+  open(x, z) {
+    const g = this.g, b = g.w.bounds; if (x < b[0] + 5 || x > b[2] - 5 || z < b[1] + 5 || z > b[3] - 5) return false;
+    if (g.onDeck(this.x, this.z, this.y, 0) && !g.onDeck(x, z, this.y, 0) && terrain(g.w, x, z) < this.y - 1) return false;
+    // Judge steepness over half a metre, so a kerb or a short ledge is a step and only a real bank is a wall.
+    const d = Math.hypot(x - this.x, z - this.z); if (this.air || d < 1e-5 || g.onDeck(x, z, this.y, 0)) return true;
+    const k = 0.5 / d; return g.height(this.x + (x - this.x) * k, this.z + (z - this.z) * k, this.y) - this.y < 0.65;
+  }
+  move(dt) {
+    let x = this.x + this.vx * dt, z = this.z + this.vz * dt;
+    if (!this.open(x, z)) { if (this.open(x, this.z)) { z = this.z; this.vz = 0; } else if (this.open(this.x, z)) { x = this.x; this.vx = 0; } else { x = this.x; z = this.z; this.vx = this.vz = 0; } }
+    let blocked = null; for (let i = 0; i < 4; i++) { const k = this.g.hit(x, z, RADIUS, this.y); blocked = k; if (!k) break; x += k[0] * (k[2] + 0.001); z += k[1] * (k[2] + 0.001); const v = this.vx * k[0] + this.vz * k[1]; if (v < 0) { this.vx -= k[0] * v; this.vz -= k[1] * v; } }
+    if (blocked || !this.open(x, z)) { x = this.x; z = this.z; this.vx = this.vz = 0; } this.x = x; this.z = z;
+    const t = this.g.height(x, z, this.y); if (this.air) { this.vy -= 9.81 * dt; this.y += this.vy * dt; if (this.y <= t && this.vy <= 0) { this.landed = -this.vy; this.y = t; this.vy = 0; this.air = false; } }
+    else if (this.y > t + 0.45) { this.air = true; this.vy = 0; } else this.y += clamp(t - this.y, -5 * dt, 5 * dt);
+  }
+  /** Traffic calls this on contact. The walker is moved aside and never hurt. */
+  bump(nx, nz, depth) { const x = this.x + nx * depth, z = this.z + nz * depth; if (!this.g.hit(x, z, RADIUS, this.y)) { this.x = x; this.z = z; } return 0; }
+}
