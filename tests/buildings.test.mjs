@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { prepare, near, far } from '../src/buildings.js'; import { terrain } from '../src/data.js'; import { LANDMARKS } from '../src/landmarks.js';
+import { prepare, near, far, spot } from '../src/buildings.js'; import { terrain } from '../src/data.js'; import { LANDMARKS } from '../src/landmarks.js';
 const raw = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), w = JSON.parse(raw('world.json')); w.buildings = JSON.parse(raw('buildings.json')); w.measured = JSON.parse(raw('measured.json')); const H = raw('height.bin'); w.H = new Uint16Array(H.buffer.slice(H.byteOffset, H.byteOffset + H.length)); w.measured.forEach((m, i) => { if (m && m[1]) w.buildings[i][1] = m[1]; }); prepare(w); // as the game loads it
 class Geo { constructor() { this.p = []; this.n = []; this.x = { color: [], bd: [], be: [] }; this.i = []; } get count() { return this.p.length / 3; } }
 const sample = w.buildings.map((_, i) => i).filter((i) => i % 23 === 0), build = (id) => { const B = new Geo(), T = new Geo(), F = new Geo(); near(B, T, [id], 0, 0); far(F, [id], 0, 0); return { B, T, F }; };
@@ -44,5 +44,5 @@ test('campus buildings on a slope have windows down to the ground and a door peo
   assert.ok(doors >= ids.length - 1, `${doors} of ${ids.length} have an entrance`);
 });
 test('every landmark entry matches a building and gives it windows', () => {
-  for (const [re, m] of LANDMARKS) { const ids = w.buildings.map((b, id) => [b, id]).filter(([b]) => b[3] >= 0 && re.test(w.names[b[3]] || '')).map((q) => q[1]); assert.ok(ids.length, `${re} matches nothing`); for (const id of ids) { const { T } = nearT(id); if (!m.mesh) assert.ok(quads(T, (s) => s === 30).length >= 12, `${re}: ${id} has few windows`); } }
+  for (const [re, m] of LANDMARKS) { const ids = w.buildings.map((b, id) => [b, id]).filter(([b]) => Array.isArray(re) ? spot(b[6], re) : b[3] >= 0 && re.test(w.names[b[3]] || '')).map((q) => q[1]); assert.ok(ids.length >= (Array.isArray(re) ? re.length : 1), `${re} matches ${ids.length}`); for (const id of ids) { const { T } = nearT(id); if (!m.mesh) assert.ok(quads(T, (s) => s === 30).length >= 12, `${re}: ${id} has few windows`); } }
 });
