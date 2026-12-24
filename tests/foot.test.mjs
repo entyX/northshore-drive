@@ -49,11 +49,15 @@ test('address arrivals are clear of walls and traffic lanes, and near the addres
   console.log('foot arrivals over 30 m from the building', far, '| kerb spots touching something', off); assert.deepEqual(bad, []); assert.ok(far <= 2, `${far} too far`); assert.ok(off <= 4, `${off} kerb spots blocked`);
 });
 test('rare cars have their own engine, source and published pace', () => {
-  const pad = { w: { bounds: [-1e6, -1e6, 1e6, 1e6] }, height: () => 0, onDeck: () => false, kind: () => 1, hit: () => null, decks: new Map() }, pace = { crestline: [5.5, 6.4], osprey: [2.5, 3.2], marlow: [7, 9.5] };
+  const pad = { w: { bounds: [-1e6, -1e6, 1e6, 1e6] }, height: () => 0, onDeck: () => false, kind: () => 1, hit: () => null, decks: new Map() }, pace = { crestline: [5.5, 6.4], osprey: [2.5, 3.2], marlow: [7, 9.5],
+    // Published figures, taken 10% either way. The last two have none, so theirs is a sensible range for the power and weight.
+    corolla14: [8.55, 10.5], impreza12: [7.56, 9.24], civic16: [7.83, 9.57], versa12: [8.55, 10.45], ranger10: [7.47, 9.13], outback18: [8.19, 10.01], crv17: [6.84, 8.36], model3: [4.77, 5.83], wrx18: [5.04, 6.16], m3: [3.69, 4.51], rx350: [7.11, 8.69], camaro16: [3.6, 4.4], corvette20: [2.61, 3.19], charger69: [5.49, 6.71], transit15: [9.54, 11.66], npr: [14, 19], schoolbus: [28, 38] };
+  // Sold with permanent all-wheel drive rather than a selectable 4WD.
+  const awd = ['impreza12', 'outback18', 'crv17', 'wrx18', 'rx350']; assert.deepEqual(Object.keys(pace).sort(), ALL_CARS.filter((c) => !CARS.includes(c)).map((c) => c.id).sort());
   for (const c of ALL_CARS.filter((c) => !CARS.includes(c))) {
     for (const o of CARS) for (const k of ['source', 'tq', 'ratios', 'mass']) assert.notDeepEqual(c[k], o[k], `${c.id} borrows ${k} from ${o.id}`);
-    const kw = Math.max(...c.tq.map(([n, m]) => (n * m) / 9549)); assert.ok(Math.abs(kw / c.power - 1) < 0.04, `${c.id} ${kw} kW`); assert.equal(c.ratios.length, c.gears); assert.equal(c.drivetrain, c.bias === 1 ? 'FWD' : c.bias === 0 ? 'RWD' : '4WD');
-    const s = new CarSim(pad); s.spec = c; let t = 0, roll = 0; while (s.vf < 26.82 && t < 30) { s.step(1 / 120, { throttle: 1, brake: 0, steer: 0, hand: false }); t += 1 / 120; if (!roll && s.z >= 0.3048) roll = t; }
+    const kw = Math.max(...c.tq.map(([n, m]) => (n * m) / 9549)); assert.ok(Math.abs(kw / c.power - 1) < 0.04, `${c.id} ${kw} kW`); assert.equal(c.ratios.length, c.gears); assert.equal(c.drivetrain, c.bias === 1 ? 'FWD' : c.bias === 0 ? 'RWD' : awd.includes(c.id) ? 'AWD' : '4WD');
+    const s = new CarSim(pad); s.spec = c; let t = 0, roll = 0; while (s.vf < 26.82 && t < 40) { s.step(1 / 120, { throttle: 1, brake: 0, steer: 0, hand: false }); t += 1 / 120; if (!roll && s.z >= 0.3048) roll = t; }
     const [lo, hi] = pace[c.id]; assert.ok(t - roll >= lo && t - roll <= hi, `${c.id} 0-60 ${t - roll}`);
   }
 });

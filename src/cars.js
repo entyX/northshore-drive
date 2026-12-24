@@ -4,6 +4,7 @@
  * pickup spots, and the swap between an instanced parked car and a real, drivable one.
  */
 import * as THREE from 'three';
+import { MORE_CARS } from './fleet.js';
 import { CARS, buildCar, simpleCar } from './vehicles.js';
 import { paintFor } from './traffic.js';
 import { CarSim } from './physics.js';
@@ -20,7 +21,7 @@ const heron = base('heron'), EXTRA = [
   { ...heron, id: 'marlow', maker: 'Ford', model: 'Mustang GT', year: 1966, name: 'Mustang GT', tier: 4, kind: 'Classic coupe', note: 'Long hood, soft springs, old tyres.', L: 4.61, W: 1.73, sill: 0.25, belt: 0.92, hood: 0.9, deck: 0.92, roof: 1.3, wb: 2.74, r: 0.33, g: [-1.6, -0.75, 0.0, 0.7], drivetrain: 'RWD', gears: 4, tq: [[600, 300], [1800, 385], [3200, 414], [4800, 334], [5200, 290]], idling: 600, stall: 1500, redline: 5200, ratios: [2.78, 1.93, 1.36, 1], final: 3, rratio: 2.78, shift: 0.6, ei: 0.16, rear: 1.05, cgf: 0.55, cg: 0.52, mass: 1309, power: 168, top: 52, mu: 0.82, color: '#6d2f4a', idle: 36,
     source: '225 hp at 4800 rpm and 305 lb-ft at 3200 rpm: cjponyparts.com, from its 1965 table. 2886 lb: auto-data.net 1966 hardtop. Wheelbase 108, length 181.6, width 68.2, height 51.2 in and 0-60 in 7.4 s: encycarpedia.com; a Motor Trend test of a 1966 GT is quoted at 9.5 s. Four-speed ratios are from a 1965 car. Estimates: final drive, reverse, weight split, centre of gravity, tyre grip, top speed, torque away from the peak.' },
 ];
-export const ALL_CARS = [...CARS, ...EXTRA.filter((e) => !CARS.some((c) => c.id === e.id))];
+export const ALL_CARS = [...CARS, ...MORE_CARS, ...EXTRA.filter((e) => !CARS.some((c) => c.id === e.id))];
 const TIER = { wren: 1, alder: 1, cascade: 2, hauler: 2, shuttle: 2, heron: 3, crestline: 3, osprey: 4, marlow: 4 };
 export const tierOf = (c) => c.tier ?? TIER[c.id] ?? (c.power / c.mass > 0.28 ? 4 : c.power / c.mass > 0.16 ? 3 : 2);
 export const specOf = (id) => ALL_CARS.find((c) => c.id === id) || CARS[0];

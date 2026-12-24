@@ -28,6 +28,7 @@ import { refusal } from './travel.js';
 import { Chase } from './chase.js';
 import { Drift } from './drift.js';
 import { Marks } from './marks.js';
+import { Damage } from './damage.js';
 
 /*
  * Events for rules and modes, via game.events.on(name, fn):
@@ -156,7 +157,7 @@ function frame(t) {
 }
 const drift = new Drift(events);
 function driveStep(dt, sim) {
-  sim.step(dt, input, wet); friends.collide(sim); if (save.mode === 'freeplay') { drift.best = save.slot.drift; hud.drift(drift.update(dt, sim, sim.impact) && drift.points > 30 ? drift : null); } save.slot.driven += sim.speed * dt; if (sim.impact > 1.5) { sound.thud(sim.impact); events.emit('collision', { speed: sim.impact, own: sim.blow || 0, car: player.car }); if (sim.impact > 9) toast('Hard hit. Press R to get back on the road'); } sim.impact = sim.blow = 0; sim.sub = sim.kind === 3 ? sim.sub + dt : 0; if (sim.sub > 2.5) { back(); toast('Pulled out of the water'); } if (sim.edge) { sim.edge = 0; toast('Edge of the map'); }
+  sim.step(dt, input, wet); friends.collide(sim); (player.car.damage ||= new Damage()).update(player.car.vis, sim); if (save.mode === 'freeplay') { drift.best = save.slot.drift; hud.drift(drift.update(dt, sim, sim.impact) && drift.points > 30 ? drift : null); } save.slot.driven += sim.speed * dt; if (sim.impact > 1.5) { sound.thud(sim.impact); events.emit('collision', { speed: sim.impact, own: sim.blow || 0, car: player.car }); if (sim.impact > 9) toast('Hard hit. Press R to get back on the road'); } sim.impact = sim.blow = 0; sim.sub = sim.kind === 3 ? sim.sub + dt : 0; if (sim.sub > 2.5) { back(); toast('Pulled out of the water'); } if (sim.edge) { sim.edge = 0; toast('Edge of the map'); }
 }
 function footfall() { const f = player.figure, k = Math.floor(f.phase * 2), W = player.walker; if (k !== footfall.k && W.speed > 0.8 && !W.air && sound.ctx) { const c = sound.ctx, s = c.createBufferSource(), q = c.createBiquadFilter(), v = c.createGain(), hard = ground.kind(W.x, W.z, W.y) !== 0; s.buffer = sound.noise; q.type = 'bandpass'; q.frequency.value = (hard ? 900 : 380) + Math.random() * 160; q.Q.value = 0.9; v.gain.setValueAtTime(0.05 + W.speed * 0.012, c.currentTime); v.gain.exponentialRampToValueAtTime(0.001, c.currentTime + (hard ? 0.06 : 0.11)); s.connect(q).connect(v).connect(sound.comp); s.start(0, Math.random()); s.stop(c.currentTime + 0.13); } footfall.k = k; }
 function carLights(v, driving) { const m = v.vis.mats; m.tail.emissiveIntensity = driving && v.sim.braking ? 3 : driving && lightsOn ? 0.9 : 0.1; m.head.emissiveIntensity = driving && lightsOn ? 3 : 0.15; }
