@@ -9,6 +9,7 @@ import { CARS, buildCar, ready } from './vehicles.js';
 import { crowdOf, liveryOf, pickParked } from './crowd.js';
 import { paintFor } from './traffic.js';
 import { CarSim } from './physics.js';
+import { restyle } from './restyle.js';
 import { terrain, surface } from './data.js';
 
 const base = (id) => CARS.find((c) => c.id === id) || CARS[0];
@@ -127,7 +128,7 @@ export class Fleet {
   /** Driver aids for every car, now and later. */
   setOptions(o) { this.options = o; for (const v of this.list) v.sim.setOptions(o); }
   add(spec, color, x, z, h, o = {}) {
-    const sim = new CarSim(this.ground); sim.spec = spec; sim.place(x, z, h, o.y ?? terrain(this.w, x, z)); const v = new Vehicle({ spec, color: color || spec.color, sim, ...o }); v.vis = buildCar({ ...spec, color: v.color }, this.env()); this.scene.add(v.vis.root); sim.setOptions(this.options); this.clear(v); this.list.push(v); this.park(v); this.pose(v); return v;
+    const sim = new CarSim(this.ground); sim.spec = spec; sim.place(x, z, h, o.y ?? terrain(this.w, x, z)); const v = new Vehicle({ spec, color: color || spec.color, sim, ...o }); v.vis = buildCar({ ...spec, color: v.color }, this.env()); restyle(v.vis.root); this.scene.add(v.vis.root); sim.setOptions(this.options); this.clear(v); this.list.push(v); this.park(v); this.pose(v); return v;
   }
   remove(v) { const i = this.list.indexOf(v); if (i < 0) return; this.list.splice(i, 1); this.unpark(v); this.scene.remove(v.vis.root); v.vis.dispose(); }
   repaint(v, color) { v.color = color; v.vis.mats.paint.color.set(color); }

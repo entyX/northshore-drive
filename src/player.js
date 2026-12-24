@@ -2,11 +2,12 @@
 import { Walker, touch } from './walker.js';
 import { Character } from './character.js';
 import { terrain } from './data.js';
+import { restyle } from './restyle.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
 const IN = 1.15, OUT = 0.95;
 
 export class Player {
-  constructor({ w, ground, fleet, scene, events, look }) { Object.assign(this, { w, ground, fleet, events }); this.walker = new Walker(ground); this.figure = new Character(look); scene.add(this.figure.root); this.state = 'walking'; this.car = null; this.k = 0; this.sole = 0.07; }
+  constructor({ w, ground, fleet, scene, events, look }) { Object.assign(this, { w, ground, fleet, events }); this.walker = new Walker(ground); this.figure = new Character(look); restyle(this.figure.root); scene.add(this.figure.root); this.state = 'walking'; this.car = null; this.k = 0; this.sole = 0.07; }
   /** Drawn roads lie a few centimetres above the ground the walker stands on. */
   sink(x, z, y) { return this.ground.kind(x, z, y) === 1 ? 0.01 : 0.07; }
   get driving() { return this.state === 'driving'; }

@@ -1,6 +1,7 @@
 /** Everything drawn over the 3D view while playing. */
 import * as THREE from 'three';
 import { terrain } from './data.js';
+import { Labels } from './labels.js';
 import { arrow, bay, friendArrow } from './maps.js';
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), v3 = new THREE.Vector3();
 const KEYS = {
@@ -14,14 +15,14 @@ export const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classL
 export const quiet = () => { clearTimeout(toast.t); $('#toast').classList.remove('on'); };
 
 export class Hud {
-  constructor(g) { this.g = g; this.t = 0; this.labels = []; this.mg = $('#mini canvas').getContext('2d'); this.street = ''; this.keys = ''; }
+  constructor(g) { this.g = g; this.t = 0; this.names = new Labels(g, $('#labels')); this.mg = $('#mini canvas').getContext('2d'); this.street = ''; this.keys = ''; }
   prompt(p) { const e = $('#prompt'), k = p ? p.key + p.text + (p.sub || '') : ''; if (k !== this.shown) { this.shown = k; e.hidden = !p; if (p) { e.querySelector('kbd').textContent = p.key; e.querySelector('em').textContent = p.text; e.querySelector('i').textContent = p.sub || ''; } } $('#hold u').style.transform = `scaleX(${p?.hold || 0})`; }
   drift(d) { const e = $('#drift'); if (!d) { if (!e.hidden) e.hidden = true; return; } e.hidden = false; e.querySelector('b').textContent = Math.round(d.points).toLocaleString('en-US'); e.querySelector('i').textContent = `x${d.mult}`; }
   hints(kind) { if (kind === this.keys) return; this.keys = kind; const u = $('#hints'); u.hidden = !kind; if (kind) u.replaceChildren(...kind.split(' ').flatMap((k) => KEYS[k]).map(([k, t]) => { const l = document.createElement('li'), d = document.createElement('div'), s = document.createElement('span'); for (const q of k.split(' ')) { const b = document.createElement('kbd'); b.textContent = q; d.append(b); } s.textContent = t; l.append(d, s); return l; })); }
   update(dt) {
     const { g } = this, b = g.player.body, driving = g.player.driving, S = g.settings; $('#dash').hidden = !driving; const pad = g.pad.used ? 'pad' : ''; this.hints(S.hints ? (driving ? `car${pad}${S.manual ? ` gears${pad}` : ''}` : `foot${pad}`) : ''); if (driving) { $('#mph').textContent = Math.round(b.speed * 2.237); $('#gear').textContent = b.rev || b.vf < -0.5 ? 'R' : b.speed < 0.3 && !g.input.throttle ? 'N' : b.gear; $('#rev i').style.transform = `scaleX(${b.rpm.toFixed(3)})`; }
     if ((this.t -= dt) > 0) return false; this.t = 0.05; const { w, roads } = g, n = roads.nearest(b.x, b.z, 7, 0, b.y), e = n && n.d < 24 ? w.edges[n.e] : null, nm = e && e[3] >= 0 ? w.names[e[3]] : '';
-    this.street = nm || (!e ? (driving ? 'Off road' : this.place(b)) : e[2] >= 6 ? (e[8] & 2 ? 'Parking lot' : driving ? 'Private road' : this.place(b)) : this.street); $('#street').hidden = !this.street; $('#street span').textContent = this.street; if (e) { $('#limit b').textContent = e[7]; $('#limit').classList.toggle('over', b.speed * 2.237 > e[7] + 5); } this.mini(b, driving); this.guide(b); this.place3d(); return true;
+    this.street = nm || (!e ? (driving ? 'Off road' : this.place(b)) : e[2] >= 6 ? (e[8] & 2 ? 'Parking lot' : driving ? 'Private road' : this.place(b)) : this.street); $('#street').hidden = !this.street; $('#street span').textContent = this.street; if (e) { $('#limit b').textContent = e[7]; $('#limit').classList.toggle('over', b.speed * 2.237 > e[7] + 5); } this.mini(b, driving); this.guide(b); this.names.place(); return true;
   }
   place(b) { let best = '', bd = 140; for (const p of this.g.w.pois) { const d = Math.hypot(p[2] - b.x, p[3] - b.z); if (d < bd) { bd = d; best = p[0]; } } return best; }
   mini(b, driving) {
@@ -37,10 +38,6 @@ export class Hud {
     const H = (i) => Math.atan2(p[i + 2] - p[i], p[i + 3] - p[i + 1]); let run = -Math.hypot(b.x - p[bi], b.z - p[bi + 1]), turn = 0, at = left; for (let i = bi; i + 5 < p.length && run < 1500; i += 2) { run += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (Math.hypot(p[i + 4] - p[i + 2], p[i + 5] - p[i + 3]) < 0.5) continue; let j = i + 2, q = 0; while (j + 5 < p.length && q < 14) { q += Math.hypot(p[j + 2] - p[j], p[j + 3] - p[j + 1]); j += 2; } const d = wrap(H(Math.min(j, p.length - 4)) - H(i)); if (Math.abs(d) > 0.75) { turn = d; at = Math.max(0, run); break; } }
     $('#g-arrow').textContent = !turn ? '↑' : Math.abs(turn) > 2.4 ? '↶' : turn > 0 ? '←' : '→'; $('#g-name').textContent = r.name; const f = (m) => (m < 300 ? `${Math.max(50, Math.round((m * 3.28) / 50) * 50)} ft` : `${(m / 1609.3).toFixed(1)} mi`); $('#g-dist').textContent = turn ? `${turn > 0 ? 'Left' : 'Right'} in ${f(at)}, ${f(left)} to go` : `${f(left)} to go`;
   }
-  place3d() {
-    const { cam, w, settings: S, cams, player } = this.g, near = [], used = []; let i = 0; if (S.labels && !(player.driving && cams.car === 3)) for (const p of w.pois) { const d = Math.hypot(p[2] - cam.position.x, p[3] - cam.position.z), R = p[1] === 'campus' || p[1] === 'school' ? 320 : p[1] === 'building' ? 130 : 150; if (d < R && d > 9) near.push([d * (R > 200 ? 0.6 : 1), p]); } near.sort((a, b) => a[0] - b[0]);
-    for (const [, p] of near.slice(0, 30)) { if (i >= 12) break; p.y ??= terrain(w, p[2], p[3]); v3.set(p[2], p.y + p[4] + 3, p[3]).project(cam); if (v3.z > 1 || v3.z < 0 || Math.abs(v3.x) > 0.96 || Math.abs(v3.y) > 0.8) continue; const x = ((v3.x + 1) / 2) * innerWidth, y = ((1 - v3.y) / 2) * innerHeight; if (S.hints && x < 300 && y < 270 || used.some((u) => Math.abs(u[0] - x) < 130 && Math.abs(u[1] - y) < 26)) continue; used.push([x, y]); let el = this.labels[i]; if (!el) { el = this.labels[i] = document.createElement('div'); $('#labels').append(el); } el.hidden = false; el.className = p[1]; if (el.textContent !== p[0]) el.textContent = p[0]; el._p = p; i++; } for (; i < this.labels.length; i++) this.labels[i].hidden = true;
-  }
-  moveLabels() { const cam = this.g.cam; for (const el of this.labels) if (!el.hidden) { const p = el._p; v3.set(p[2], p.y + p[4] + 3, p[3]).project(cam); el.style.transform = `translate(${((v3.x + 1) / 2) * innerWidth}px,${((1 - v3.y) / 2) * innerHeight}px) translate(-50%,-100%)`; } }
-  hideLabels() { for (const e of this.labels) e.hidden = true; }
+  moveLabels() { this.names.move(); }
+  hideLabels() { this.names.hide(); }
 }

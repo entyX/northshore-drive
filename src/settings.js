@@ -19,8 +19,8 @@ export const STARTS = [
 ];
 STARTS[0].bay = true;
 export const HELPS = { off: 'Off', light: 'Light', full: 'Full' };
-const FIRST = { name: '', start: 0, time: 'day', quality: 'high', look: 'natural', shadows: true, trees: true, traffic: 1, view: 1, scale: 1, auto: true, labels: true, hints: true, fps: true, sound: 0.6, mouse: 1, detail: true, help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true };
-const CHOICE = { time: TIMES, quality: QUALITY, look: LOOKS, help: HELPS }, RANGE = { traffic: [0, 2], view: [0.4, 1.6], scale: [0.5, 1.5], sound: [0, 1], mouse: [0.3, 2.5] };
+const FIRST = { name: '', start: 0, time: 'day', quality: 'high', look: 'natural', shadows: true, trees: true, traffic: 1, people: 1, view: 1, scale: 1, auto: true, labels: true, hints: true, fps: true, sound: 0.6, mouse: 1, detail: true, help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true };
+const CHOICE = { time: TIMES, quality: QUALITY, look: LOOKS, help: HELPS }, RANGE = { traffic: [0, 2], people: [0, 1.5], view: [0.4, 1.6], scale: [0.5, 1.5], sound: [0, 1], mouse: [0.3, 2.5] };
 /** Stored settings, with anything unusable replaced by the default. The v1.0 car choice stays, because save.js upgrades it. */
 export function cleanSettings(v) {
   const o = { ...FIRST }; if (!v || typeof v !== 'object') return o; for (const k of ['car', 'paint']) if (typeof v[k] === 'string') o[k] = v[k];

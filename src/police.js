@@ -88,11 +88,12 @@ export class Police {
     const s = u.sim, law = this.law, skill = SKILL[stars], d = Math.hypot(p.x - s.x, p.z - s.z); u.lights = u.mode !== 'return'; if (u.mode === 'block') { u.inp.throttle = u.inp.steer = 0; u.inp.brake = 0; u.inp.hand = true; s.step(dt, u.inp, wet); const past = Math.cos(Math.atan2(s.x - p.x, s.z - p.z) - p.h) < -0.2 && d > 12 && p.speed > 3; if (past || !law.seen || u.age > 45) { u.mode = 'pursue'; u.age = 0; } return; }
     if (u.mode === 'return') { if (u.path.length < 2 || u.i >= u.path.length - 3) { const a = Math.atan2(s.x - p.x, s.z - p.z) + (this.random() - 0.5) * 1.6; this.plan(u, s.x + Math.sin(a) * 500, s.z + Math.cos(a) * 500); } u.along(dt, 13, wet); return; }
     let block = 1e9; for (const o of this.units) if (o !== u) { const dx = o.sim.x - s.x, dz = o.sim.z - s.z, f = dx * Math.sin(s.h) + dz * Math.cos(s.h), r = Math.abs(dx * Math.cos(s.h) - dz * Math.sin(s.h)); if (f > 0 && f < 6 + s.speed && r < 1.9) block = Math.min(block, Math.max(0, o.sim.vf) + (f - 7) * 0.8); }
-    u.idle = s.speed < 1 && d > 40 ? (u.idle || 0) + dt : 0; if (u.idle > 2.5) block = 1e9; // two units nose to nose: one of them has to push on
+    u.idle = s.speed < 1 && d > 40 ? (u.idle || 0) + dt : 0; if (u.idle > 2.5) block = 1e9; block = Math.min(block, this.ease?.(s, u) ?? 1e9); // near crowds and schools they ease off, whatever the player does
+    // two units nose to nose: one of them has to push on
     const top = (s.spec.top - 2) * skill, seen = law.seen, T = this.tracks, goal = seen ? p : law.last || p;
     if (seen && d < 32 && (d < 14 || law.sight(s.x, s.z, p.x, p.z))) { // close: take a place around the car
       const fx = Math.sin(p.h), fz = Math.cos(p.h), slow = p.speed < 4 && stars > 1, q = stars <= 1 ? [-9 - 6.5 * u.slot, 0] : stars === 2 ? [-5.6 - 7 * u.slot, 0] : SLOTS[u.slot] || [-24, 0];
-      if (p.onFoot) { const gap = d - 6.5 - 2.5 * u.slot; u.aim(dt, p.x, p.z, gap < 0 ? 0 : Math.min(11, p.speed + gap * 0.5, Math.sqrt(8 * gap)), wet); return; }
+      if (p.onFoot) { const gap = d - 6.5 - 2.5 * u.slot; u.aim(dt, p.x, p.z, gap < 0 ? 0 : Math.min(11, block, p.speed + gap * 0.5, Math.sqrt(8 * gap)), wet); return; }
       if (slow) { // stopped: take the nearest free place around the car
         const free = AROUND.map(([f, l], i) => ({ i, x: p.x + fx * f + fz * l, z: p.z + fz * f - fx * l })).filter((o) => !this.units.some((v) => v !== u && v.place === o.i)).map((o) => ({ ...o, d: Math.hypot(o.x - s.x, o.z - s.z) + (o.i === u.place ? -2 : 0) + (o.i > 3 ? 12 : 0) })).sort((m, n) => m.d - n.d)[0];
         u.place = free?.i; const e = free ? Math.hypot(free.x - s.x, free.z - s.z) : 0; if (!free || e < 1.6 || d < 5.2 && s.speed < 2) u.aim(dt, s.x + Math.sin(s.h) * 9, s.z + Math.cos(s.h) * 9, 0, wet); else u.aim(dt, free.x, free.z, Math.min(clamp(e * 0.6, 1.8, 9), Math.max(0, block - 0)), wet); u.path = []; return;

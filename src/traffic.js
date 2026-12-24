@@ -331,10 +331,11 @@ export class Traffic {
   /** Metres of clear road before this car's body, following its own path, would touch another. */
   gap(c, look) {
     let best = look; const R = c.hl + c.hw;
-    for (const o of this.near(c, look + c.hl)) {
+    for (const o of c.wait > 15 || !this.giving?.length ? this.near(c, look + c.hl) : [...this.near(c, look + c.hl), ...this.giving.filter((q) => Math.hypot(q.x - c.x, q.z - c.z) < look + 12 && Math.abs(q.y - c.y) < 3)]) {
       const B = [o.x, o.z, o.h], r = R + o.hl + o.hw; let d = 0;
       while (d < best) { const p = d ? this.ahead(c, d) : [c.x, c.z, c.h], m = Math.hypot(p[0] - o.x, p[1] - o.z); if (m < r && touch(p, c.hl, c.hw + 0.12, B, o.hl, o.hw)) break; d += Math.max(0.5, m - r); }
       // touching already: only driving apart helps
+      if (o.give && d < Math.max(1, c.v * c.v / 6.5)) continue; // too close to stop gently
       if (d >= best || this.apart(c, d, o)) continue; if (d === 0) { const p = this.ahead(c, 1.5); if (Math.hypot(p[0] - o.x, p[1] - o.z) > Math.hypot(c.x - o.x, c.z - o.z) + 0.1) continue; }
       best = d; c.blk = o;
     }
@@ -354,6 +355,7 @@ export class Traffic {
   update(dt, player, focus) {
     this.player = player; const solid = (p) => ({ x: p.x, y: p.y, z: p.z, h: p.h, hl: p.spec.L / 2, hw: p.spec.W / 2, v: 0, id: 1e9, still: true, car: p }); // parked cars, and police cars that have stopped
     this.still = [...(this.obstacles || []), ...(this.sirens || []).filter((p) => !this.obstacles?.includes(p) && p !== player)].filter((p) => Math.abs(p.x - focus.x) < 470 && Math.abs(p.z - focus.z) < 470).map((p) => { const o = solid(p); if (Math.abs(p.speed ?? 0) > 1) { o.v = Math.abs(p.speed); o.still = false; } return o; });
+    this.giving = []; for (const p of this.walkers || []) { if (Math.abs(p.x - focus.x) > 470 || Math.abs(p.z - focus.z) > 470) continue; if (p.crossing) this.still.push({ x: p.x, y: p.y, z: p.z, h: p.h, hl: 0.5 + p.speed * 0.6, hw: 0.45, v: 0, id: 1e9, still: false }); else if (p.waiting && p.at.light === null && !this.giving.some((o) => o.at === p.at)) this.giving.push({ at: p.at, x: p.at.x, y: p.at.y, z: p.at.z, h: p.at.h, hl: 0.9, hw: p.at.hw, v: 0, id: 1e9, still: false, give: true }); } // people on the road, and crossings where someone waits
     this.t += dt; const P = this.list, px = focus.x, pz = focus.z; if (this.on && P.length < this.max) this.spawn(px, pz, P.length < this.max * 0.6 && this.t < 3); while (P.length > (this.on ? this.max : 0)) P.pop();
     this.zip();
     for (let i = P.length - 1; i >= 0; i--) {
@@ -382,7 +384,7 @@ export class Traffic {
         let s = c.v * dt; while (s > 0) { if (c.arc) { const r = (1 - c.arc.t) * c.arc.l; if (s < r) { c.arc.t += s / c.arc.l; break; } s -= r; c.past = c.legs.shift(); const g = c.legs[0]; c.arc = null; c.e = g.e; c.dir = g.dir; c.L = g.L; c.s = g.in; if (g.slide) { c.past.slid = c.nudge; c.nudge -= g.slide; c.aim ??= 0; } } else { const g = c.legs[0], r = g.len - g.cut - c.s; if (s < r) { c.s += s; break; } if (!g.arc) { c.s = g.len; c.v = 0; c.dead = this.hidden(c, d2) || this.leaving(c); break; } s -= r; c.s = g.len - g.cut; c.arc = { ...g.arc, t: 0 }; } }
       }
       const fx = Math.sin(c.h), fz = Math.cos(c.h), [nx, nz, nh] = this.ahead(c, 0);
-      c.x = nx; c.z = nz; c.h += wrap(nh - c.h) * Math.min(1, dt * 9, c.aim === null ? 1 : Math.min(dt * 4, c.v * dt * 0.8)); const y = this.ground.height(c.x, c.z, c.y); c.y += (y - c.y) * Math.min(1, dt * 16); const f = this.ground.height(c.x + fx * 1.5, c.z + fz * 1.5, c.y), r = this.ground.height(c.x - fx * 1.5, c.z - fz * 1.5, c.y); if (Math.abs(f - r) < 1.5) c.p = Math.atan2(f - r, 3);
+      c.x = nx; c.z = nz; const was = c.h; c.h += wrap(nh - c.h) * Math.min(1, dt * 9, c.aim === null ? 1 : Math.min(dt * 4, c.v * dt * 0.8)); c.r = wrap(c.h - was) / dt; const y = this.ground.height(c.x, c.z, c.y); c.y += (y - c.y) * Math.min(1, dt * 16); const f = this.ground.height(c.x + fx * 1.5, c.z + fz * 1.5, c.y), r = this.ground.height(c.x - fx * 1.5, c.z - fz * 1.5, c.y); if (Math.abs(f - r) < 1.5) c.p = Math.atan2(f - r, 3);
     }
     if (player) this.collide(player);
   }
