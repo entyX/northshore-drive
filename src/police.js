@@ -46,8 +46,8 @@ export class Driver {
 }
 
 export class Police {
-  constructor({ world, roads, ground, law, events, traffic, random = Math.random }) { Object.assign(this, { w: world, roads, ground, law, events, traffic, random }); this.units = []; this.trail = []; this.id = 0; this.clock = 0; this.routeAt = 0; this.blockAt = 0; this.spikes = null; }
-  clear() { this.units = []; this.trail = []; this.spikes = null; for (const c of this.traffic?.list || []) c.police = null; }
+  constructor({ world, roads, ground, law, events, traffic, random = Math.random }) { Object.assign(this, { w: world, roads, ground, law, events, traffic, random }); this.units = []; this.trail = []; this.tracks = []; this.id = 0; this.clock = 0; this.routeAt = 0; this.blockAt = 0; this.spikes = null; }
+  clear() { this.units = []; this.trail = []; this.tracks = []; this.spikes = null; for (const c of this.traffic?.list || []) c.police = null; }
   /** Everyone who can see the player: pursuit units and patrol cars still in traffic. */
   get officers() { const o = this.units.map((u) => u.sim); for (const c of this.traffic?.list || []) if (c.police) o.push(c); return o; }
   get chasing() { return this.units.filter((u) => u.mode !== 'return'); }
@@ -69,7 +69,7 @@ export class Police {
 
   update(dt, p, { wet = false } = {}) {
     this.clock += dt; const law = this.law, stars = law.stars, last = this.trail[this.trail.length - 1]; if (!law.on) { if (this.units.length || this.spikes) this.clear(); return; }
-    if (!last || Math.hypot(p.x - last[0], p.z - last[1]) > 4) { this.trail.push([p.x, p.z, Math.max(9, p.speed * 1.15)]); if (this.trail.length > 90) this.trail.shift(); }
+    if (!last || Math.hypot(p.x - last[0], p.z - last[1]) > 4) { this.trail.push([p.x, p.z]); if (this.trail.length > 110) this.trail.shift(); this.tracks = smoothPath(this.trail.flat(), 0, 1); }
     this.patrols(p); const active = this.chasing;
     if (stars) { if (active.length < WANT[stars] && this.clock > (this.next || 0)) { this.next = this.clock + (active.length ? 2.5 : 0.5); const spot = law.last || p, near = (this.traffic?.list || []).filter((c) => c.police && Math.hypot(c.x - spot.x, c.z - spot.z) < 260).sort((a, b) => Math.hypot(a.x - spot.x, a.z - spot.z) - Math.hypot(b.x - spot.x, b.z - spot.z))[0]; const u = near ? this.dispatch(near) : this.units.find((v) => v.mode === 'return') || this.spawn(p, spot); if (u) { u.mode = 'pursue'; u.age = 0; if (active.length === 0) this.say('Unit responding'); } } if (stars >= 3 && law.seen && !p.onFoot && this.clock > this.blockAt) this.roadblock(p, stars); }
     else for (const u of active) { u.mode = 'return'; u.path = []; }
@@ -86,7 +86,7 @@ export class Police {
     if (u.mode === 'return') { if (u.path.length < 2 || u.i >= u.path.length - 3) { const a = Math.atan2(s.x - p.x, s.z - p.z) + (this.random() - 0.5) * 1.6; this.plan(u, s.x + Math.sin(a) * 500, s.z + Math.cos(a) * 500); } u.along(dt, 13, wet); return; }
     let block = 1e9; for (const o of this.units) if (o !== u) { const dx = o.sim.x - s.x, dz = o.sim.z - s.z, f = dx * Math.sin(s.h) + dz * Math.cos(s.h), r = Math.abs(dx * Math.cos(s.h) - dz * Math.sin(s.h)); if (f > 0 && f < 6 + s.speed && r < 1.9) block = Math.min(block, Math.max(0, o.sim.vf) + (f - 7) * 0.8); }
     u.idle = s.speed < 1 && d > 40 ? (u.idle || 0) + dt : 0; if (u.idle > 2.5) block = 1e9; // two units nose to nose: one of them has to push on
-    const top = (s.spec.top - 2) * skill, seen = law.seen, T = this.trail, goal = seen ? p : law.last || p;
+    const top = (s.spec.top - 2) * skill, seen = law.seen, T = this.tracks, goal = seen ? p : law.last || p;
     if (seen && d < 32 && (d < 14 || law.sight(s.x, s.z, p.x, p.z))) { // close: take a place around the car
       const fx = Math.sin(p.h), fz = Math.cos(p.h), slow = p.speed < 4 && stars > 1, q = stars <= 1 ? [-9 - 6.5 * u.slot, 0] : stars === 2 ? [-5.6 - 7 * u.slot, 0] : SLOTS[u.slot] || [-24, 0];
       if (p.onFoot) { u.aim(dt, p.x, p.z, d < 8 + 2 * u.slot ? 0 : Math.min(9, d * 0.6), wet); return; }
@@ -99,7 +99,7 @@ export class Police {
       if (q[0] < 0 && ahead < 0.5 && p.speed < 1) v = 0; if (side < 1.5 && Math.abs(ahead) < 1.2 && p.speed < 1) v = 0;
       u.aim(dt, tx + fx * lead, tz + fz * lead, Math.min(v, block), wet); u.path = []; return;
     }
-    if (seen || law.unseen < 3) { let b = -1, bd = 26 * 26; for (let i = T.length - 1; i >= 0; i--) { const e = (T[i][0] - s.x) ** 2 + (T[i][1] - s.z) ** 2; if (e < bd) { bd = e; b = i; } } if (b >= 0 && b < T.length - 1) { u.path = T.slice(b); u.i = 0; u.along(dt, Math.min(top, p.speed + 5 + d * 0.12, block), wet); u.planAt = 0; return; } }
+    if (seen || law.unseen < 3) { let b = -1, bd = 26 * 26; for (let i = T.length - 1; i >= 0; i--) { const e = (T[i][0] - s.x) ** 2 + (T[i][1] - s.z) ** 2; if (e < bd) { bd = e; b = i; } } if (b >= 0 && b < T.length - 1) { u.path = T.slice(b); u.i = 0; u.along(dt, Math.min(top, p.speed + 6 + d * 0.16, block), wet); u.planAt = 0; return; } }
     if (!u.path.length || this.clock > (u.planAt || 0) && (seen || !u.search) || u.i >= u.path.length - 3) { if (!seen && Math.hypot(goal.x - s.x, goal.z - s.z) < 60 || u.search) { const a = this.random() * 6.283, r = Math.max(50, law.area) * Math.sqrt(this.random()); if (this.plan(u, goal.x + Math.sin(a) * r, goal.z + Math.cos(a) * r)) u.search = true; } else this.plan(u, goal.x, goal.z); } if (seen) u.search = false;
     u.along(dt, Math.min(u.search ? 15 : top, block), wet);
   }
