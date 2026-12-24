@@ -7,7 +7,7 @@ export function restyle(root) {
     m.onBeforeCompile = (s, r) => { was?.call(m, s, r); s.uniforms.uLook = U.uLook; if (!s.fragmentShader.includes(LOOK)) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`);
       // Model: pale clay with a hint of the colour. Blueprint: dark blue with a soft glow. Both without reflections.
       s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat ink_=clamp(dot(diffuseColor.rgb,vec3(.3,.6,.1))*1.4,0.,1.);if(uLook>1.5)diffuseColor.rgb=vec3(.02,.1,.17);else if(uLook>.5)diffuseColor.rgb=mix(vec3(.75,.74,.71),diffuseColor.rgb,.2);')
-        .replace('#include <opaque_fragment>', 'if(uLook>.5){outgoingLight=totalDiffuse+totalEmissiveRadiance*(uLook>1.5?.35:.6);if(uLook>1.5)outgoingLight+=mix(vec3(.01,.05,.08),vec3(.05,.27,.38),ink_)*(.35+.65*pow(1.-abs(normalize(normal).z),1.5));}\n#include <opaque_fragment>'); };
+        .replace('#include <opaque_fragment>', `if(uLook>.5){outgoingLight=${m.isMeshLambertMaterial ? '(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)' : 'totalDiffuse'}+totalEmissiveRadiance*(uLook>1.5?.35:.6);if(uLook>1.5)outgoingLight+=mix(vec3(.01,.05,.08),vec3(.05,.27,.38),ink_)*(.35+.65*pow(1.-abs(normalize(normal).z),1.5));}\n#include <opaque_fragment>`); };
     m.customProgramCacheKey = () => `${key()}restyled`; m.needsUpdate = true;
   } }); return root;
 }

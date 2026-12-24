@@ -92,6 +92,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/physics.js`, `src/vehicles.js`, `src/traffic.js` driving, cars, traffic, signals, routing
 - `src/player.js`, `src/walker.js`, `src/character.js`, `src/camera.js` walking, getting in and out, the figure, cameras
 - `src/people.js`, `src/walkers.js`, `src/footpaths.js`, `src/life.js` people on foot and on bikes, how they are drawn, where they walk, benches, tables and crows
+- `scripts/guides.mjs`, `src/guide-signs.js`, `src/guides.js` freeway exit signs, ramp signs and route shields from mapped destinations
 - `src/bodies.js`, `src/fleet.js`, `src/damage.js`, `src/crowd.js` car shapes, the larger fleet, dents, drawing many cars at once
 - `src/cars.js`, `src/garage.js`, `src/theft.js`, `src/interact.js` which cars exist, the garage, opening parked cars
 - `src/address.js`, `src/arrive.js`, `src/travel.js` address search, safe places to arrive, when travel is allowed

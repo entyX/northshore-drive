@@ -1,5 +1,6 @@
 // Collision and breakaway state for everything that stands beside a road.
 import { terrain } from './data.js';
+import { GUIDE, panelSize } from './guide-signs.js';
 
 // radius m, height m, mass kg, speed m/s at which the base shears off
 const SPEC = { lamp: [0.1, 7.4, 110, 5], stop: [0.05, 2.9, 14, 1.5], yield: [0.05, 2.9, 14, 1.5], sign: [0.05, 3, 16, 1.5], blade: [0.05, 3.1, 12, 1.5], bus: [0.06, 2.9, 30, 2.5], pole: [0.18, 6.4, 420, 13] };
@@ -8,8 +9,11 @@ const CELL = 10;
 export class Furniture {
   constructor(w) {
     this.w = w; this.cells = new Map(); this.items = new Map(); this.fallen = new Map(); this.listeners = [];
-    const add = (kind, list) => list?.forEach((s, id) => { if (kind === 'blade' && !s[6]) return; const [r, h, mass, breakAt] = SPEC[kind], o = { kind, id, x: s[0] / 10, z: s[1] / 10, r, h: kind === 'lamp' ? (h * (s[4] || 10)) / 10 : h, mass, breakAt, broken: false }, k = Math.floor(o.x / CELL) * 65536 + Math.floor(o.z / CELL); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = [])); c.push(o); this.items.set(`${kind}${id}`, o); });
+    const put = (o) => { const k = Math.floor(o.x / CELL) * 65536 + Math.floor(o.z / CELL); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = [])); c.push(o); this.items.set(`${o.kind}${o.id}`, o); };
+    const add = (kind, list) => list?.forEach((s, id) => { if (kind === 'blade' && !s[6]) return; const [r, h, mass, breakAt] = SPEC[kind], o = { kind, id, x: s[0] / 10, z: s[1] / 10, r, h: kind === 'lamp' ? (h * (s[4] || 10)) / 10 : h, mass, breakAt, broken: false }; put(o); });
     add('lamp', w.lamps); add('stop', w.stops); add('yield', w.yields); add('sign', w.signs); add('blade', w.blades); add('bus', w.bus); add('pole', w.poles);
+    // guide signs: gantry posts stop any car, signs on two legs give way at speed, shields snap like other small signs
+    (w.guides || []).forEach((s, i) => { const h = s[2] / 100, legs = s[3] === GUIDE.SIDE ? [-0.3, 0.3].map((k) => k * panelSize(s[6][0], s[3]).w) : [0], [r, high, mass, breakAt] = [[0.3, 8, 900, 1e9], [0.08, 3.6, 60, 6], SPEC.sign, SPEC.sign][s[3]]; legs.forEach((l, k) => put({ kind: 'guide', id: i * 2 + k, guide: i, x: s[0] / 10 + Math.cos(h) * l, z: s[1] / 10 - Math.sin(h) * l, r, h: high, mass, breakAt, broken: false })); });
   }
   /** Deepest standing object touching a circle: [nx, nz, depth, item], or null. The normal points away from the object. */
   hit(x, z, r, y) {

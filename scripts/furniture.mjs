@@ -1,6 +1,7 @@
 // Everything that stands beside a road: signals, signs, lamps, bus stops, street name blades.
 // One placement function (spot + search) decides where each may stand, using exact distances.
 import { SIGN } from '../src/signs.js';
+import { planGuides } from './guides.mjs';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const dm = (v) => Math.round(v * 10), h100 = (a) => Math.round(wrap(a) * 100);
@@ -262,5 +263,8 @@ export function furnish({ edges, nodes, features, extra, relations, project, inW
   log('signs', JSON.stringify(kinds), 'stops', stops.length, 'all-way', stops.filter((s) => s[5]).length, 'yields', yields.length, 'blades', blades.length);
   log('lamps', mapped, 'mapped', lampsMoved, 'moved +', lamps.length - mapped, 'generated | bus', bus.length, '| cars removed from lanes', towed, '| no room', JSON.stringify(lost));
   const control2 = [...ctl].map(([k, c]) => [k >> 1, k & 1 ? 1 : -1, c.kind, dm(c.back), c.j ?? -1, c.phase ?? 0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  return { lamps, stops, yields, signs, blades, bus, poles, control: control2, junctions: junctions.map((J) => [dm(J.x), dm(J.z), J.kind, J.green, J.yellow, J.red, J.offset, J.axes, J.nodes]) };
+  /** Is a bridge deck close overhead, within `r` metres and `h` metres above y? */
+  const deckNear = (x, z, y, r, h) => { for (let a = -r; a <= r; a += r / 2) for (let b = -r; b <= r; b += r / 2) for (const s of lanes.at(x + a, z + b)) if (s.deck && segment(x, z, s)[0] < s.hw + r * 0.5) { const [, t] = segment(x, z, s), k = s.ha + (s.hb - s.ha) * t; if (k > y + 2 && k < y + h + 3) return true; } return false; };
+  const guides = planGuides({ edges, nodes, junctions: extra.filter((f) => f.tags?.highway === 'motorway_junction'), project, inWorld, log, tools: { at, headAt, beside, laneGap, spot, claim, search, arrivals, exits, outHead, prevOf, key, endOf, deckNear, heightAt } });
+  return { lamps, stops, yields, signs, blades, bus, poles, guides, control: control2, junctions: junctions.map((J) => [dm(J.x), dm(J.z), J.kind, J.green, J.yellow, J.red, J.offset, J.axes, J.nodes]) };
 }

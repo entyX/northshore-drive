@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 import { BBOX, ORIGIN, project, unproject, tileXY, demTiles } from './area.mjs';
 import { furnish } from './furniture.mjs';
+import { destOf } from './guides.mjs';
 import { alignMerges, levelMerges, mergeList } from './merge.mjs';
 
 const t0 = Date.now();
@@ -223,7 +224,7 @@ for (const e of features) {
   const mph = parseInt(t.maxspeed) || [60, 40, 35, 35, 30, 25, 15, 10][cls] || 0;
   const turn = (v) => v ? v.split('|').map((q) => (/left/.test(q) && !/merge/.test(q) ? 1 : 0) | (/through/.test(q) ? 2 : 0) | (/(^|;|_)right/.test(q) && !/merge/.test(q) ? 4 : 0)) : null;
   const turns = cls <= 5 && t.oneway !== '-1' ? [turn(oneway ? t['turn:lanes'] : t['turn:lanes:forward']), turn(oneway ? null : t['turn:lanes:backward'])] : null;
-  ways.push({ turns, id: e.id, guess: cls < 10 && !(parseInt(t.maxspeed) > 0), round: /^(roundabout|circular|mini_roundabout)$/.test(t.junction), flip: t.oneway === '-1', cls, lanes, oneway, hw, ll, pts, bridge, level: parseInt(t.layer) || (bridge ? 1 : 0), name: nameId(t.name || t.ref), mph, aisle: t.service === 'parking_aisle', crossing: t.crossing });
+  ways.push({ turns, id: e.id, guess: cls < 10 && !(parseInt(t.maxspeed) > 0), round: /^(roundabout|circular|mini_roundabout)$/.test(t.junction), flip: t.oneway === '-1', cls, lanes, oneway, hw, ll, pts, bridge, level: parseInt(t.layer) || (bridge ? 1 : 0), name: nameId(t.name || t.ref), mph, aisle: t.service === 'parking_aisle', crossing: t.crossing, ref: t.ref, dest: cls <= 1 ? destOf(t) : null });
 }
 // split into edges
 const use = new Map(), sig = new Set();
@@ -557,6 +558,7 @@ const flat = (r) => r.flatMap((p) => [dm(p[0]), dm(p[1])]);
 //   stops, yields [x, z, heading, edge, dir, all-way, stop line dm before the edge ends]
 //   signs [x, z, heading, SIGN type, value]   blades [x, z, heading A, name A, heading B, name B, own post, else index of the stop sign that carries it]
 //   poles [x, z, heading, arm dm, junction, phase, head offsets dm, cross street name, edge, dir]
+//   guides: see src/guide-signs.js
 //   junctions [x, z, kind (0 normal, 1 ramp meter, 2 crossing), green ds per phase, yellow ds, all-red ds, offset ds, phase headings, nodes]
 //   control [edge, dir, kind (0 signal, 1 stop, 2 all-way, 3 yield, 4 give way without a sign), stop line dm, junction, phase]
 //   merges [node, shared road, main or left branch, ramp or right branch, side of the ramp looking away from the shared road: 1 right, -1 left, 0 two halves of a split road]
