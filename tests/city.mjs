@@ -10,6 +10,7 @@ import { Events } from '../src/events.js';
 import { Save } from '../src/save.js';
 const rd = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), copy = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 export const w = Object.assign(JSON.parse(rd('world.json')), { buildings: JSON.parse(rd('buildings.json')), H: new Uint16Array(copy(rd('height.bin'))), S: new Uint8Array(copy(rd('surface.bin'))), treeBytes: new Uint8Array(copy(rd('trees.bin'))) });
+JSON.parse(rd('measured.json')).forEach((m, i) => { if (m && m[1]) w.buildings[i][1] = m[1]; }); // as loadWorld does
 export const roads = new Roads(w), book = new AddressBook(JSON.parse(rd('addresses.json'))), all = [...book.streets.values()].flatMap((s) => s.list);
 export const store = (o = {}) => ({ o, getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = String(v); } });
 export const inside = (p, m = 5) => { const b = w.bounds; return p.x >= b[0] + m && p.x <= b[2] - m && p.z >= b[1] + m && p.z <= b[3] - m; };

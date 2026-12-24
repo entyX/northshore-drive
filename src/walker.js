@@ -1,5 +1,5 @@
 /** The player on foot: movement and collision only, no rendering. Runs in Node for tests. */
-import { terrain } from './data.js';
+import { deckHeight, terrain } from './data.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const WALK = 2.1, RUN = 5.8, RADIUS = 0.32;
 
@@ -23,7 +23,9 @@ export class Walker {
     if (g.onDeck(this.x, this.z, this.y, 0) && !g.onDeck(x, z, this.y, 0) && terrain(g.w, x, z) < this.y - 1) return false;
     // Judge steepness over half a metre, so a kerb or a short ledge is a step and only a real bank is a wall.
     const d = Math.hypot(x - this.x, z - this.z); if (this.air || d < 1e-5 || g.onDeck(x, z, this.y, 0)) return true;
-    const k = 0.5 / d; return g.height(this.x + (x - this.x) * k, this.z + (z - this.z) * k, this.y) - this.y < 0.65;
+    const k = 0.5 / d; if (g.height(this.x + (x - this.x) * k, this.z + (z - this.z) * k, this.y) - this.y < 0.65) return true;
+    // Some bridge paths run into ground that covers their deck. The path is real, so it stays walkable.
+    const deck = deckHeight(g.decks, x, z, 1e4); return deck > -1e4 && deck < terrain(g.w, x, z);
   }
   move(dt) {
     let x = this.x + this.vx * dt, z = this.z + this.vz * dt;

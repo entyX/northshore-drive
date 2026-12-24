@@ -1,4 +1,5 @@
 // Compiles data/raw into the compact game files in public/data.
+import { lidarCorrection } from './ground.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
@@ -35,12 +36,13 @@ for (const [k, d] of tiles) {
     demA[((ty - ty0) * 256 + j) * DW + (tx - tx0) * 256 + i] = d[p] * 256 + d[p + 1] + d[p + 2] / 256 - 32768;
   }
 }
-const demAt = (x, z) => {
+const tileAt = (x, z) => {
   const [a, b] = tileXY(...unproject(x, z));
   const u = clamp((a - tx0) * 256 - 0.5, 0, DW - 1.001), v = clamp((b - ty0) * 256 - 0.5, 0, DH - 1.001);
   const i = u | 0, j = v | 0, f = u - i, g = v - j, q = j * DW + i;
   return (demA[q] * (1 - f) + demA[q + 1] * f) * (1 - g) + (demA[q + DW] * (1 - f) + demA[q + DW + 1] * f) * g;
 };
+const lidar = lidarCorrection(tileAt), demAt = lidar ? (x, z) => tileAt(x, z) + lidar(x, z) : tileAt;
 const ground = new Float32Array(GX * GZ);
 for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) ground[j * GX + i] = demAt(X0 + i * CELL, Z0 + j * CELL);
 const bilinear = (arr, x, z) => {
@@ -252,12 +254,44 @@ for (const e of edges) {
   }
   e.d = d;
 }
+// OSM often ends a bridge right beside the road below. The deck really runs on until its bank is clear of that road.
+{
+  const at = new Map(), C = 40, CLEAR = 9; let grown = 0;
+  edges.forEach((e, i) => { if (!e.bridge && e.cls <= 5) for (let k = 1; k < e.d.length; k++) { const key = `${Math.floor(e.d[k][0] / C)},${Math.floor(e.d[k][1] / C)}`; if (!at.has(key)) at.set(key, []); at.get(key).push([i, k]); } });
+  const above = (p, f) => { // is p, on edge f, high up beside a lower road?
+    const gx = Math.floor(p[0] / C), gz = Math.floor(p[1] / C), y = demAt(p[0], p[1]);
+    for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) for (const [j, k] of at.get(`${gx + q},${gz + r}`) || []) { const g = edges[j]; if (g === f || g.bridge) continue; const a = g.d[k - 1], b = g.d[k], [d, t] = segDist(p[0], p[1], a, b); if (d < f.hw + g.hw + CLEAR && y - demAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) > 0.9 + Math.max(0, d - g.hw - 4) * 0.35) return true; }
+    return false;
+  };
+  const todo = edges.filter((e) => e.bridge && e.cls <= 6).flatMap((e) => [[e.a, e.level, 0], [e.b, e.level, 0]]);
+  while (todo.length) {
+    const [n, level, run] = todo.pop();
+    for (const j of [...nodes[n].e]) {
+      const f = edges[j]; if (f.bridge || f.cls > 6 || run > 90) continue; const fwd = f.a === n, D = fwd ? f.d : [...f.d].reverse(), s = (p) => (fwd ? p[3] : f.len - p[3]);
+      let k = 0; while (k < D.length && above(D[k], f)) k++; if (!k) continue; grown++;
+      if (k >= D.length - 1 || f.len - s(D[k]) < 8) { f.bridge = true; f.level = Math.max(level, f.level); todo.push([fwd ? f.b : f.a, level, run + f.len]); continue; }
+      const m = nodes.length, i = fwd ? k : f.d.length - 1 - k; nodes.push({ x: D[k][0], z: D[k][1], sig: false, e: [] });
+      const part = (d0) => { const o = d0[0][3], d = d0.map((p) => [p[0], p[1], 0, p[3] - o]); return { d, len: d.at(-1)[3], pts: d.map((p) => [p[0], p[1]]), ll: d.map((p) => f.ll[f.pts.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < 0.01)] ?? '') }; };
+      const first = { ...f, ...part(f.d.slice(0, i + 1)), b: m }, second = { ...f, ...part(f.d.slice(i)), a: m };
+      const deck = fwd ? first : second; deck.bridge = true; deck.level = Math.max(level, f.level); const id = edges.length;
+      edges[j] = first; edges.push(second); nodes[f.b].e[nodes[f.b].e.indexOf(j)] = id; nodes[m].e.push(j, id);
+      f.d.forEach((_, q) => { if (q) { const key = `${Math.floor(f.d[q][0] / C)},${Math.floor(f.d[q][1] / C)}`; at.set(key, (at.get(key) || []).filter((v) => v[0] !== j || v[1] !== q)); } });
+      for (const [e, v] of [[first, j], [second, id]]) if (!e.bridge) e.d.forEach((p, q) => { if (q) { const key = `${Math.floor(p[0] / C)},${Math.floor(p[1] / C)}`; if (!at.has(key)) at.set(key, []); at.get(key).push([v, q]); } });
+    }
+  }
+  log('bridge ends extended past the road below', grown);
+}
 // node heights: average over a small ring removes DEM noise
 for (const n of nodes) { let s = 0; for (let k = 0; k < 8; k++) s += demAt(n.x + Math.cos(k * 0.785) * 5, n.z + Math.sin(k * 0.785) * 5); n.h = (s / 8 + demAt(n.x, n.z)) / 2; }
 const groundProfile = (e) => {
   const d = e.d, n = d.length; for (const p of d) p[2] = demAt(p[0], p[1]);
   d[0][2] = nodes[e.a].h; d[n - 1][2] = nodes[e.b].h;
   for (let it = 0; it < 14; it++) for (let i = 1; i < n - 1; i++) d[i][2] = d[i][2] * 0.5 + (d[i - 1][2] + d[i + 1][2]) * 0.25;
+  const G = e.cls === 0 ? 0.09 : e.cls === 1 ? 0.12 : 0; if (!G || n < 3) return; // freeways cut and fill instead of following the hillside
+  const up = d.map((p) => p[2]), lo = [...up], A = up[0], B = up[n - 1], S = Math.max(G, Math.abs(B - A) / e.len);
+  for (let i = 1; i < n; i++) { const l = S * (d[i][3] - d[i - 1][3]); up[i] = Math.min(up[i], up[i - 1] + l); lo[i] = Math.max(lo[i], lo[i - 1] - l); }
+  for (let i = n - 2; i >= 0; i--) { const l = S * (d[i + 1][3] - d[i][3]); up[i] = Math.min(up[i], up[i + 1] + l); lo[i] = Math.max(lo[i], lo[i + 1] - l); }
+  d.forEach((p, i) => { const a = S * p[3], b = S * (e.len - p[3]); p[2] = clamp((up[i] + lo[i]) / 2, Math.max(A - a, B - b), Math.min(A + a, B + b)); });
 };
 // bridge components
 const bridgeEdges = edges.map((e, i) => i).filter((i) => edges[i].bridge), comp = new Map(), comps = [];
@@ -357,7 +391,7 @@ raiseNode(n, h, edges[i].cls >= 10);
 
 // grade terrain to the roads
 {
-  const sw = new Float32Array(GX * GZ), sh = new Float32Array(GX * GZ), bl = new Float32Array(GX * GZ);
+  const sw = new Float32Array(GX * GZ), sh = new Float32Array(GX * GZ), bl = new Float32Array(GX * GZ), cap = new Float32Array(GX * GZ).fill(1e9), end = new Uint8Array(GX * GZ), side = new Float32Array(GX * GZ).fill(1e9), capAt = new Float32Array(GX * GZ).fill(1e9);
   const abut = new Set(); for (const i of bridgeEdges) if (edges[i].cls < 10) { abut.add(edges[i].a); abut.add(edges[i].b); }
   for (const e of edges) {
     if (e.bridge || e.cls >= 10 && e.cls !== 12 && e.cls !== 15) continue;
@@ -369,12 +403,14 @@ raiseNode(n, h, edges[i].cls >= 10);
       for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
         const [d, t] = segDist(X0 + i * CELL, Z0 + j * CELL, a, b); if (d > R) continue;
         const near = e.cls < 10 && d < e.hw + 6 && (abut.has(e.a) && a[3] < 12 || abut.has(e.b) && e.len - b[3] < 12);
-        const q = j * GX + i, u = clamp((R - d) / fall, 0, 1), w = 1 / (0.4 + Math.max(0, d - e.hw)) ** 3 * (e.cls >= 7 ? 0.3 : 1) * (near ? 400 : 1);
+        const q = j * GX + i; side[q] = Math.min(side[q], d - e.hw);
+        if (e.cls <= 5 && t > 0 && t < 1 && d < e.hw + 9) { const v = a[2] + (b[2] - a[2]) * t + 0.4 + Math.max(0, d - e.hw - 5); if (v < cap[q]) { cap[q] = v; capAt[q] = d - e.hw; } } // an embankment never spills onto the road beside it
+        if (near) end[q] = 1; const u = clamp((R - d) / fall, 0, 1), w = 1 / (0.4 + Math.max(0, d - e.hw)) ** 3 * (e.cls >= 7 ? 0.3 : 1) * (near ? 400 : 1);
         sw[q] += w; sh[q] += w * (a[2] + (b[2] - a[2]) * t); bl[q] = Math.max(bl[q], u * u * (3 - 2 * u));
       }
     }
   }
-  for (let q = 0; q < sw.length; q++) if (sw[q]) ground[q] += (sh[q] / sw[q] - ground[q]) * bl[q];
+  for (let q = 0; q < sw.length; q++) if (sw[q]) ground[q] = Math.min(end[q] && capAt[q] < side[q] + 0.5 ? cap[q] : 1e9, ground[q] + (sh[q] / sw[q] - ground[q]) * bl[q]);
 }
 log('terrain graded');
 
@@ -501,13 +537,13 @@ for (const e of relations) if (e.tags.name && !e.tags.building) { const kind = p
 // ---------------------------------------------------------------- write
 const save = (n, buf) => { const g = gzipSync(buf, { level: 9 }); writeFileSync(new URL(n, OUT), g); log(n, (g.length / 1e6).toFixed(2), 'MB'); };
 let hMin = Infinity; for (const h of ground) hMin = Math.min(hMin, h); hMin = Math.floor(hMin) - 1;
-const h16 = new Uint16Array(ground.length); for (let i = 0; i < h16.length; i++) h16[i] = Math.round((ground[i] - hMin) * 200);
+const h16 = new Uint16Array(ground.length); for (let i = 0; i < h16.length; i++) h16[i] = Math.round((ground[i] - hMin) * 50) * 4; // 2 cm steps compress much better
 save('height.bin.gz', Buffer.from(h16.buffer));
 // surface codes at 5 m: 0 soft ground, 1 road, 2 paved, 3 water
 const surf = new Uint8Array((RW / 2) * (RH / 2));
 for (let j = 0; j < RH / 2; j++) for (let i = 0; i < RW / 2; i++) { let w = 0, r = 0, p = 0; for (const o of [0, 1, RW, RW + 1]) { const k = zone[j * 2 * RW + i * 2 + o]; if (k === K.water) w++; else if (k === 251) r++; else if (k === 252 || k === K.parking || k === K.paved || k === K.court) p++; } surf[j * (RW / 2) + i] = r ? 1 : w >= 3 ? 3 : p ? 2 : 0; }
 save('surface.bin.gz', Buffer.from(surf.buffer));
-const tb = Buffer.alloc(trees.length * 5); trees.forEach(([x, z, t, s], i) => { tb.writeUInt16LE(clamp(Math.round((x - X0) * 4), 0, 65535), i * 5); tb.writeUInt16LE(clamp(Math.round((z - Z0) * 4), 0, 65535), i * 5 + 2); tb[i * 5 + 4] = t | (clamp(Math.round(s * 2), 1, 63) << 2); });
+const tb = Buffer.alloc(trees.length * 5); trees.forEach(([x, z, t, s], i) => { tb.writeUInt16LE(clamp(Math.round((x - X0) * 4), 0, 65535), i * 5); tb.writeUInt16LE(clamp(Math.round((z - Z0) * 4), 0, 65535), i * 5 + 2); tb[i * 5 + 4] = t | (clamp(Math.round(s / 0.75), 1, 63) << 2); });
 save('trees.bin.gz', tb);
 const flat = (r) => r.flatMap((p) => [dm(p[0]), dm(p[1])]);
 const world = {
