@@ -48,3 +48,8 @@ test('a theft nobody saw is reported even if the player got out or changed cars'
   const L = make(), p = person(at(street, 1, 40, 0), 0, { onFoot: true }); L.law.tick(DT, p, [], 0); L.events.emit('theft', { x: p.x, z: p.z }); const far = { ...p, x: p.x + 90 }; for (let t = 0; t < 24; t += DT) L.law.tick(DT, far, [], t); assert.equal(L.law.stars, 0); for (let t = 0; t < 2; t += DT) L.law.tick(DT, far, [], t); assert.ok(L.law.stars >= 2); assert.ok(Math.abs(L.law.last.x - p.x) < 1, 'police look where it was taken');
   const K = make(); K.law.tick(DT, p, [], 0); K.events.emit('theft', { x: p.x, z: p.z }); K.events.emit('keepCar'); for (let t = 0; t < 30; t += DT) K.law.tick(DT, far, [], t); assert.equal(K.law.stars, 0);
 });
+test('entering on yellow is legal even when the car is still crossing the line as it turns red', () => {
+  const [i, d, c] = stopEdge(CTL.SIGNAL), n = roads.len[i], line = n - c.back; let red = 0; for (let t = 50; t < 400 && !red; t += 0.05) if (roads.phase(c.j, c.phase, t) === 0 && roads.phase(c.j, c.phase, t - 0.1) === 1) red = t; assert.ok(red);
+  const go = (nose) => { const L = make(), v = 2; run(L, i, d, line - 2.3 - 6, n - 0.5, () => v, { clock: red + nose - 6 / v }); return L.types(); }; // the nose reaches the line `nose` seconds after red
+  assert.deepEqual(go(-0.6), []); assert.deepEqual(go(1.5), ['red']);
+});
