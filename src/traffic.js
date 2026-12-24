@@ -134,7 +134,7 @@ export class Traffic {
   }
   draw(cam, night) {
     const cnt = this.kinds.map(() => 0), d = this.d; let l = 0; d.rotation.order = 'YXZ';
-    for (const c of this.list) { const K = this.kinds[c.kind], i = cnt[c.kind]++; d.position.set(c.x, c.y, c.z); d.rotation.set(-(c.p || 0), c.h, 0); d.scale.setScalar(1); d.updateMatrix(); K.m.setMatrixAt(i, d.matrix); K.m.setColorAt(i, COLORS[c.col % COLORS.length]);
+    for (const c of this.list) { if (c.police) continue; const K = this.kinds[c.kind], i = cnt[c.kind]++; d.position.set(c.x, c.y, c.z); d.rotation.set(-(c.p || 0), c.h, 0); d.scale.setScalar(1); d.updateMatrix(); K.m.setMatrixAt(i, d.matrix); K.m.setColorAt(i, COLORS[c.col % COLORS.length]);
       if (l < 396) for (const [z, col, on] of [[1, '#fff2d2', night > 0.2], [-1, '#ff2015', night > 0.2 || c.brake]]) if (on) for (const s of [-1, 1]) { const S = K.spec, fx = Math.sin(c.h), fz = Math.cos(c.h), o = z * (S.L / 2 + 0.04), y = S.belt * 0.78; d.position.set(c.x + fx * o + fz * s * S.W * 0.34, c.y + y + Math.sin(c.p || 0) * o, c.z + fz * o - fx * s * S.W * 0.34); d.rotation.set(0, c.h, 0); d.scale.setScalar(z < 0 && c.brake ? 1.5 : 1.1); d.updateMatrix(); this.lights.setMatrixAt(l, d.matrix); this.lights.setColorAt(l++, this.c.set(col).multiplyScalar(z < 0 && !c.brake ? 0.55 : 1.4)); } }
     this.kinds.forEach((K, i) => { K.m.count = cnt[i]; K.m.instanceMatrix.needsUpdate = true; if (K.m.instanceColor) K.m.instanceColor.needsUpdate = true; }); this.lights.count = l; this.lights.instanceMatrix.needsUpdate = true; if (this.lights.instanceColor) this.lights.instanceColor.needsUpdate = true;
     if (!this.seen || (this.seen.x - cam.x) ** 2 + (this.seen.z - cam.z) ** 2 > 400) { this.seen = { x: cam.x, z: cam.z }; this.stand(cam); }
