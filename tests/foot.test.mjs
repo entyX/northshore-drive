@@ -6,6 +6,7 @@ import { Ground, CarSim } from '../src/physics.js';
 import { ALL_CARS } from '../src/cars.js';
 import { CARS } from '../src/vehicles.js';
 import { Walker, RADIUS } from '../src/walker.js';
+import { Roads } from '../src/traffic.js'; import { onPath, sight } from '../src/arrive.js'; import { STARTS } from '../src/settings.js'; import { project } from '../src/geo.js'; import { terrain } from '../src/data.js';
 import { AddressBook } from '../src/address.js';
 import { Save, upgrade, VERSION, KEY, LEGACY } from '../src/save.js';
 const rd = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), copy = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
@@ -56,4 +57,8 @@ test('rare cars have their own engine, source and published pace', () => {
     const s = new CarSim(pad); s.spec = c; let t = 0, roll = 0; while (s.vf < 26.82 && t < 30) { s.step(1 / 120, { throttle: 1, brake: 0, steer: 0, hand: false }); t += 1 / 120; if (!roll && s.z >= 0.3048) roll = t; }
     const [lo, hi] = pace[c.id]; assert.ok(t - roll >= lo && t - roll <= hi, `${c.id} 0-60 ${t - roll}`);
   }
+});
+
+test('a new game begins with an open view, not in front of a wall', () => {
+  const roads = new Roads(w); for (const s of STARTS) { if (s.freeway) continue; const [x, z] = project(w.origin, ...s.at), p = onPath(w, g, roads, x, z), far = sight(g, p.x, p.z, p.h, terrain(w, p.x, p.z)); assert.ok(far >= 25, `${s.name}: only ${far.toFixed(0)} m of view at ${p.x.toFixed(0)},${p.z.toFixed(0)}`); assert.ok(Math.hypot(p.x - x, p.z - z) < 170, s.name); }
 });
