@@ -68,7 +68,7 @@ export const buildingMaterial = () => patch(new THREE.MeshLambertMaterial({ vert
     if(s<12.&&s!=9.){
       float nc=max(1.,floor(L/cw)),cx=u/L*nc,ci=floor(cx),fx=(fract(cx)-.5)*(L/nc),fi=floor(v/fl),fy=v-fi*fl; vec2 aa=vec2(fwidth(u),fwidth(v))+1e-3; float vis=1.-smoothstep(.25,1.1,max(aa.x,aa.y)); bool top=(fi+1.)*fl<=H+.7;
       vec2 hs=s==0.?vec2(.62,.6):s==1.?vec2(.8,.72):s==2.?vec2(.95,1.05):s==3.?vec2(1.45,1.25):s==4.?vec2(.68,1.1):s==7.?vec2(.45,1.6):s==11.?vec2(.6,.45):s==10.?vec2(1.55,1.4):vec2(0.); float cy=s==0.?1.55:s==2.?2.1:s==3.?1.65:s==4.?1.75:s==7.?2.7:s==11.?1.45:s==5.?0.:1.6; hs.x=min(hs.x,L/nc*.5-.18);
-      if(s==3.&&fi>.5)hs.y=.7; if(L<1.6&&s!=4.)hs=vec2(0.); if(!top||v<.05)hs=vec2(0.); if((s==0.||s==11.)&&front<.5&&h21(vec2(ci,floor(sd*91.+L)))<.22)hs=vec2(0.);
+      if(s==3.&&fi>.5)hs.y=.7; if(L<1.6&&s!=4.)hs=vec2(0.); if(!top||(v<.05&&s!=2.&&s!=4.))hs=vec2(0.); if((s==0.||s==11.)&&front<.5&&h21(vec2(ci,floor(sd*91.+L)))<.22)hs=vec2(0.);
       vec2 d=abs(vec2(fx,fy-cy))-hs; if(hs.x>0.){ win=smoothstep(aa.x,-aa.x*.3,d.x)*smoothstep(aa.y,-aa.y*.3,d.y); trim=smoothstep(aa.x,-aa.x*.3,d.x-.11)*smoothstep(aa.y,-aa.y*.3,d.y-.11)-win; }
       if(s==0.||s==11.||s==6.) c*=1.-.13*smoothstep(.045,.0,abs(fract(v/.2)*.2-.02))*exp(-dist*.035);
       if(s==2.||(s==3.&&sd>.6)){ float r=floor(v/.09); float mort=max(step(fract(v/.09),.14),step(fract(u/.28+.5*mod(r,2.)),.05)); c*=1.+(vn(vec2(u*3.6,r))-.5)*.3; c=mix(c,vec3(.42,.38,.34),mort*.5*exp(-dist*.09)); if(fy<.35||v>H-.7) c=mix(c,vec3(.5,.48,.43),.75); }
@@ -77,7 +77,7 @@ export const buildingMaterial = () => patch(new THREE.MeshLambertMaterial({ vert
       if(s==0.&&front>.5&&L>6.2){ float gx=u-.7; if(gx>0.&&gx<4.9&&v<2.9){ win=0.;trim=0.; } vec2 g=abs(vec2(gx-2.45,v-1.12))-vec2(2.4,1.12); float gd=smoothstep(aa.x,-aa.x,g.x)*smoothstep(aa.y,-aa.y,g.y); c=mix(c,vec3(.72)*(1.-.22*band(fract(v/.55)*.55,.02,.018)),gd);
         float dx=u-6.3; if(L>7.4&&abs(dx)<1.&&v<2.9){win=0.;trim=0.;} if(L>7.4){ vec2 q=abs(vec2(dx,v-1.05))-vec2(.48,1.05); c=mix(c,sd>.66?vec3(.25,.03,.02):sd>.33?vec3(.03,.08,.13):vec3(.16,.08,.04),smoothstep(aa.x,-aa.x,q.x)*smoothstep(aa.y,-aa.y,q.y)); } }
       if(s==3.&&front>.5&&v>3.1&&v<3.9) c=mix(c,sd>.6?vec3(.3,.04,.03):sd>.3?vec3(.03,.16,.12):vec3(.04,.08,.2),.85);
-      win*=vis; trim*=vis; float avg=(1.-vis)*(hs.x*hs.y*4.)/(L/nc*fl)*.8; c=mix(c,s==2.?vec3(.3):vec3(.7),trim*.8);
+      win*=vis; trim*=vis; float avg=(1.-vis)*(hs.x*hs.y*4.)/(L/nc*fl)*.8; c=mix(c,s==2.?vec3(.36):vec3(.7),trim*.8);
       vec3 V=normalize(cameraPosition-vW),gl=mix(vec3(.025,.032,.038),uSky*.55,.18+.5*pow(1.-abs(dot(V,normalize(vec3(dFdx(vW.x),0.,dFdx(vW.z))+1e-4))),1.)*.5); lit=step(s==4.||s==2.?.45:s==3.?.25:.56,h21(floor(vec2(ci+sd*370.,fi*7.+sd*710.+L))));
       c=mix(c,gl,clamp(win+avg,0.,1.)); vec3 warm=mix(vec3(1.,.62,.28),vec3(.8,.9,1.),(s==4.||s==2.)?.6:h21(vec2(ci,floor(sd*99.)))*.25); emit_+=(win*lit+avg*.45)*uNight*warm*.95;
       c*=.72+.28*smoothstep(0.,2.2,v);
@@ -122,8 +122,8 @@ export const treeMaterial = (leafy) => patch(new THREE.MeshLambertMaterial({ ver
 
 // ------------------------------------------------------------ sky
 export const TIMES = {
-  day: { label: 'Clear day', top: '#3f7fc4', hor: '#c3d9e6', sun: '#fff1d8', si: 3.1, hemi: ['#cfe3f5', '#6b7050', 1.35], dir: [0.45, 0.78, 0.42], night: 0, wet: 0, cloud: 0.42, fog: 1, exp: 0.95 },
-  golden: { label: 'Golden hour', top: '#4a6fa5', hor: '#f3b983', sun: '#ffb066', si: 3.2, hemi: ['#b9bfd6', '#6d5a48', 1.0], dir: [-0.86, 0.24, -0.3], night: 0.35, wet: 0, cloud: 0.55, fog: 1, exp: 1 },
+  day: { label: 'Clear day', top: '#3f7fc4', hor: '#c3d9e6', sun: '#fff1d8', si: 3.0, hemi: ['#d3e3f2', '#8c8a78', 2.1], dir: [0.45, 0.78, 0.42], night: 0, wet: 0, cloud: 0.42, fog: 1, exp: 0.95 },
+  golden: { label: 'Golden hour', top: '#4a6fa5', hor: '#f3b983', sun: '#ffb066', si: 3.2, hemi: ['#c3c8dc', '#8a7460', 1.75], dir: [-0.86, 0.24, -0.3], night: 0.35, wet: 0, cloud: 0.55, fog: 1, exp: 1 },
   rain: { label: 'Seattle drizzle', top: '#7d8a93', hor: '#b3bdc2', sun: '#dfe8ee', si: 0.75, hemi: ['#c9d4da', '#6a6f66', 1.95], dir: [0.3, 0.9, 0.2], night: 0.22, wet: 1, cloud: 1, fog: 0.5, exp: 0.95 },
   night: { label: 'Night', top: '#050a18', hor: '#1c2740', sun: '#9db4e0', si: 0.9, hemi: ['#5a70a6', '#2b2d38', 1.7], dir: [-0.4, 0.7, 0.5], night: 1, wet: 0, cloud: 0.35, fog: 0.8, exp: 1.3 },
 };
