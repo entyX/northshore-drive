@@ -4,7 +4,7 @@ import { OUTFITS, SKINS, HAIRS } from './character.js';
 import { MODES } from './save.js';
 import { S, keep, QUALITY, LOOKS, STARTS, HELPS } from './settings.js';
 const $ = (s) => document.querySelector(s);
-const NOTES = { freeplay: 'Go anywhere, drive anything you can find.', driving: 'Its own save, kept apart from Freeplay.' };
+const NOTES = { freeplay: 'Go anywhere, drive anything you can find. No police.', driving: 'Traffic laws count and Bothell Police patrol. Its own save.' };
 
 function radios(id, items, get, set) {
   const el = $(id), sync = () => { for (const b of el.children) b.setAttribute('aria-checked', String(b._v === get())); };
