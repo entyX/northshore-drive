@@ -235,8 +235,8 @@ export class Traffic {
     for (const n of [lat - E, lat + E, lat - E - 0.5, lat + E + 0.5].sort((a, b) => Math.abs(a) - Math.abs(b))) {
       let ok = true; for (let d = R; d <= end && ok; d += 3) { const q = this.along(c, d), x = q[0] - Math.cos(q[2]) * n, z = q[1] + Math.sin(q[2]) * n, m = this.roads.nearest(x, z, 6, 1, c.y); ok = !!m && m.d <= this.w.edges[m.e][6] / 10 - c.hw + (this.w.edges[m.e][2] < 2 ? 1.5 : 0.5) + (c.wait > 12 ? 0.7 : 0); } if (!ok) continue;
       for (const v of this.player ? [...this.list, this.player] : this.list) { // anyone coming the other way, or overtaking, on the ground this needs
-        if (v === c) continue; const sp = v.v ?? Math.abs(v.speed ?? 0); if (sp < 0.3 || Math.abs(v.x - c.x) > 110 || Math.abs(v.z - c.z) > 110) continue; const f = (v.x - c.x) * Math.sin(c.h) + (v.z - c.z) * Math.cos(c.h), facing = Math.cos(v.h - c.h); if (facing < -0.3 ? f < -5 || f > end + Math.max(sp, 6) * (end / 4.5 + 1.5) : facing < 0.3 || f > 6 || f < -8 - Math.max(0, sp - c.v) * 4) continue;
-        const q = this.along(c, clamp(f, 0, 60)); if (Math.abs((v.x - q[0]) * -Math.cos(q[2]) + (v.z - q[1]) * Math.sin(q[2]) - n) < 2.5) { ok = false; break; }
+        if (v === c) continue; const sp = v.v ?? Math.abs(v.speed ?? 0); if (sp < 0.3 || Math.abs(v.x - c.x) > 200 || Math.abs(v.z - c.z) > 200) continue; const f = (v.x - c.x) * Math.sin(c.h) + (v.z - c.z) * Math.cos(c.h), facing = Math.cos(v.h - c.h); if (facing < -0.3 ? f < -5 || f > end + Math.max(sp, 6) * (end / 4.5 + 1.5) : facing < 0.3 || f > 6 || f < -8 - Math.max(0, sp - c.v) * 4) continue;
+        const q = this.along(c, clamp(f, 0, 150)); if (Math.abs((v.x - q[0]) * -Math.cos(q[2]) + (v.z - q[1]) * Math.sin(q[2]) - n) < 2.5) { ok = false; break; }
       } if (!ok) continue;
       c.aim = n; const blk = c.blk, free = this.gap(c, end) >= end - 0.1; c.blk = blk; c.aim = was; if (free) return n;
     } return null;
