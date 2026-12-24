@@ -27,3 +27,8 @@ test('a crash moves both cars once and creates no energy', () => {
 });
 test('cars that arrive on top of each other pass through until clear', () => { const { b } = pair('wren', 'wren'), me = sim('wren', 0, 0), P = b.players.get(0); P.pose = { x: 0.3, y: 0, z: 0.5, h: 0, vf: 0, vl: 0 }; b.collide(me); assert.equal(me.x, 0); me.z = -8; b.collide(me); me.z = -3.5; b.collide(me); assert.ok(me.z < -3.5, 'solid again'); });
 test('a car on a bridge does not touch one below', () => { const c = CARS[0]; assert.equal(overlap({ x: 0, y: 6, z: 0, h: 0 }, c, { x: 0, y: 0, z: 0, h: 0 }, c), null); });
+test('friends on foot keep their look and are never hit by a car', async () => {
+  const { WALK, JUMP, packLook, readLook } = await import('../src/net.js'); for (const l of [{ outfit: 0, skin: 0, hair: 0 }, { outfit: 3, skin: 4, hair: 2 }]) assert.deepEqual(readLook(WALK | JUMP | packLook(l)), l); const s = S(0, 0, 0); s[10] = WALK | packLook({ outfit: 3, skin: 4, hair: 2 }); assert.ok(cleanState(s));
+  const { b, hits } = pair('wren', 'wren'), me = sim('wren', 0, 0, 15), P = b.players.get(0); P.ghost = false; P.pose = { x: 0, y: 0, z: 1, h: 0, vf: 0, vl: 0, flags: WALK }; b.collide(me); assert.equal(hits.length, 0); assert.equal(me.vf, 15); assert.equal(me.z, 0);
+});
+test('rare cars are known to friends by id', () => { assert.equal(cleanPlayer({ car: 'osprey' }).car, 'osprey'); });
