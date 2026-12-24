@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { arrowPieces, corners, decks, dense, laneCentre, prepareRoads, roads, seam, taper } from '../src/roadmesh.js';
+import { terrain } from '../src/data.js';
+import { arrowPieces, corners, decks, dense, inRing, laneCentre, prepareRoads, roads, seam, taper } from '../src/roadmesh.js';
 const rd = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), w = JSON.parse(rd('world.json')), hb = rd('height.bin');
-w.H = new Uint16Array(hb.buffer, hb.byteOffset, hb.length / 2); prepareRoads(w);
+w.buildings = JSON.parse(rd('buildings.json')); w.treeBytes = new Uint8Array(rd('trees.bin')); w.H = new Uint16Array(hb.buffer, hb.byteOffset, hb.length / 2); prepareRoads(w);
 class Geo { constructor(x) { this.p = []; this.n = []; this.x = {}; for (const k of x) this.x[k] = []; this.i = []; } get count() { return this.p.length / 3; } out() { return this; } }
 const node = (n) => [w.nodes[n][0] / 10, w.nodes[n][1] / 10], away = (i, n) => { const p = dense(w.edges[i]); return w.edges[i][0] === n ? p : p.reverse(); };
 const lateral = (q, o, h) => (q[0] - o[0]) * -h[1] + (q[1] - o[1]) * h[0], head = (p, reach = 12) => { let k = 1; while (k < p.length - 1 && Math.hypot(p[k][0] - p[0][0], p[k][1] - p[0][1]) < reach) k++; const x = p[k][0] - p[0][0], z = p[k][1] - p[0][1], l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
@@ -39,4 +40,19 @@ test('road surfaces are finite and face up in tiles across the map', () => {
 test('where a street narrows, both ends agree on the width', () => {
   let n = 0; w.edges.forEach((e, i) => { for (const m of [e[0], e[1]]) { const t = taper(i, m); if (!t) continue; n++; assert.ok(t[0] < e[6] / 10 && t[1] > 0); } }); assert.ok(n > 50, `${n}`);
   for (const m of w.merges) for (const q of seam(m)) assert.ok(q.slice(0, 2).every(Number.isFinite));
+});
+
+test('paved corners meet the kerbs of both roads and leave trees and walls alone', () => {
+  const C = 40, at = new Map(), put = (x, z, v) => { const k = Math.floor(x / C) * 65536 + Math.floor(z / C); (at.get(k) || at.set(k, []).get(k)).push(v); }; w.edges.forEach((e, i) => { if (e[2] < 10) for (const n of [e[0], e[1]]) put(...node(n), i); });
+  const lines = w.edges.map(() => null), trees = new Map(), T = w.treeBytes; for (let i = 0; i < T.length; i += 5) { const x = w.x0 + (T[i] | (T[i + 1] << 8)) / 4, z = w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4, k = Math.floor(x / C) * 65536 + Math.floor(z / C); (trees.get(k) || trees.set(k, []).get(k)).push([x, z]); }
+  let made = 0, off = 0; const loose = [], grown = []; w.nodes.forEach((N, n) => { const l = corners(n); if (!l.length) return; const own = w.edges.length && w.rm.nodes[n]; for (const c of l) { made++;
+    for (const [x, z] of [...c.base, c.arc[0], c.arc.at(-1)]) { let d = 1e9; for (const i of own) { const e = w.edges[i], p = (lines[i] ||= dense(e)); for (let k = 1; k < p.length; k++) { const a = p[k - 1], b = p[k], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - e[6] / 10); } } if (d > 0.35) { off++; if (d > 1) loose.push(`${d.toFixed(1)} at ${Math.round(x)},${Math.round(z)}`); break; } }
+    const ring = [...c.arc, ...c.base.slice(1, -1).reverse()], k = Math.floor(c.c[0] / C) * 65536 + Math.floor(c.c[1] / C); for (const [x, z] of trees.get(k) || []) if (inRing(ring, x, z)) grown.push([x, z]);
+  } }); assert.ok(made > 15000, `${made} corners`); assert.deepEqual(grown, []); assert.deepEqual(loose.slice(0, 12), []); assert.ok(off / made < 0.003, `${off} of ${made} off the kerb`);
+});
+test('the ground stays below every bridge deck, across its whole width', () => {
+  const bad = []; let all = 0; w.edges.forEach((e, i) => { if (!(e[8] & 1) || e[2] > 5) return; const p = dense(e), hw = e[6] / 10; let area = 0, worst = 0, at = ''; for (const q of p) for (let u = -1; u <= 1.001; u += 0.25) { const x = q[0] + q[4] * u * hw, z = q[1] + q[5] * u * hw, h = terrain(w, x, z) - q[2] - 0.1; if (h > 0.02) { area += (p[1][3] || 5) * hw / 4; if (h > worst) { worst = h; at = `${Math.round(x)},${Math.round(z)}`; } } } all += area; if (worst > 0.3) bad.push(`${worst.toFixed(2)} m at ${at} edge ${i}`); }); assert.deepEqual(bad, []); assert.ok(all < 60, `${all.toFixed(0)} square metres of ground above decks`);
+});
+test('a ramp is level with its road for as long as the two touch', () => {
+  const bad = []; for (const m of w.merges) { if (!m[4]) continue; const p = away(m[3], m[0]), s0 = p[0][3]; for (const q of seam(m)) { const r = p.find((v) => Math.abs(Math.abs(v[3] - s0) - q[7]) < 0.01); if (!r) continue; const g = terrain(w, q[0], q[1]), d = (r[2] ?? g) - (q[2] ?? g); if (Math.abs(d) > 0.2) { bad.push(`${d.toFixed(2)} m at ${Math.round(q[0])},${Math.round(q[1])}`); break; } } } assert.deepEqual(bad, []);
 });

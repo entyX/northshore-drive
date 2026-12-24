@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 import { BBOX, ORIGIN, project, unproject, tileXY, demTiles } from './area.mjs';
 import { furnish } from './furniture.mjs';
-import { alignMerges, mergeList } from './merge.mjs';
+import { alignMerges, levelMerges, mergeList } from './merge.mjs';
 
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
@@ -394,7 +394,9 @@ raiseNode(n, h, edges[i].cls >= 10);
 { const lifts = nodes.map((n, i) => [n.h - demAt(n.x, n.z), i]).filter(([, i]) => nodes[i].e.some((j) => !edges[j].bridge && edges[j].cls < 10)).sort((a, b) => b[0] - a[0]);
   log('bridges', comps.length, 'components, abutment raises', raised, '| highest lifts (m)', lifts.slice(0, 6).map((l) => l[0].toFixed(1)).join(' '), '| over 2 m:', lifts.filter((l) => l[0] > 2).length); }
 
+log('ramps levelled with their road [node, m, touching, fade, length]', JSON.stringify(levelMerges(edges, nodes)));
 // grade terrain to the roads
+const besideRoad = new Float32Array(GX * GZ).fill(1e9); // metres from the edge of the nearest road on the ground
 {
   const sw = new Float32Array(GX * GZ), sh = new Float32Array(GX * GZ), bl = new Float32Array(GX * GZ), cap = new Float32Array(GX * GZ).fill(1e9), end = new Uint8Array(GX * GZ), side = new Float32Array(GX * GZ).fill(1e9), capAt = new Float32Array(GX * GZ).fill(1e9);
   const abut = new Set(); for (const i of bridgeEdges) if (edges[i].cls < 10) { abut.add(edges[i].a); abut.add(edges[i].b); }
@@ -408,7 +410,7 @@ raiseNode(n, h, edges[i].cls >= 10);
       for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
         const [d, t] = segDist(X0 + i * CELL, Z0 + j * CELL, a, b); if (d > R) continue;
         const near = e.cls < 10 && d < e.hw + 6 && (abut.has(e.a) && a[3] < 12 || abut.has(e.b) && e.len - b[3] < 12);
-        const q = j * GX + i; side[q] = Math.min(side[q], d - e.hw);
+        const q = j * GX + i; side[q] = Math.min(side[q], d - e.hw); if (e.cls <= 7) besideRoad[q] = Math.min(besideRoad[q], d - e.hw);
         if (e.cls <= 5 && t > 0 && t < 1 && d < e.hw + 9) { const v = a[2] + (b[2] - a[2]) * t + 0.4 + Math.max(0, d - e.hw - 5); if (v < cap[q]) { cap[q] = v; capAt[q] = d - e.hw; } } // an embankment never spills onto the road beside it
         if (near) end[q] = 1; const u = clamp((R - d) / fall, 0, 1), w = 1 / (0.4 + Math.max(0, d - e.hw)) ** 3 * (e.cls >= 7 ? 0.3 : 1) * (near ? 400 : 1);
         sw[q] += w; sh[q] += w * (a[2] + (b[2] - a[2]) * t); bl[q] = Math.max(bl[q], u * u * (3 - 2 * u));
@@ -416,6 +418,18 @@ raiseNode(n, h, edges[i].cls >= 10);
     }
   }
   for (let q = 0; q < sw.length; q++) if (sw[q]) ground[q] = Math.min(end[q] && capAt[q] < side[q] + 0.5 ? cap[q] : 1e9, ground[q] + (sh[q] / sw[q] - ground[q]) * bl[q]);
+}
+{ // the ground never pokes through a deck; close to its edge it may rise again
+  let cut = 0; const own = new Map(); for (const e of edges) if (!e.bridge && e.cls <= 7) for (const p of e.d) { const k = `${Math.round((p[0] - X0) / CELL)},${Math.round((p[1] - Z0) / CELL)}`; if (!own.has(k) || own.get(k) < p[2]) own.set(k, p[2]); }
+  for (const e of edges) if (e.bridge && e.cls <= 7) {
+    const best = new Map(), last = e.d.length - 1, R = e.hw + CELL * 1.45; for (let k = 1; k <= last; k++) { // each grid point answers to the nearest part of the deck
+      const a = e.d[k - 1], b = e.d[k], l = b[3] - a[3] || 1; for (let j = Math.ceil((Math.min(a[1], b[1]) - R - Z0) / CELL); j <= (Math.max(a[1], b[1]) + R - Z0) / CELL; j++) for (let i = Math.ceil((Math.min(a[0], b[0]) - R - X0) / CELL); i <= (Math.max(a[0], b[0]) + R - X0) / CELL; i++) {
+        if (i < 0 || j < 0 || i >= GX || j >= GZ) continue; const x = X0 + i * CELL, z = Z0 + j * CELL, [d, t] = segDist(x, z, a, b); if (d > R) continue; const u = ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / l / l, past = Math.max(k === 1 ? -u * l : 0, k === last ? (u - 1) * l : 0, 0); if (past > CELL * 1.45) continue;
+        const q = j * GX + i, o = best.get(q); if (!o || d < o[0]) best.set(q, [d, a[2] + (b[2] - a[2]) * t - 0.03 + past * 0.1, `${i},${j}`]);
+      }
+    }
+    for (const [q, [d, y, key]] of best) { if (ground[q] <= y || besideRoad[q] < 0.5 && d > e.hw + 0.5 || (own.get(key) ?? -1e9) > y + 2.5) continue; cut++; ground[q] = y; }
+  } log('ground lowered under decks', cut);
 }
 log('terrain graded');
 

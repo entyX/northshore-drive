@@ -2,7 +2,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { loadWorld, terrain, surface } from './data.js';
 import { CELL_ID, SIGN, BLADE_H, bladeWidth, panels, signTop } from './signs.js';
 import { prepare, far, near } from './buildings.js';
-import { prepareRoads, dense, roads, decks } from './roadmesh.js';
+import { prepareRoads, dense, roads, decks, onStreet } from './roadmesh.js';
 
 let w, C; const chunks = new Map();
 const lin = (h) => [16, 8, 0].map((s) => { const c = ((h >> s) & 255) / 255; return Math.round((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * 255); });
@@ -97,7 +97,7 @@ function bridges(B, cx, cz, src) {
       slab(B, P(a, -hw, -th), P(b, -hw, -th), P(b, hw, -th), P(a, hw, -th), CONCRETE, 22, ext);
       for (const s of [-1, 1]) {
         const f = (u0, y0, u1, y1, rev) => { const A = P(a, u0 * s, y0), Q = P(b, u0 * s, y0), R = P(b, u1 * s, y1), T = P(a, u1 * s, y1); (s > 0) !== rev ? slab(B, A, T, R, Q, CONCRETE, 22, ext) : slab(B, A, Q, R, T, CONCRETE, 22, ext); };
-        const m = P(a, hw * s, 0), side = e[2] === 15 || covered(m[0] + ox, m[2] + oz, a[2], i); f(hw, -th, hw, side ? 0.08 : ph, false); if (!side) { f(hw - 0.22, 0, hw - 0.22, ph, true); f(hw - 0.22, ph, hw, ph, true); }
+        const open = (q) => { const m = P(q, hw * s, 0); return covered(m[0] + ox, m[2] + oz, q[2], i) || onStreet(m[0] + ox, m[2] + oz, q[2], i); }, side = e[2] === 15 || open(a) || e[2] <= 1 && open(b); f(hw, -th, hw, side ? 0.08 : ph, false); if (!side) { f(hw - 0.22, 0, hw - 0.22, ph, true); f(hw - 0.22, ph, hw, ph, true); }
       }
       if (run > 26 && k > 1 && k < d.length - 1) { const g = terrain(w, a[0], a[1]); if (a[2] - g > 4 && surface(w, a[0], a[1]) !== 1) { run = 0; const ang = Math.atan2(a[5], a[4]); for (const u of hw > 5 ? [-0.55, 0.55] : [0]) box(B, a[0] + a[4] * u * hw - ox, a[1] + a[5] * u * hw - oz, ang, 0.7, 0.7, g - 1, a[2] - th, CONCRETE, 22, ext); } }
     }

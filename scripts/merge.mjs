@@ -66,3 +66,17 @@ export function mergeList(edges, nodes) {
   const o = []; nodes.forEach((N, n) => { const by = {}; for (const i of N.e) { const r = edges[i].a === n ? edges[i].ra : edges[i].rb; if (r) by[r] = i; } if (by.S === undefined) return; if (by.L !== undefined && by.T !== undefined) o.push([n, by.S, by.L, by.T, 0]); else if (by.M !== undefined && by.R !== undefined) {
     const p = (i, k) => { const d = edges[i].d; return edges[i].a === n ? d[k] : d[d.length - 1 - k]; }, m0 = p(by.M, 0), m1 = p(by.M, 1), r0 = p(by.R, 0); o.push([n, by.S, by.M, by.R, (r0[0] - m0[0]) * -(m1[1] - m0[1]) + (r0[1] - m0[1]) * (m1[0] - m0[0]) >= 0 ? 1 : -1]); } }); return o;
 }
+/** A ramp and its road share one surface until they part, so the ramp takes the road's height there and returns to its own grade afterwards. */
+export function levelMerges(edges, nodes, GRADE = 0.03) {
+  const from = (e, n) => (e.a === n ? e.d : [...e.d].reverse()), done = [];
+  for (const [n, , a, b, side] of mergeList(edges, nodes)) {
+    if (!side) continue; const M = [], seen = new Set([a]); let m = n, e = edges[a]; for (let len = 0; ;) { for (const p of from(e, m)) M.push(p); len += e.len; m = e.a === m ? e.b : e.a; const next = nodes[m].e.filter((j) => edges[j].cls <= edges[a].cls && !seen.has(j) && edges[j].oneway); if (len > 300 || !next.length) break; const j = next.sort((p, q) => edges[p].cls - edges[q].cls || edges[q].hw - edges[p].hw)[0]; seen.add(j); e = edges[j]; }
+    const foot = (p) => { let best = null; for (let k = 1; k < M.length; k++) { const c = M[k - 1], d = M[k], dx = d[0] - c[0], dz = d[1] - c[1], l2 = dx * dx + dz * dz; if (l2 < 0.01) continue; const t = clamp(((p[0] - c[0]) * dx + (p[1] - c[1]) * dz) / l2, 0, 1), h = Math.hypot(p[0] - c[0] - dx * t, p[1] - c[1] - dz * t); if (!best || h < best[0]) best = [h, c[2] + (d[2] - c[2]) * t]; } return best; };
+    let i = b, at = n, s0 = 0, gap = 0, open = false, end = 0, off = 0, worst = 0; const path = [], plan = [];
+    for (;;) { // measure how far the ramp is off while the two still touch
+      const r = edges[i]; path.push(i); for (const p of from(r, at)) { const s = s0 + (r.a === at ? p[3] : r.len - p[3]); if (!open) { const [h, y] = foot(p); if (h > edges[a].hw + r.hw + 1) { open = true; end = s; off = gap; } else { gap = y - p[2]; worst = Math.abs(gap) > Math.abs(worst) ? gap : worst; } } plan.push([p, s, open ? null : gap]); }
+      s0 += r.len; at = r.a === at ? r.b : r.a; const next = nodes[at].e.filter((j) => j !== i && edges[j].cls < 10); if (next.length !== 1 || path.length > 6 || open && s0 > end + Math.abs(off) / GRADE * 1.5) break; i = next[0]; }
+    if (Math.abs(worst) < 0.12) continue; const L = Math.max(20, Math.min(s0 - end, (Math.abs(off) / GRADE) * 1.5));
+    for (const [p, s, g] of plan) p[2] += g ?? off * (1 - ease((s - end) / L)); for (const j of path) { const r = edges[j]; for (const [q, p] of [[r.a, r.d[0]], [r.b, r.d.at(-1)]]) if (q !== n && nodes[q].e.every((v) => path.includes(v))) nodes[q].h = p[2]; } done.push([n, worst.toFixed(2), Math.round(end), Math.round(L), Math.round(s0)]);
+  } return done;
+}

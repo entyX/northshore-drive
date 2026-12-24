@@ -25,14 +25,16 @@ export const roadType = (e) => (e[2] >= 10 ? [3, 5, 6, 7, 4, 8][e[2] - 10] : e[2
 function leave(e, n) { const p = e[9], m = p.length / 2, at = (k) => (e[0] === n ? k : m - 1 - k), x = p[2 * at(0)], z = p[2 * at(0) + 1]; let k = 1; while (k < m - 1 && Math.hypot(p[2 * at(k)] - x, p[2 * at(k) + 1] - z) < 60) k++; const dx = p[2 * at(k)] - x, dz = p[2 * at(k) + 1] - z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; }
 
 export function prepareRoads(world) {
-  w = world; const nodes = w.nodes.map(() => null), len = new Float32Array(w.edges.length), grid = new Map(), things = new Map();
+  w = world; const nodes = w.nodes.map(() => null), len = new Float32Array(w.edges.length), grid = new Map(), things = new Map(), walls = new Map();
   const put = (g, x, z, v) => { const k = Math.floor(x / CELL) * 65536 + Math.floor(z / CELL); (g.get(k) || g.set(k, []).get(k)).push(v); };
   w.edges.forEach((e, i) => { const p = e[9]; let l = 0; for (let k = 2; k < p.length; k += 2) l += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]) / 10; len[i] = l; if (e[2] >= 10) return; for (const n of [e[0], e[1]]) (nodes[n] ||= []).push(i); if (e[2] > 5) return;
     for (let k = 2; k < p.length; k += 2) { const ax = p[k - 2] / 10, az = p[k - 1] / 10, bx = p[k] / 10, bz = p[k + 1] / 10, hw = e[6] / 10, s = { i, ax, az, dx: bx - ax, dz: bz - az, l2: (bx - ax) ** 2 + (bz - az) ** 2, hw, ya: e[10] ? e[10][k / 2 - 1] / 100 : null, yb: e[10] ? e[10][k / 2] / 100 : null }; if (s.l2 < 0.01) continue; for (let x = Math.floor((Math.min(ax, bx) - hw) / CELL); x <= Math.floor((Math.max(ax, bx) + hw) / CELL); x++) for (let z = Math.floor((Math.min(az, bz) - hw) / CELL); z <= Math.floor((Math.max(az, bz) + hw) / CELL); z++) put(grid, x * CELL + 1, z * CELL + 1, s); } });
-  for (const l of [w.poles, w.stops, w.yields, w.signs, w.blades, w.lamps, w.bus]) for (const q of l || []) put(things, q[0] / 10, q[1] / 10, [q[0] / 10, q[1] / 10]);
+  for (const l of [w.poles, w.stops, w.yields, w.signs, w.blades, w.lamps, w.bus]) for (const q of l || []) put(things, q[0] / 10, q[1] / 10, [q[0] / 10, q[1] / 10, 0.6]);
+  const T = w.treeBytes || []; for (let i = 0; i < T.length; i += 5) { const x = w.x0 + (T[i] | (T[i + 1] << 8)) / 4, z = w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4; put(things, x, z, [x, z, 0.5]); }
+  for (const b of w.buildings || []) { const p = b[6], r = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < p.length; k += 2) { const x = p[k] / 10, z = p[k + 1] / 10; r.push([x, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) put(walls, i * CELL + 1, j * CELL + 1, r); }
   w.ctl ||= (() => { const m = new Map(); for (const c of w.control || []) if (c[2] < 4) (m.get(c[0]) || m.set(c[0], []).get(c[0])).push(c); return m; })();
   const touch = new Map(); for (const m of w.merges || []) if (m[4]) { const l = seam(m); if (l.length < 2) continue; for (const [i, sg] of [[m[2], m[4]], [m[3], -m[4]]]) { const e = w.edges[i], out = e[0] === m[0]; (touch.get(i) || touch.set(i, []).get(i)).push([out ? 1 : -1, out ? sg : -sg, i === m[2] ? l.at(-1)[6] : l.at(-1)[7], i === m[2] ? l[0][6] - 2 : -1]); } }
-  w.rm = { touch, nodes, len, grid, things, arrows: new Map(), flow: new Map((w.merges || []).map((m) => [m[0], m])) }; for (const t of w.turns || []) (w.rm.arrows.get(t[0]) || w.rm.arrows.set(t[0], []).get(t[0])).push(t);
+  w.rm = { touch, nodes, len, grid, things, walls, arrows: new Map(), flow: new Map((w.merges || []).map((m) => [m[0], m])) }; for (const t of w.turns || []) (w.rm.arrows.get(t[0]) || w.rm.arrows.set(t[0], []).get(t[0])).push(t);
 }
 const streets = (n) => (w.rm.nodes[n] || []).filter((i) => w.edges[i][2] <= 5);
 /** How far lane markings stop short of a junction. */
@@ -52,6 +54,9 @@ function covered(x, z, y, ei, inset, edgeLine) {
     const h = s.ya === null ? terrain(w, x, z) : s.ya + (s.yb - s.ya) * t; if (Math.abs(h - y) < 1.2) return true;
   } return false;
 }
+
+/** Is this point, at height y, on the surface of another street? Railings leave such places open. */
+export const onStreet = (x, z, y, self) => covered(x, z, y, self, 0.4, true);
 
 function ribbon(G, e, ei, pts, own, ox, oz) {
   const full = e[6] / 10, type = roadType(e), m = Math.max(1, Math.ceil(full / 2)), lift = LIFT[e[2]], len = pts[pts.length - 1][3], marks = type === 1 || type === 2, r0 = marks ? Math.max(trimAt(e[0], ei), lineAt(ei, -1)) || -1 : 0, r1 = marks ? Math.max(trimAt(e[1], ei), lineAt(ei, 1)) || -1 : 0, deck = e[8] & 1; let last = -1;
@@ -84,7 +89,8 @@ export const arrowPieces = (code) => [STEM, ...(code & 2 ? AHEAD : []), ...(code
 export function laneCentre(e, i, n) { const hw = e[6] / 10, sh = e[5] && hw > 5 ? 1.6 : 0.55, lw = ((hw - sh) * 2) / Math.max(1, e[4]); return n * lw > (hw - sh) * 2 + 0.1 ? null : hw - sh - (n - 1 - i + 0.5) * lw; }
 function arrows(G, ei, pts, own, ox, oz) {
   const e = w.edges[ei], hw = e[6] / 10, len = pts[pts.length - 1][3]; for (const [, dir, codes] of w.rm.arrows.get(ei) || []) { const line = Math.max(lineAt(ei, dir), trimAt(dir > 0 ? e[1] : e[0], ei)); for (const back of [line + 7, line + 32]) {
-    if (back > len - 8) continue; const q = before(e, pts, dir, back); if (!q || !own(q.x, q.z)) continue; const v = painter(G, q, hw, ox, oz);
+    if (back > len - 8) continue; const q = before(e, pts, dir, back), r = before(e, pts, dir, back - 5); if (!q || !own(q.x, q.z) || r && q.ux * r.ux + q.uz * r.uz < 0.97) continue; // not on a bend
+    const v = painter(G, q, hw, ox, oz);
     codes.forEach((c, i) => { const r = laneCentre(e, i, codes.length); if (!c || r === null) return; for (const s of arrowPieces(c)) { const b = G.count; for (const [f, a] of s) v(f, r + a); for (let k = 2; k < s.length; k++) G.i.push(b, b + k, b + k - 1); } });
   } }
 }
@@ -101,23 +107,47 @@ function seams(G, own, ox, oz) {
   for (const m of w.merges || []) { if (Math.abs(w.nodes[m[0]][0] / 10 - ox - 160) > 460 || Math.abs(w.nodes[m[0]][1] / 10 - oz - 160) > 460) continue; const l = seam(m); let due = 0; for (let k = 1; k < l.length; k++) { const a = l[k - 1], b = l[k], d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; due < d; due += 3.6) { const t = due / d, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; if (!own(x, z)) continue; const v = painter(G, { x, z, ux: a[3], uz: a[4], y: a[2] === null ? null : a[2] + (b[2] - a[2]) * t }, 9, ox, oz), c = G.count; v(0, -0.1); v(0, 0.1); v(1, -0.1); v(1, 0.1); G.i.push(c, c + 1, c + 2, c + 1, c + 3, c + 2); } due -= d; } }
 }
 
+/** One kerb of an edge as points going away from node n: side 1 is the right-hand kerb, -1 the left. Starts 6 m behind the node. */
+function kerb(ei, n, side, reach) {
+  const e = w.edges[ei], p = dense(e), out = e[0] === n, len = p[p.length - 1][3], tp = taper(ei, n), full = e[6] / 10, o = [], m = p.length;
+  for (let k = 0; k < m; k++) { const q = p[out ? k : m - 1 - k], s = out ? q[3] : len - q[3], hw = tp && s < tp[1] ? tp[0] + (full - tp[0]) * (s / tp[1]) ** 2 * (3 - 2 * s / tp[1]) : full, u = side * (out ? 1 : -1) * hw; o.push([q[0] + q[4] * u, q[1] + q[5] * u]); if (s > reach) break; }
+  const [x, z] = o[0], q = o.find((v) => Math.hypot(v[0] - x, v[1] - z) > 0.3) || o[o.length - 1], l = Math.hypot(q[0] - x, q[1] - z) || 1; o.unshift([x - ((q[0] - x) / l) * 6, z - ((q[1] - z) / l) * 6]); let s = 0; o.forEach((v, k) => { if (k) s += Math.hypot(v[0] - o[k - 1][0], v[1] - o[k - 1][1]); v[2] = s; }); return o;
+}
+const along = (K, s) => { let k = 1; while (k < K.length - 1 && K[k][2] < s) k++; const a = K[k - 1], b = K[k], l = b[2] - a[2] || 1, t = clamp((s - a[2]) / l, 0, 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+/** Last place where two kerb lines cross: beyond it the roads are apart for good. */
+function crossing(P, Q) { let best = null; for (let i = 1; i < P.length; i++) for (let j = 1; j < Q.length; j++) { const a = P[i - 1], b = P[i], c = Q[j - 1], d = Q[j], rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx; if (Math.abs(den) < 1e-6) continue; const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den; if (t < 0 || t > 1 || u < 0 || u > 1) continue; const sp = a[2] + (b[2] - a[2]) * t, sq = c[2] + (d[2] - c[2]) * u; if (!best || sp + sq > best[0] + best[1]) best = [sp, sq]; } return best; }
+export const inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+/** Things that corner paving must leave alone: [x, z, clearance]. Trees and walls join the poles and signs the first time they are needed. */
+function blocked(ring, x0, z0, reach) {
+  const near = (x, z, r) => { if (Math.hypot(x - x0, z - z0) > reach + r) return false; if (inRing(ring, x, z)) return true; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const dx = ring[i][0] - ring[j][0], dz = ring[i][1] - ring[j][1], t = clamp(((x - ring[j][0]) * dx + (z - ring[j][1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ring[j][0] - dx * t, z - ring[j][1] - dz * t) < r) return true; } return false; };
+  const gx = Math.floor(x0 / CELL), gz = Math.floor(z0 / CELL); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const k = (gx + u) * 65536 + gz + v; for (const [x, z, r] of w.rm.things.get(k) || []) if (near(x, z, r)) return true; for (const b of w.rm.walls.get(k) || []) if (ring.some(([x, z]) => inRing(b, x, z)) || b.some(([x, z]) => near(x, z, 0.3))) return true; } return false;
+}
+
 /**
- * The paved corner between two neighbouring roads at a node: the point where their kerbs would cross and the rounded kerb.
- * Shrinks until no pole, lamp or sign stands on it. Returns [] or a list of { c, arc: [[x, z], ...], lift }.
+ * The paved corner between two neighbouring roads at a node, following the kerbs as they are drawn: from the point where they
+ * cross to a rounded edge. Shrinks until nothing stands on it. Returns a list of { c, arc: [[x, z], ...], base: [...], lift };
+ * base[i] is the kerb point paired with arc[i].
  */
 export function corners(n) {
-  const l = (w.rm.nodes[n] || []).filter((i) => w.edges[i][0] !== w.edges[i][1]); if (l.length < 2 || w.rm.flow.has(n) || l.some((i) => w.edges[i][8] & 1)) return []; const X = w.nodes[n][0] / 10, Z = w.nodes[n][1] / 10, A = l.map((i) => { const e = w.edges[i], [dx, dz] = leave(e, n), t = taper(i, n); return { i, dx, dz, a: Math.atan2(dz, dx), hw: t ? t[0] : e[6] / 10, c: e[2], len: w.rm.len[i] }; }).sort((p, q) => p.a - q.a), out = [];
+  const l = (w.rm.nodes[n] || []).filter((i) => w.edges[i][0] !== w.edges[i][1]); if (l.length < 2 || w.rm.flow.has(n) || l.some((i) => w.edges[i][8] & 1)) return []; const A = l.map((i) => { const e = w.edges[i], [dx, dz] = leave(e, n); return { i, a: Math.atan2(dz, dx), hw: taper(i, n)?.[0] ?? e[6] / 10, c: e[2], len: w.rm.len[i] }; }).sort((p, q) => p.a - q.a), out = [];
   A.forEach((p, k) => {
-    const q = A[(k + 1) % A.length]; let g = q.a - p.a; if (g <= 0) g += Math.PI * 2; if (g < 0.35 || g > 2.85) return; const sg = Math.sin(g), cg = Math.cos(g), sp = (q.hw + p.hw * cg) / sg, sq = (p.hw + q.hw * cg) / sg; if (sp < -2 || sq < -2) return; const top = Math.max(p.c, q.c), want = top >= 7 ? 2 : top === 6 ? 4 : top === 5 ? 6 : 9, half = Math.tan(g / 2);
-    let t = Math.min(want / half, p.len * 0.45 - sp, q.len * 0.45 - sq, 16); const cx = X + p.dx * sp - p.dz * p.hw, cz = Z + p.dz * sp + p.dx * p.hw;
+    const q = A[(k + 1) % A.length]; let g = q.a - p.a; if (g <= 0) g += Math.PI * 2; if (g < 0.35 || g > 2.85) return; const top = Math.max(p.c, q.c), want = top >= 7 ? 2 : top === 6 ? 4 : top === 5 ? 6 : 9, reach = Math.min(60, (p.hw + q.hw) / Math.sin(Math.min(g, 1.57)) + 26);
+    const P = kerb(p.i, n, 1, reach), Q = kerb(q.i, n, -1, reach), x = crossing(P, Q); if (!x) return; const [sp, sq] = x, [cx, cz, ax, az] = along(P, sp + 0.01), [, , bx, bz] = along(Q, sq + 0.01), open = Math.acos(clamp(ax * bx + az * bz, -1, 1)); if (open < 0.3 || open > 2.9) return;
+    let t = Math.min(want / Math.tan(open / 2), p.len * 0.45 - sp + 6, q.len * 0.45 - sq + 6, 16);
     for (let tries = 0; tries < 6 && t > 0.8; tries++, t *= 0.7) {
-      const R = t * half, bx = p.dx + q.dx, bz = p.dz + q.dz, bl = Math.hypot(bx, bz) || 1, far = R / Math.sin(g / 2), ox = cx + (bx / bl) * far, oz = cz + (bz / bl) * far, a0 = Math.atan2(cz + p.dz * t - oz, cx + p.dx * t - ox); let sweep = Math.atan2(cz + q.dz * t - oz, cx + q.dx * t - ox) - a0; sweep = Math.atan2(Math.sin(sweep), Math.cos(sweep)); const m = clamp(Math.ceil(Math.abs(sweep) * 5), 3, 10), arc = Array.from({ length: m + 1 }, (_, i) => [ox + Math.cos(a0 + (sweep * i) / m) * R, oz + Math.sin(a0 + (sweep * i) / m) * R]);
-      const gx = Math.floor(cx / CELL), gz = Math.floor(cz / CELL); let hit = false; for (let u = -1; u < 2 && !hit; u++) for (let v = -1; v < 2 && !hit; v++) for (const [x, z] of w.rm.things.get((gx + u) * 65536 + gz + v) || []) { const f = (x - cx) * p.dx + (z - cz) * p.dz, h = (x - cx) * q.dx + (z - cz) * q.dz; if (Math.hypot(x - cx, z - cz) < far + 0.6 && Math.hypot(x - ox, z - oz) > R - 0.6 && f > -0.6 && h > -0.6) { hit = true; break; } }
-      if (!hit) { out.push({ c: [cx, cz], arc, lift: LIFT[Math.max(p.c, q.c)] - 0.004 }); break; }
+      const E = along(P, sp + t), F = along(Q, sq + t), den = E[2] * F[3] - E[3] * F[2], m = clamp(Math.ceil((Math.PI - open) * 5), 4, 10); if (E[2] * F[2] + E[3] * F[3] > 0.97) continue;
+      const u = den ? ((F[0] - E[0]) * F[3] - (F[1] - E[1]) * F[2]) / den : 1, v = den ? ((F[0] - E[0]) * E[3] - (F[1] - E[1]) * E[2]) / den : 1, ok = u < -0.2 && v < -0.2 && u > -2 * t && v > -2 * t, M = ok ? [E[0] + E[2] * u, E[1] + E[3] * u] : [cx, cz]; // where the two kerbs, carried back from the ends of the curve, meet
+      const arc = Array.from({ length: m + 1 }, (_, i) => { const f = i / m, a = (1 - f) ** 2, b = 2 * f * (1 - f) * 0.83, c = f * f, d = a + b + c; return [(E[0] * a + M[0] * b + F[0] * c) / d, (E[1] * a + M[1] * b + F[1] * c) / d]; });
+      const base = arc.map((_, i) => { const f = (2 * i) / m; return f <= 1 ? along(P, sp + t * (1 - f)).slice(0, 2) : along(Q, sq + t * (f - 1)).slice(0, 2); }), ring = [...arc, ...base.slice(1, -1).reverse()];
+      if (!blocked(ring, cx, cz, t + 1)) { out.push({ c: [cx, cz], arc, base, lift: LIFT[top] - 0.004 }); break; }
     }
   }); return out;
 }
-function corner(G, k, ox, oz) { const v = (x, z) => { G.p.push(x - ox, terrain(w, x, z) + k.lift, z - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0, 9, 0); G.x.rm.push(-9, 1); }, [cx, cz] = k.c, b = G.count; for (const [x, z] of k.arc) { v(cx, cz); v((cx + x) / 2, (cz + z) / 2); v(x, z); } const up = (k.arc[0][0] - cx) * (k.arc[1][1] - cz) - (k.arc[0][1] - cz) * (k.arc[1][0] - cx) < 0; for (let i = 0; i < k.arc.length - 1; i++) { const a = b + i * 3, c = a + 3; for (const [p, q, r] of [[a, a + 1, c + 1], [a + 1, a + 2, c + 2], [a + 1, c + 2, c + 1]]) up ? G.i.push(p, q, r) : G.i.push(p, r, q); } }
+function corner(G, k, ox, oz) {
+  const b = G.count, v = (x, z) => { G.p.push(x - ox, terrain(w, x, z) + k.lift, z - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0, 9, 0); G.x.rm.push(-9, 1); }, n = k.arc.length; k.arc.forEach(([x, z], i) => { const [p, q] = k.base[i]; v(p, q); v((p + x) / 2, (q + z) / 2); v(x, z); });
+  const tri = (i, j, m) => { const p = G.p, y = (p[j * 3 + 2] - p[i * 3 + 2]) * (p[m * 3] - p[i * 3]) - (p[j * 3] - p[i * 3]) * (p[m * 3 + 2] - p[i * 3 + 2]); if (Math.abs(y) > 1e-4) y > 0 ? G.i.push(i, j, m) : G.i.push(i, m, j); };
+  for (let i = 0; i < n - 1; i++) { const a = b + i * 3, c = a + 3; for (let r = 0; r < 2; r++) { tri(a + r, a + r + 1, c + r + 1); tri(a + r, c + r + 1, c + r); } }
+}
 
 export function roads(Geo, cx, cz, C, list) {
   const G = new Geo(['rd', 'rm']), ox = cx * C, oz = cz * C, own = (x, z) => x >= ox && z >= oz && x < ox + C && z < oz + C, disc = new Map();
