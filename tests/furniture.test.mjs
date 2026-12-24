@@ -103,3 +103,13 @@ test('cars stop at every stop line, even on a short stub, and never enter on red
   console.log('stop lines', stops, 'rolled', rolled.length, JSON.stringify(rolled.slice(0, 4)), '| signals', lights, 'late', late.length, JSON.stringify(late.slice(0, 4)));
   assert.ok(stops > 100 && lights > 200); assert.ok(rolled.length / stops < 0.005, 'stop signs rolled'); assert.ok(late.length / lights < 0.005, 'entered on red');
 });
+
+test('traffic glides: no snapping round bends, no sideways jumps, and cars take turns where lanes join', () => {
+  // [name, x, z, seed, most seconds of hard swerving per car-hour, most seconds of contact]
+  for (const [name, x, z, seed] of [['Kenmore roundabouts', -4715, -7293, 4], ['I-405 and SR 522', 439, -268, 1], ['SR 522 ramps', 1311, 250, 2], ['61st Ave slip road', -5225, 230, 1]]) {
+    const was = new Map(); let hard = 0, jumps = 0, n = 0; const r = simulate(w, roads, ground, { x, z, seed, cars: 45, seconds: 240, each: (T) => { for (const c of T.list) {
+      const p = was.get(c); if (p && !(c.stun > 0)) { n++; const turn = Math.abs(Math.atan2(Math.sin(c.h - p[2]), Math.cos(c.h - p[2]))) * 30; if (c.v > 13 && turn * c.v > 7) hard++; if (Math.hypot(c.x - p[0], c.z - p[1]) > (c.v / 30) * 1.6 + 0.3) jumps++; } was.set(c, [c.x, c.z, c.h]); } } });
+    console.log(name.padEnd(20), `${r.mph.toFixed(1)} mph, longest wait ${r.worst.toFixed(0)} s, swerving ${((hard / n) * 100).toFixed(2)}% of the time, jumps ${jumps}, contact ${r.crash.toFixed(1)} s`);
+    assert.ok(hard / n < 0.006, `${name}: hard swerves ${((hard / n) * 100).toFixed(2)}% of the time`); assert.ok(jumps <= 2, `${name}: ${jumps} jumps`); assert.equal(r.frozen, 0, name); assert.ok(r.crash < 1, `${name}: ${r.crash.toFixed(1)} s of contact`);
+  }
+});
