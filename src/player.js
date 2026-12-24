@@ -6,7 +6,9 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t) => t * t * 
 const IN = 1.15, OUT = 0.95;
 
 export class Player {
-  constructor({ w, ground, fleet, scene, events, look }) { Object.assign(this, { w, ground, fleet, events }); this.walker = new Walker(ground); this.figure = new Character(look); scene.add(this.figure.root); this.state = 'walking'; this.car = null; this.k = 0; }
+  constructor({ w, ground, fleet, scene, events, look }) { Object.assign(this, { w, ground, fleet, events }); this.walker = new Walker(ground); this.figure = new Character(look); scene.add(this.figure.root); this.state = 'walking'; this.car = null; this.k = 0; this.sole = 0.07; }
+  /** Drawn roads lie a few centimetres above the ground the walker stands on. */
+  sink(x, z, y) { return this.ground.kind(x, z, y) === 1 ? 0.01 : 0.07; }
   get driving() { return this.state === 'driving'; }
   get walking() { return this.state === 'walking'; }
   /** The thing the camera, map, traffic and world follow. */
@@ -28,7 +30,7 @@ export class Player {
   exit() { const v = this.car; if (!this.driving) return 'Not in a car'; if (v.sim.speed > 1.2 || v.sim.air) return 'Stop first'; const p = this.spot(v); if (!p) return 'No room to get out here'; this.at = [p.x, p.z]; this.side = p.side; this.out = p.h; this.k = 0; this.walker.place(p.x, p.z, p.h, p.y); this.set('exiting'); return ''; }
   update(dt, input) {
     const W = this.walker, F = this.figure, r = F.root; r.visible = !this.driving; if (this.driving) return;
-    if (this.walking) { W.step(dt, input); F.pose(dt, { speed: W.speed, air: W.air, landed: W.landed, reach: input.reach || 0 }); r.position.set(W.x, W.y - 0.07 - W.wade * 0.45, W.z); r.rotation.y = W.h; return; }
+    if (this.walking) { W.step(dt, input); F.pose(dt, { speed: W.speed, air: W.air, landed: W.landed, reach: input.reach || 0 }); this.sole += (this.sink(W.x, W.z, W.y) - this.sole) * Math.min(1, dt * 10); r.position.set(W.x, W.y - this.sole - W.wade * 0.45, W.z); r.rotation.y = W.h; return; }
     const v = this.car, s = v.sim, inn = this.state === 'entering', side = this.side; this.k = Math.min(1, this.k + dt / (inn ? IN : OUT)); const t = this.k, seat = [s.x + Math.cos(s.h) * side * v.spec.W * 0.2, s.z - Math.sin(s.h) * side * v.spec.W * 0.2];
     // First walk to the door, then turn, crouch and slide across the sill. Leaving runs it backwards.
     const a = inn ? Math.min(1, t / 0.4) : 1, b = inn ? ease(Math.max(0, (t - 0.4) / 0.6)) : 1 - ease(t), from = inn ? this.from : [...this.at, W.h], dx = mix(from[0], this.at[0], ease(a)), dz = mix(from[1], this.at[1], ease(a)), x = mix(dx, seat[0], b), z = mix(dz, seat[1], b), out = s.h + (side * Math.PI) / 2; const y = mix(this.ground.height(dx, dz, s.y) - 0.07, s.y + (v.spec.bus ? 0.8 : v.spec.sill * 0.6), b);
