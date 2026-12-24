@@ -10,16 +10,19 @@ import { CarSim } from './physics.js';
 import { terrain, surface } from './data.js';
 
 const base = (id) => CARS.find((c) => c.id === id) || CARS[0];
-// Variants start from a stock car, so any field physics adds to the stock spec carries over.
-const EXTRA = [
-  { ...base('cascade'), id: 'crestline', name: 'Crestline V8', kind: 'Luxury SUV', note: 'Quiet, tall and far quicker than it looks.', L: 4.95, W: 2.02, belt: 1.12, hood: 1.08, deck: 1.14, roof: 1.78, wb: 3.0, g: [-2.25, -1.85, 0.3, 1.0], mass: 2320, power: 390, top: 66, mu: 1.04, offroad: 0.6, color: '#23272b', idle: 42 },
-  { ...base('heron'), id: 'osprey', name: 'Osprey RS', kind: 'Exotic', note: 'Low, wide, rear-drive. Very little forgiveness.', L: 4.5, W: 2.0, sill: 0.14, belt: 0.76, hood: 0.66, deck: 0.88, roof: 1.12, wb: 2.68, r: 0.35, g: [-1.35, -0.45, 0.45, 1.35], mass: 1390, power: 480, top: 92, mu: 1.28, color: '#e0a52a', idle: 58 },
-  { ...base('alder'), id: 'marlow', name: 'Marlow 66', kind: 'Classic coupe', note: 'Long hood, soft springs, one of three in town.', L: 4.75, W: 1.82, sill: 0.26, belt: 0.94, hood: 0.92, deck: 0.94, roof: 1.36, wb: 2.75, r: 0.34, g: [-1.6, -0.75, 0.05, 0.75], mass: 1480, power: 235, top: 56, mu: 0.9, bias: 0, gears: 4, color: '#6d2f4a', idle: 36 },
+// Rare cars are data only. Each starts from a stock spec, so fields physics adds there (gearbox, torque) carry over;
+// only class-level figures are set here. `id` is the permanent key, names may change freely.
+const heron = base('heron'), EXTRA = [
+  { ...base('cascade'), id: 'crestline', maker: 'Cadillac', model: 'Escalade', year: 2021, name: 'Escalade', tier: 3, kind: 'Luxury SUV', note: 'Quiet, tall and quicker than it looks.', L: 5.38, W: 2.06, belt: 1.18, hood: 1.16, deck: 1.2, roof: 1.94, wb: 3.07, g: [-2.55, -2.2, 0.55, 1.2], mass: 2650, power: 313, top: 55, mu: 0.98, offroad: 0.6, color: '#23272b', idle: 42 },
+  { ...heron, id: 'osprey', maker: 'Porsche', model: '911 GT3', year: 2022, name: '911 GT3', tier: 4, kind: 'Track-bred sports car', note: 'Rear engine, rear drive, very little forgiveness.', L: 4.57, W: 1.85, sill: 0.16, belt: 0.82, hood: 0.72, deck: 0.92, roof: 1.27, wb: 2.46, r: 0.35, g: [-1.75, -0.6, 0.2, 1.05], mass: 1435, power: 375, top: 88, mu: 1.28, color: '#e8e4da', idle: 58 },
+  { ...heron, id: 'marlow', maker: 'Ford', model: 'Mustang GT', year: 1966, name: 'Mustang GT', tier: 4, kind: 'Classic coupe', note: 'Long hood, soft springs, old tyres.', L: 4.61, W: 1.73, sill: 0.25, belt: 0.92, hood: 0.9, deck: 0.92, roof: 1.3, wb: 2.74, r: 0.33, g: [-1.6, -0.75, 0.0, 0.7], mass: 1400, power: 168, top: 52, mu: 0.88, color: '#6d2f4a', idle: 36 },
 ];
 export const ALL_CARS = [...CARS, ...EXTRA.filter((e) => !CARS.some((c) => c.id === e.id))];
 const TIER = { wren: 1, alder: 1, cascade: 2, hauler: 2, shuttle: 2, heron: 3, crestline: 3, osprey: 4, marlow: 4 };
-export const tierOf = (c) => TIER[c.id] ?? c.tier ?? (c.power / c.mass > 0.28 ? 4 : c.power / c.mass > 0.16 ? 3 : 2);
+export const tierOf = (c) => c.tier ?? TIER[c.id] ?? (c.power / c.mass > 0.28 ? 4 : c.power / c.mass > 0.16 ? 3 : 2);
 export const specOf = (id) => ALL_CARS.find((c) => c.id === id) || CARS[0];
+/** What to call a car on screen. Saves and rules use `id`, never this. */
+export const title = (c, year = false) => (c.maker && c.model ? `${year && c.year ? `${c.year} ` : ''}${c.maker} ${c.model}` : c.name);
 export const isFree = (c) => tierOf(c) <= 2;
 /** Challenge settings: more pins, narrower gap and a faster sweep for better cars. */
 export const LOCKS = { 1: { pins: 1, gap: 0.26, speed: 0.6 }, 2: { pins: 2, gap: 0.22, speed: 0.7 }, 3: { pins: 3, gap: 0.16, speed: 0.95 }, 4: { pins: 4, gap: 0.115, speed: 1.2 } };
@@ -28,7 +31,7 @@ export const stallKey = (s) => `${s[0]},${s[1]}`;
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
 /** Same rare cars in the same stalls on every visit: a fixed number, favouring big, busy lots. */
-export function rareStalls(w, counts = { heron: 14, crestline: 12, osprey: 4, marlow: 3 }) {
+export function rareStalls(w, counts = Object.fromEntries(ALL_CARS.filter((c) => tierOf(c) >= 3 && !c.bus).map((c) => [c.id, tierOf(c) >= 4 ? 3 : 13]))) {
   const busy = new Map(), cell = (s) => `${Math.floor(s[0] / 800)},${Math.floor(s[1] / 800)}`; for (const s of w.stalls) busy.set(cell(s), (busy.get(cell(s)) || 0) + 1);
   const list = w.stalls.filter((s) => s[3] && busy.get(cell(s)) >= 12).map((s) => ({ s, k: stallKey(s), v: hash(stallKey(s)) ** (1 / Math.min(busy.get(cell(s)), 90)) })).sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1));
   const out = new Map(), used = []; const ids = Object.entries(counts).sort((a, b) => tierOf(specOf(b[0])) - tierOf(specOf(a[0]))).flatMap(([id, n]) => Array(n).fill(id)); let i = 0;
@@ -52,7 +55,7 @@ export function makeBays(w, ground, places) {
 export class Vehicle {
   constructor(o) { Object.assign(this, { stolen: false, stall: null, free: false, alarm: 0, locked: false, vis: null, solid: null }, o); this.lights = false; }
   get tier() { return tierOf(this.spec); }
-  get name() { return this.spec.name; }
+  get name() { return title(this.spec); }
 }
 
 export class Fleet {
@@ -95,7 +98,7 @@ export class Fleet {
 
   // ---- real vehicles
   add(spec, color, x, z, h, o = {}) {
-    const sim = new CarSim(this.ground); sim.spec = spec; sim.place(x, z, h, o.y); const v = new Vehicle({ spec, color: color || spec.color, sim, ...o }); v.vis = buildCar({ ...spec, color: v.color }, this.env()); this.scene.add(v.vis.root); this.list.push(v); this.park(v); this.pose(v); return v;
+    const sim = new CarSim(this.ground); sim.spec = spec; sim.place(x, z, h, o.y ?? terrain(this.w, x, z)); const v = new Vehicle({ spec, color: color || spec.color, sim, ...o }); v.vis = buildCar({ ...spec, color: v.color }, this.env()); this.scene.add(v.vis.root); this.list.push(v); this.park(v); this.pose(v); return v;
   }
   remove(v) { const i = this.list.indexOf(v); if (i < 0) return; this.list.splice(i, 1); this.unpark(v); this.scene.remove(v.vis.root); v.vis.dispose(); }
   repaint(v, color) { v.color = color; v.vis.mats.paint.color.set(color); }
@@ -110,22 +113,23 @@ export class Fleet {
 
   /** Free cars waiting at the bays near (x, z); they return once you have driven off. */
   stock(x, z, active) {
-    for (const b of this.bays) { const near = Math.hypot(b.x - x, b.z - z) < 260, ids = ['wren', 'alder', 'cascade', 'hauler']; b.spots.forEach((p, i) => { const here = this.list.find((v) => Math.hypot(v.sim.x - p.x, v.sim.z - p.z) < 4), mine = this.list.find((v) => v.bay === p); if (near && !here && Math.hypot(p.x - x, p.z - z) > (b.filled ? 45 : 0)) { if (mine) mine.bay = null; const c = specOf(ids[(i + this.bays.indexOf(b)) % ids.length]); this.add(c, c.color, p.x, p.z, p.h, { free: true, bay: p }); } else if (!near && mine && mine !== active) this.remove(mine); }); b.filled = near; }
+    for (const b of this.bays) { const near = Math.hypot(b.x - x, b.z - z) < 260, ids = ['wren', 'alder', 'cascade', 'hauler'].filter((id) => isFree(specOf(id))); b.spots.forEach((p, i) => { const here = this.list.find((v) => Math.hypot(v.sim.x - p.x, v.sim.z - p.z) < 4), mine = this.list.find((v) => v.bay === p); if (near && !here && Math.hypot(p.x - x, p.z - z) > (b.filled ? 45 : 0)) { if (mine) mine.bay = null; const c = specOf(ids[(i + this.bays.indexOf(b)) % ids.length]); this.add(c, c.color, p.x, p.z, p.h, { free: true, bay: p }); } else if (!near && mine && mine !== active) this.remove(mine); }); b.filled = near; }
   }
   update(dt, x, z, active, busy) {
     this.sweep(); if ((this.t -= dt) > 0) return; this.t = 0.5; this.drawRare(x, z); this.stock(x, z, active);
     // Put untouched parked cars back, and forget abandoned ones once they are far away.
-    for (const v of [...this.list]) { if (v === active || v === busy || v.keepsake) continue; const d = Math.hypot(v.sim.x - x, v.sim.z - z); if (v.locked && v.alarm <= 0 && d > 40) this.sleep(v); else if (!v.free && !v.locked && d > 700) this.remove(v); else if (v.free && !v.bay && d > 300) this.remove(v); }
+    for (const v of [...this.list]) { if (v === active || v === busy || v.keepsake) continue; const d = Math.hypot(v.sim.x - x, v.sim.z - z); if (v.locked && v.alarm <= 0 && d > 40) this.sleep(v); else if (!v.free && !v.locked && d > 700) v.stall ? this.sleep(v) : this.remove(v); else if (v.free && !v.bay && d > 300) this.remove(v); }
     for (const v of this.list) if (v !== active && !v.settled) { this.settle(v); }
   }
   /** Follow the slope a parked car stands on. */
   settle(v) { v.settled = true; for (let i = 0; i < 20; i++) v.sim.pose(0.1); v.sim.sq = v.sim.lean = 0; this.pose(v); }
 
   /** Closest car a walker could open: { v } for a real one, { s } for a parked instance. */
-  closest(x, z, y, reach = 1.5) {
-    let best = null, bd = reach; const gap = (cx, cz, h, L, W) => { const dx = x - cx, dz = z - cz, f = Math.abs(dx * Math.sin(h) + dz * Math.cos(h)) - L / 2, s = Math.abs(dx * Math.cos(h) - dz * Math.sin(h)) - W / 2; return Math.hypot(Math.max(0, f), Math.max(0, s)); };
-    for (const v of this.list) { if (Math.abs(v.sim.y - y) > 2) continue; const d = gap(v.sim.x, v.sim.z, v.sim.h, v.spec.L, v.spec.W); if (d < bd) { bd = d; best = { v, d }; } }
-    const cx = Math.floor(x / 40), cz = Math.floor(z / 40); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of this.lot.get(`${cx + a},${cz + b}`) || []) { const sx = s[0] / 10, sz = s[1] / 10; if (Math.abs(sx - x) + Math.abs(sz - z) > 9) continue; const k = stallKey(s); if (this.hidden.has(k) && !this.rare.has(k) || this.gone?.has(k) || this.list.some((v) => v.stall === k)) continue; const c = this.specAt(s), d = gap(sx, sz, s[2] / 100, c.L, c.W); if (d < bd && Math.abs(terrain(this.w, sx, sz) - y) < 2) { bd = d; best = { s, d }; } }
+  closest(x, z, y, h, reach = 1.5) {
+    // Between two cars, the one the player faces wins.
+    let best = null, bd = 1e9; const face = (cx, cz) => 0.8 * (1 - Math.cos(Math.atan2(cx - x, cz - z) - h)); const gap = (cx, cz, h, L, W) => { const dx = x - cx, dz = z - cz, f = Math.abs(dx * Math.sin(h) + dz * Math.cos(h)) - L / 2, s = Math.abs(dx * Math.cos(h) - dz * Math.sin(h)) - W / 2; return Math.hypot(Math.max(0, f), Math.max(0, s)); };
+    for (const v of this.list) { if (Math.abs(v.sim.y - y) > 2) continue; const d = gap(v.sim.x, v.sim.z, v.sim.h, v.spec.L, v.spec.W); const f = d + face(v.sim.x, v.sim.z); if (d < reach && f < bd) { bd = f; best = { v, d }; } }
+    const cx = Math.floor(x / 40), cz = Math.floor(z / 40); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of this.lot.get(`${cx + a},${cz + b}`) || []) { const sx = s[0] / 10, sz = s[1] / 10; if (Math.abs(sx - x) + Math.abs(sz - z) > 9) continue; const k = stallKey(s); if (this.hidden.has(k) && !this.rare.has(k) || this.gone?.has(k) || this.list.some((v) => v.stall === k)) continue; const c = this.specAt(s), d = gap(sx, sz, s[2] / 100, c.L, c.W); const f = d + face(sx, sz); if (d < reach && f < bd && Math.abs(terrain(this.w, sx, sz) - y) < 2) { bd = f; best = { s, d }; } }
     return best;
   }
 }

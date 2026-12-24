@@ -39,3 +39,9 @@ test('saves survive a round trip, a version upgrade and bad files', () => {
   const old = new Save(store({ [LEGACY]: JSON.stringify({ car: 'heron', paint: '#23272b', quality: 'high' }) })); assert.equal(old.data.version, VERSION); assert.equal(old.slot.car, 'heron'); assert.equal(old.slot.paint.heron, '#23272b');
   assert.throws(() => c.import('nonsense')); assert.throws(() => c.import('{"hello":1}')); assert.throws(() => upgrade({ version: VERSION + 1 }), /newer/); assert.deepEqual(c.data, b.data); const broken = store({ [KEY]: '{oops' }); assert.equal(new Save(broken).slot.car, 'wren'); assert.equal(broken.o[`${KEY}.unreadable`], '{oops');
 });
+test('address arrivals are clear of walls and traffic lanes, and near the address', async () => {
+  const { Roads } = await import('../src/traffic.js'), { arriveOnFoot, arriveByCar, standable } = await import('../src/arrive.js'), roads = new Roads(w), all = [...book.streets.values()].flatMap((s) => s.list), bad = []; let far = 0, off = 0;
+  const edge = (a, p) => { let d = Math.hypot(a.x - p.x, a.z - p.z); for (const i of g.near(a.x, a.z)) { const r = w.buildings[i][6]; if (!g.inside(r, a.x * 10, a.z * 10)) continue; for (let k = 0; k < r.length; k += 2) d = Math.min(d, Math.hypot(r[k] / 10 - p.x, r[k + 1] / 10 - p.z)); } return d; };
+  for (let n = 0; n < 200; n++) { const a = all[Math.floor(rnd() * all.length)], p = arriveOnFoot(w, g, roads, a.x, a.z, a.street.name); if (!standable(w, g, roads, p.x, p.z)) bad.push(['foot', a.text, a.street.name]); if (edge(a, p) > 30) far++; const c = arriveByCar(w, g, roads, a.x, a.z, a.street.name); if (!c || g.hit(c.x, c.z, 0.9, c.y)) off++; }
+  console.log('foot arrivals over 30 m from the building', far, '| kerb spots touching something', off); assert.deepEqual(bad, []); assert.ok(far <= 2, `${far} too far`); assert.ok(off <= 4, `${off} kerb spots blocked`);
+});

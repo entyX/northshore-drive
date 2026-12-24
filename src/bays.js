@@ -1,0 +1,13 @@
+/** Garage bay markers: a painted outline and a green G sign, drawn once and instanced. */
+import * as THREE from 'three';
+import { terrain } from './data.js';
+export function bayMarkers(w, bays) {
+  const g = new THREE.Group(), c = document.createElement('canvas'); c.width = 256; c.height = 320; const q = c.getContext('2d'); q.fillStyle = '#f7f8f4'; q.fillRect(0, 0, 256, 320); q.fillStyle = '#00634a'; q.beginPath(); q.roundRect(10, 10, 236, 300, 22); q.fill(); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = '800 190px Overpass, sans-serif'; q.fillText('G', 128, 190); q.font = '700 48px Overpass, sans-serif'; q.fillText('Garage', 128, 268); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const face = new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.18 }), post = new THREE.MeshLambertMaterial({ color: '#8a9090' }), line = new THREE.MeshBasicMaterial({ color: '#f2b01e', polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }), pg = new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8).translate(0, 1.3, 0), sg = new THREE.BoxGeometry(0.72, 0.9, 0.03).translate(0, 2.25, 0.05), W = 2.5, L = 5.2;
+  for (const b of bays) {
+    const { x, z, h } = b.keep, f = [Math.sin(h), Math.cos(h)], r = [Math.cos(h), -Math.sin(h)], P = (u, v) => [x + r[0] * u + f[0] * v, z + r[1] * u + f[1] * v], pos = [], quad = (u0, v0, u1, v1) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(u1 - u0), Math.abs(v1 - v0)) / 0.7)), long = Math.abs(v1 - v0) > Math.abs(u1 - u0); for (let i = 0; i < n; i++) { const a = i / n, e = (i + 1) / n, [ua, ub, va, vb] = long ? [u0, u1, v0 + (v1 - v0) * a, v0 + (v1 - v0) * e] : [u0 + (u1 - u0) * a, u0 + (u1 - u0) * e, v0, v1], k = [[ua, va], [ub, va], [ub, vb], [ua, vb]].map(([u, v]) => { const [px, pz] = P(u, v); return [px, terrain(w, px, pz) + 0.09, pz]; }); pos.push(...k[0], ...k[2], ...k[1], ...k[0], ...k[3], ...k[2]); } };
+    quad(-W / 2, -L / 2, -W / 2 + 0.12, L / 2); quad(W / 2 - 0.12, -L / 2, W / 2, L / 2); quad(-W / 2, -L / 2, W / 2, -L / 2 + 0.12); quad(-W / 2, L / 2 - 0.12, W / 2, L / 2); const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); line.side = THREE.DoubleSide; g.add(new THREE.Mesh(m, line));
+    const s = new THREE.Group(), [sx, sz] = P(-W / 2 - 0.1, L / 2 + 0.5); s.position.set(sx, terrain(w, sx, sz), sz); s.rotation.y = h + Math.PI; s.add(new THREE.Mesh(pg, post), new THREE.Mesh(sg, face)); s.children.forEach((o) => { o.castShadow = true; }); g.add(s);
+  }
+  g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); return g;
+}
