@@ -1,4 +1,5 @@
 // Compiles data/raw into the compact game files in public/data.
+import { lidarCorrection } from './ground.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
@@ -35,12 +36,13 @@ for (const [k, d] of tiles) {
     demA[((ty - ty0) * 256 + j) * DW + (tx - tx0) * 256 + i] = d[p] * 256 + d[p + 1] + d[p + 2] / 256 - 32768;
   }
 }
-const demAt = (x, z) => {
+const tileAt = (x, z) => {
   const [a, b] = tileXY(...unproject(x, z));
   const u = clamp((a - tx0) * 256 - 0.5, 0, DW - 1.001), v = clamp((b - ty0) * 256 - 0.5, 0, DH - 1.001);
   const i = u | 0, j = v | 0, f = u - i, g = v - j, q = j * DW + i;
   return (demA[q] * (1 - f) + demA[q + 1] * f) * (1 - g) + (demA[q + DW] * (1 - f) + demA[q + DW + 1] * f) * g;
 };
+const lidar = lidarCorrection(tileAt), demAt = lidar ? (x, z) => tileAt(x, z) + lidar(x, z) : tileAt;
 const ground = new Float32Array(GX * GZ);
 for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) ground[j * GX + i] = demAt(X0 + i * CELL, Z0 + j * CELL);
 const bilinear = (arr, x, z) => {
@@ -501,7 +503,7 @@ for (const e of relations) if (e.tags.name && !e.tags.building) { const kind = p
 // ---------------------------------------------------------------- write
 const save = (n, buf) => { const g = gzipSync(buf, { level: 9 }); writeFileSync(new URL(n, OUT), g); log(n, (g.length / 1e6).toFixed(2), 'MB'); };
 let hMin = Infinity; for (const h of ground) hMin = Math.min(hMin, h); hMin = Math.floor(hMin) - 1;
-const h16 = new Uint16Array(ground.length); for (let i = 0; i < h16.length; i++) h16[i] = Math.round((ground[i] - hMin) * 200);
+const h16 = new Uint16Array(ground.length); for (let i = 0; i < h16.length; i++) h16[i] = Math.round((ground[i] - hMin) * 50) * 4; // 2 cm steps compress much better
 save('height.bin.gz', Buffer.from(h16.buffer));
 // surface codes at 5 m: 0 soft ground, 1 road, 2 paved, 3 water
 const surf = new Uint8Array((RW / 2) * (RH / 2));
