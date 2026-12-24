@@ -22,7 +22,8 @@ import { Menu } from './menu.js';
 import { Garage } from './garage.js';
 import { GoTo } from './goto.js';
 import { Friends } from './friends.js';
-import { arriveOnFoot, arriveByCar, onPath } from './arrive.js';
+import { arriveOnFoot, arriveByCar, onPath, resume, within } from './arrive.js';
+import { refusal } from './travel.js';
 
 /*
  * Events for rules and modes, via game.events.on(name, fn):
@@ -32,7 +33,8 @@ import { arriveOnFoot, arriveByCar, onPath } from './arrive.js';
  *   alarm     { car, tier, x, z, mode }    an attempt failed
  *   keepCar   { car, bay }                 a taken car reached a garage bay
  *   collision { speed, car }               the player's car hit something, m/s
- *   teleport  { x, z, name, driving }      mode { mode }      start { mode }
+ *   teleport  { x, z, name, driving }      sent for addresses, map pins, friends and joining a game
+ *   mode { mode }      start { mode }
  *   step      { dt, player }               every simulated frame
  * game.getPlayer() describes the player. Push a function into game.guards.teleport that
  * returns a reason string to refuse a teleport.
@@ -71,21 +73,23 @@ const cycle = (k, all, apply, say) => { const l = Object.keys(all); S[k] = l[(l.
 // ------------------------------------------------------------ placing the player
 const newCar = (id, color, at, o) => fleet.add(specOf(id), color || save.slot.paint[id], at.x, at.z, at.h, { y: at.y, ...o });
 /** Move a car somewhere, clearing traffic that would be in the way. */
-function putCar(v, at) { fleet.unpark(v); v.sim.place(at.x, at.z, at.h, at.y); v.settled = false; if (v !== player.car || !player.driving) player.sit(v); traffic.list = traffic.list.filter((c) => Math.hypot(c.x - at.x, c.z - at.z) > 25); cams.reset(v.sim, true); }
+function putCar(v, at) { fleet.unpark(v); v.sim.place(at.x, at.z, at.h, at.y); fleet.clear(v); v.settled = false; if (v !== player.car || !player.driving) player.sit(v); traffic.list = traffic.list.filter((c) => Math.hypot(c.x - at.x, c.z - at.z) > 25); cams.reset(v.sim, true); }
 function placeOnRoad(x, z, max = 5) { const v = ensureCar(), n = roads.nearest(x, z, max, 3) || roads.nearest(x, z, 7, 9); if (!n) return; const e = w.edges[n.e], off = e[5] ? 0 : Math.min(e[6] / 20, 2.4); putCar(v, { x: n.x - Math.cos(n.h) * off, z: n.z + Math.sin(n.h) * off, h: n.h, y: e[10] ? e[10][n.k / 2 - 1] / 100 : terrain(w, n.x, n.z) }); }
 /** The car friends should see: the one in use, else the one this player would get. */
 function carNow() { const v = player.driving ? player.car : game.lastCar(); if (v) return { id: v.spec.id, color: v.color }; const c = specOf(save.slot.car), id = isFree(c) || save.slot.owned.includes(c.id) ? c.id : 'wren'; return { id, color: save.slot.paint[id] || specOf(id).color }; }
 function ensureCar(id = save.slot.car) { if (player.driving) return player.car; const c = specOf(id), v = game.lastCar() || newCar(isFree(c) || save.slot.owned.includes(c.id) ? c.id : 'wren', null, player.walker); player.sit(v); return v; }
 function placeWalker(x, z, name) { const p = arriveOnFoot(w, ground, roads, x, z, name); player.walk(p.x, p.z, p.h); cams.reset(player.walker, false); }
+/** Every way of moving across the map asks here first, and the player is told when the answer is no. */
+function mayTravel(p, driving) { const why = refusal(player, game.guards.teleport, { x: p.x, z: p.z, name: p.name || p.label, driving }); if (why) toast(why); return !why; }
 function jump(p, walk = !player.driving) {
-  for (const f of game.guards.teleport) { const why = f(p); if (why) { toast(why); return false; } } if (!walk && player.driving && player.car.stolen) { toast('Bring this car to a garage bay first, or go on foot'); return false; }
-  if (walk) placeWalker(p.x, p.z, p.street); else { const at = arriveByCar(w, ground, roads, p.x, p.z, p.street); if (!at) { toast('No street near there'); return false; } const own = player.driving ? player.car : game.lastCar(); putCar(own && !own.stolen ? own : newCar(save.slot.car, null, at), at); }
+  if (!mayTravel(p, !walk)) return false;
+  if (walk) placeWalker(p.x, p.z, p.street); else { const at = arriveByCar(w, ground, roads, p.x, p.z, p.street); if (!at) { toast('There is no street on this map to drive to'); return false; } const own = player.driving ? player.car : game.lastCar(); putCar(own && !own.stolen ? own : newCar(save.slot.car, null, at), at); }
   game.route = null; toast(p.name || p.label || 'Moved'); events.emit('teleport', { x: player.body.x, z: player.body.z, name: p.name || p.label, driving: player.driving }); return true;
 }
 /** Begin at a menu choice: a place on foot, the freeway in a car, or where this slot left off. */
 function begin(which) {
   player.set('walking'); player.car = null; fleet.reset(save.slot.taken); act.cancel(); game.route = null; const l = save.slot.last, usable = (c) => c.stolen || isFree(specOf(c.id)) || save.slot.owned.includes(c.id);
-  if (which === 'last' && l) { let v = null; if (l.car && usable(l.car)) { if (l.car.stall) fleet.hide(l.car.stall); v = newCar(l.car.id, l.car.color, l.car, { stolen: l.car.stolen, stall: l.car.stall }); v.keepsake = true; } if (l.driving && v) player.sit(v); else player.walk(l.x, l.z, l.h, l.y); cams.reset(player.body, player.driving); return; }
+  if (which === 'last' && l) { let v = null; if (l.car && usable(l.car)) { if (l.car.stall) fleet.hide(l.car.stall); const at = within(w, l.car.x, l.car.z, 25) ? l.car : arriveByCar(w, ground, roads, l.car.x, l.car.z, ''); v = newCar(l.car.id, l.car.color, at, { stolen: l.car.stolen, stall: l.car.stall }); v.keepsake = true; } if (l.driving && v) player.sit(v); else { const p = resume(w, ground, roads, l); player.walk(p.x, p.z, p.h, p.y); } cams.reset(player.body, player.driving); return; }
   const s = STARTS[which] || STARTS[0], [x, z] = project(w.origin, ...s.at); if (!s.freeway) { const p = onPath(w, ground, roads, x, z); player.walk(p.x, p.z, p.h); cams.reset(player.walker, false); return; }
   let best = null, bd = 1e9; w.edges.forEach((e, i) => { const p = e[9]; if (e[2] !== 0 || roads.len[i] < 60 || p[p.length - 1] - p[1] > -300) return; const d = Math.hypot(p[0] / 10 - x, p[1] / 10 - z); if (d < bd) { bd = d; best = p; } }); placeOnRoad((best[0] + best[2]) / 20, (best[1] + best[3]) / 20, 0);
 }
@@ -150,14 +154,14 @@ function tick(dt) {
   try {
     w = await loadWorld(import.meta.env.BASE_URL, (p) => { $('#go').textContent = `Loading map ${Math.round(p * 100)}%`; }); await Promise.all([500, 600, 700, 800].map((k) => document.fonts.load(`${k} 20px Overpass`)));
     ground = new Ground(w); roads = new Roads(w); world = new World(w, scene, renderer); traffic = new Traffic(w, roads, ground, scene); idle = new CarSim(ground); idle.spec = specOf('wren'); cams = new Cameras(cam, ground); applyTime();
-    fleet = new Fleet({ w, ground, world, scene, env: () => env.texture }); game.bays = makeBays(w, ground, STARTS.filter((s) => s.bay).map((s) => [s.name, ...project(w.origin, ...s.at)])); fleet.setBays(game.bays); scene.add(bayMarkers(w, game.bays)); player = new Player({ w, ground, fleet, scene, events, look: save.slot.look }); player.figure.setEnv(env.texture);
+    fleet = new Fleet({ w, ground, world, scene, env: () => env.texture }); game.bays = makeBays(w, ground, STARTS.filter((s) => s.bay).map((s) => [s.name, ...project(w.origin, ...s.at)])); fleet.setBays(game.bays); fleet.others = () => friends?.cars() || []; scene.add(bayMarkers(w, game.bays)); player = new Player({ w, ground, fleet, scene, events, look: save.slot.look }); player.figure.setEnv(env.texture);
     Object.assign(game, { w, roads, traffic, cams, map: new MapDraw(w) }); big = new BigMap(game.map, game); hud = new Hud(game); act = new Interact({ player, fleet, events, sound, save, toast, el: $('#lock') }); events.on('enterCar', ({ car }) => { cams.a = cams.p = 0; cams.pos.copy(cam.position); document.exitPointerLock?.(); if (car.stolen) toast('Drive it to a garage bay marked G to keep it'); }); events.on('exitCar', () => { cams.yaw = player.walker.h; cams.tilt = 0.12; }); events.on('state', ({ from, to }) => { if (from === 'exiting' && to === 'walking') cams.reset(player.walker, false); if (to === 'exiting') input.throttle = input.brake = 0; });
     const restart = () => { player.figure.dress(save.slot.look); game.started = false; menu.label('Start'); };
-    menu = new Menu(save, { start: (v) => { game.started = false; menu.label('Start'); begin(v); }, mode: (m) => { restart(); begin(save.slot.last ? 'last' : S.start); events.emit('mode', { mode: m }); }, loaded: () => { restart(); begin(save.slot.last ? 'last' : S.start); toast('Save loaded'); }, dress: (l) => player.figure.dress(l), time: applyTime, quality: applyQuality, volume: () => { sound.volume = S.sound; }, say: toast, go: () => setState('play'), garage: () => setState('garage'), address: openAddress });
-    garage = new Garage({ ground, save, back: () => setState('menu'), take: (c, color) => { save.slot.car = c.id; save.slot.paint[c.id] = color; const at = arriveByCar(w, ground, roads, player.body.x, player.body.z, '', c.W); if (!at) return toast('No street near here'); if (player.driving) player.walk(at.x, at.z, at.h, at.y); const old = fleet.list.find((v) => v.spec.id === c.id && v.keepsake && !v.stolen); if (old) fleet.remove(old); putCar(newCar(c.id, color, at), at); setState('play'); toast(title(c)); } });
-    goto_ = new GoTo({ near: () => player.body, go: (r, drive) => { const ok = jump({ ...r, name: r.label }, !drive); setState(ok ? 'play' : goto_.from); }, closed: (quiet) => { if (!quiet) setState(goto_.from === 'map' ? 'play' : goto_.from); } });
-    begin(menu.start); setState('menu');
-    friends = new Friends({ S, keep, save, player, fleet, traffic, scene, cam, toast, input, w, ground, roads, env: () => env.texture, view: () => game.q.view, playing, lights: () => lightsOn, setTime: (t) => { S.time = t; applyTime(); menu.sync(); }, carNow, moved: (at) => { game.route = null; if (player.driving) putCar(player.car, at); else { player.walk(at.x, at.z, at.h, at.y); cams.reset(player.walker, false); } }, play: () => setState('play') }); if (save.problem) toast('The saved game could not be read, so a new one was started');
+    menu = new Menu(save, { start: (v) => { game.started = false; menu.label('Start'); begin(v); }, mode: (m) => { restart(); begin(save.slot.last ? 'last' : S.start); events.emit('mode', { mode: m }); }, loaded: () => { restart(); begin(save.slot.last ? 'last' : S.start); }, dress: (l) => player.figure.dress(l), time: applyTime, quality: applyQuality, volume: () => { sound.volume = S.sound; }, say: toast, go: () => setState('play'), garage: () => setState('garage'), address: openAddress });
+    garage = new Garage({ ground, save, back: () => setState('menu'), take: (c, color) => { save.slot.car = c.id; save.slot.paint[c.id] = color; const at = arriveByCar(w, ground, roads, player.body.x, player.body.z, '', c.W, player.body.y); if (!at) return toast('There is no street on this map to drive on'); if (player.driving) player.walk(at.x, at.z, at.h, at.y); const old = fleet.list.find((v) => v.spec.id === c.id && v.keepsake && !v.stolen); if (old) fleet.remove(old); putCar(newCar(c.id, color, at), at); setState('play'); toast(title(c)); } });
+    goto_ = new GoTo({ w, near: () => player.body, go: (r, drive) => { const ok = jump({ ...r, name: r.label }, !drive); setState(ok ? 'play' : goto_.from); }, closed: (quiet) => { if (!quiet) setState(goto_.from === 'map' ? 'play' : goto_.from); } });
+    try { begin(menu.start); } catch (e) { console.warn('saved game', e); save.problem = 'unusable'; save.abandon(); menu.start = undefined; menu.build(); restart(); begin(menu.start); } setState('menu');
+    friends = new Friends({ S, keep, save, player, fleet, traffic, scene, cam, toast, input, w, ground, roads, env: () => env.texture, view: () => game.q.view, playing, lights: () => lightsOn, setTime: (t) => { S.time = t; applyTime(); menu.sync(); }, carNow, mayTravel, moved: (at, name) => { game.route = null; if (player.driving) putCar(player.car, at); else { player.walk(at.x, at.z, at.h, at.y); cams.reset(player.walker, false); } events.emit('teleport', { x: at.x, z: at.z, name, driving: player.driving }); }, play: () => setState('play') }); if (save.problem) toast('The saved game could not be read, so a new one was started');
     if (import.meta.env.DEV) window.__game = { S, save, world, traffic, roads, ground, game, w, cam, cams, renderer, scene, input, keys, tick, setState, applyTime, applyQuality, placeOnRoad, placeWalker, player, fleet, act, garage, begin, friends, room: friends.room, get sim() { return ensureCar().sim; }, setCar: (id) => { if (player.driving) player.walk(player.car.sim.x, player.car.sim.z, 0); fleet.list.forEach((v) => { v.keepsake = false; }); save.slot.car = id || save.slot.car; ensureCar(); }, setCam: (m) => { cams.car = m; }, fps: () => fps, state: () => state };
   } catch (e) { console.error(e); $('#go').textContent = 'Could not load the map'; toast(e.message); }
 })(); requestAnimationFrame(frame);

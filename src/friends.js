@@ -4,7 +4,7 @@ import { Room, readCode, readLook, packLook, shove, BRAKE, LIGHTS, WALK, JUMP } 
 import { TIMES } from './materials.js';
 import { buildCar } from './vehicles.js';
 import { Character } from './character.js';
-import { arriveOnFoot, standable } from './arrive.js';
+import { arriveOnFoot, arriveByCar, standable, within } from './arrive.js';
 import { terrain } from './data.js';
 const $ = (s) => document.querySelector(s), v3 = new THREE.Vector3(), look = new THREE.Vector3(), round = (v) => Math.round(v * 1e4) / 1e4;
 
@@ -12,7 +12,7 @@ export class Friends {
   /** g: shared objects, plus carNow() -> {id, color}, moved(spot), setTime(id), play(), playing(), lights(), view(), env() */
   constructor(g) {
     this.g = g; this.seen = new Map(); this.home = null; this.clock = 0; this.t = 0;
-    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (host) this.near(host); g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm) => { if (g.playing() && g.player.driving) shove(g.player.car.sim, dx, dz, arm); }, change: () => this.show() });
+    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (!host || this.near(host)) g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); else $('#f-msg').textContent = `Joined ${host.name}'s game. You stayed where you were.`; }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm) => { if (g.playing() && g.player.driving) shove(g.player.car.sim, dx, dz, arm); }, change: () => this.show() });
     this.build();
   }
   /** What the others see. On foot the speed is the walking speed and the flags say how the player looks. */
@@ -22,15 +22,16 @@ export class Friends {
   }
   setWorld(m) { const { S, setTime } = this.g; this.home ??= S.time; if (typeof m?.time === 'string' && Object.hasOwn(TIMES, m.time) && m.time !== S.time) setTime(m.time); if (Number.isFinite(m?.t)) this.clock = m.t - performance.now() / 1000; }
   poses() { return [...this.room.players.values()].filter((p) => p.pose).map((p) => ({ ...p.pose, name: p.name })); }
+  cars() { return [...this.room.players.values()].filter((p) => p.pose && !(p.pose.flags & WALK)).map((p) => ({ x: p.pose.x, z: p.pose.z, h: p.pose.h, spec: p.spec })); }
   collide(sim) { if (this.room.active) this.room.collide(sim); }
 
-  /** Move next to another player: in the lane behind them by car, or a clear spot close by on foot. */
+  /** Move next to another player: in the lane behind them by car, or a clear spot close by on foot. False when that is not allowed. */
   near(p) {
-    const { roads, w, ground, player, moved } = this.g, now = performance.now(), at = p.sample(now); if (!at) return; const all = [...this.room.players.values()].map((q) => q.sample(now)).filter(Boolean), free = (x, z, r) => all.every((q) => Math.hypot(q.x - x, q.z - z) > (q.flags & WALK ? Math.min(r, 3) : r)); let last = null;
-    if (!player.driving) { for (let i = 0; i < 40; i++) { const a = at.h + Math.PI + i * 2.4, d = 3 + i * 0.45, x = at.x + Math.sin(a) * d, z = at.z + Math.cos(a) * d; if (Math.abs(terrain(w, x, z) - at.y) < 2.5 && standable(w, ground, roads, x, z) && free(x, z, 1.5)) return moved({ x, z, h: Math.atan2(at.x - x, at.z - z) }); } const q = arriveOnFoot(w, ground, roads, at.x, at.z); return moved(q); }
+    const { roads, w, ground, player, moved } = this.g, now = performance.now(), at = p.sample(now); if (!at) return true; if (!this.g.mayTravel({ x: at.x, z: at.z, name: p.name }, player.driving)) return false; const go = (spot) => { moved(spot, p.name); return true; }, all = [...this.room.players.values()].map((q) => q.sample(now)).filter(Boolean), free = (x, z, r) => all.every((q) => Math.hypot(q.x - x, q.z - z) > (q.flags & WALK ? Math.min(r, 3) : r)); let last = null;
+    if (!player.driving) { for (let i = 0; i < 40; i++) { const a = at.h + Math.PI + i * 2.4, d = 3 + i * 0.45, x = at.x + Math.sin(a) * d, z = at.z + Math.cos(a) * d; if (Math.abs(terrain(w, x, z) - at.y) < 2.5 && standable(w, ground, roads, x, z) && free(x, z, 1.5)) return go({ x, z, h: Math.atan2(at.x - x, at.z - z) }); } return go(arriveOnFoot(w, ground, roads, at.x, at.z)); }
     // First choice is in line with them on the same road, then any road close by.
-    for (const inline of [true, false]) for (const d of [10, 14, 20, 26, 32, 40, -10, -14, -20, -30, -40]) { const n = roads.nearest(at.x - Math.sin(at.h) * d, at.z - Math.cos(at.h) * d, 7, 3); if (!n) continue; const e = w.edges[n.e], to = inline ? at.h : Math.atan2(at.x - n.x, at.z - n.z), h = !e[5] && Math.cos(n.h - to) < 0 ? n.h + Math.PI : n.h, off = e[5] ? 0 : Math.min(e[6] / 20, 2.4), spot = { x: n.x - Math.cos(h) * off, z: n.z + Math.sin(h) * off, h, y: e[10] ? e[10][n.k / 2 - 1] / 100 : terrain(w, n.x, n.z) }; last = spot; const side = Math.abs((spot.x - at.x) * Math.cos(at.h) - (spot.z - at.z) * Math.sin(at.h)); if (inline && (side > 2 || Math.cos(h - at.h) < 0.95)) continue; if (free(spot.x, spot.z, 7)) return moved(spot); }
-    if (last) moved(last);
+    for (const inline of [true, false]) for (const d of [10, 14, 20, 26, 32, 40, -10, -14, -20, -30, -40]) { const n = roads.nearest(at.x - Math.sin(at.h) * d, at.z - Math.cos(at.h) * d, 7, 3); if (!n) continue; const e = w.edges[n.e], to = inline ? at.h : Math.atan2(at.x - n.x, at.z - n.z), h = !e[5] && Math.cos(n.h - to) < 0 ? n.h + Math.PI : n.h, off = e[5] ? 0 : Math.min(e[6] / 20, 2.4), spot = { x: n.x - Math.cos(h) * off, z: n.z + Math.sin(h) * off, h, y: e[10] ? e[10][n.k / 2 - 1] / 100 : terrain(w, n.x, n.z) }; if (!within(w, spot.x, spot.z, 26)) continue; last = spot; const side = Math.abs((spot.x - at.x) * Math.cos(at.h) - (spot.z - at.z) * Math.sin(at.h)); if (inline && (side > 2 || Math.cos(h - at.h) < 0.95)) continue; if (free(spot.x, spot.z, 7)) return go(spot); }
+    return go(last || arriveByCar(w, ground, roads, at.x, at.z, ''));
   }
 
   // ---- menu panel
@@ -44,7 +45,7 @@ export class Friends {
     const { room } = this, { traffic, S, setTime, carNow, play } = this.g; if (!room) return; const on = room.active, wait = room.status === 'wait'; if (on && traffic.on) this.clock = traffic.t - performance.now() / 1000; traffic.on = !on; // each browser has its own AI cars, so they would not match between players
     if (room.status === 'off' && this.home) { const t = this.home; this.home = null; if (t !== S.time) setTime(t); } $('#f-off').hidden = on; $('#f-on').hidden = !on; for (const e of document.querySelectorAll('#f-off button')) e.disabled = wait; if (wait) $('#f-msg').textContent = room.isHost ? 'Opening your game' : 'Joining'; if (!on) return;
     $('#f-show').textContent = room.code; $('#f-msg').textContent = room.players.size ? 'AI traffic is off while you play together.' : 'Send the link to your friends and keep this page open. The game ends when you leave.';
-    const row = (name, paint, p) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.background = paint; li.append(dot, name); if (p) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Go to'; b.setAttribute('aria-label', `Go to ${name}`); b.onclick = () => { this.near(p); play(); }; li.append(b); } return li; };
+    const row = (name, paint, p) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.background = paint; li.append(dot, name); if (p) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Go to'; b.setAttribute('aria-label', `Go to ${name}`); b.onclick = () => { if (this.near(p)) play(); }; li.append(b); } return li; };
     $('#f-list').replaceChildren(row(`${S.name || 'Driver'} (you)`, carNow().color), ...[...room.players.values()].map((p) => row(p.name, p.paint, p)));
   }
 
