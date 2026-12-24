@@ -1,8 +1,9 @@
 // Compiles data/raw into the compact game files in public/data.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 import { BBOX, ORIGIN, project, unproject, tileXY, demTiles } from './area.mjs';
+import { furnish } from './furniture.mjs';
 
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
@@ -53,6 +54,7 @@ log('elevation', GX, 'x', GZ);
 const buildingsRaw = load('buildings.json').filter((e) => e.type === 'way');
 const features = load('features.json').filter((e) => e.type !== 'relation');
 const relations = load('relations.json');
+const signsRaw = existsSync(new URL('signs.json', RAW)) ? load('signs.json') : []; // optional: npm run map:fetch signs
 const toPts = (g) => g.map((p) => project(p.lat, p.lon));
 
 function stitch(members) {
@@ -216,18 +218,17 @@ for (const e of features) {
   if (t.oneway === '-1') { ll.reverse(); pts.reverse(); }
   const bridge = !!t.bridge && t.bridge !== 'no';
   const mph = parseInt(t.maxspeed) || [60, 40, 35, 35, 30, 25, 15, 10][cls] || 0;
-  ways.push({ cls, lanes, oneway, hw, ll, pts, bridge, level: parseInt(t.layer) || (bridge ? 1 : 0), name: nameId(t.name || t.ref), mph, aisle: t.service === 'parking_aisle', crossing: t.crossing });
+  ways.push({ id: e.id, guess: cls < 10 && !(parseInt(t.maxspeed) > 0), round: /^(roundabout|circular|mini_roundabout)$/.test(t.junction), flip: t.oneway === '-1', cls, lanes, oneway, hw, ll, pts, bridge, level: parseInt(t.layer) || (bridge ? 1 : 0), name: nameId(t.name || t.ref), mph, aisle: t.service === 'parking_aisle', crossing: t.crossing });
 }
 // split into edges
-const use = new Map(), sig = new Set(), stops = [];
+const use = new Map(), sig = new Set();
 for (const w of ways) if (w.cls < 10) w.ll.forEach((k, i) => use.set(k, (use.get(k) || 0) + (i && i < w.ll.length - 1 ? 2 : 1)));
 for (const e of features) if (e.type === 'node') {
   const k = `${e.lat},${e.lon}`;
   if (e.tags.highway === 'traffic_signals' && use.has(k)) sig.add(k);
-  if (e.tags.highway === 'stop' && use.has(k)) stops.push(k);
 }
 const nodes = [], nodeIdx = new Map(), edges = [];
-const nodeOf = (k, p) => { let i = nodeIdx.get(k); if (i === undefined) { i = nodes.length; nodeIdx.set(k, i); nodes.push({ x: p[0], z: p[1], sig: sig.has(k), e: [] }); } return i; };
+const nodeOf = (k, p) => { let i = nodeIdx.get(k); if (i === undefined) { i = nodes.length; nodeIdx.set(k, i); nodes.push({ key: k, x: p[0], z: p[1], sig: sig.has(k), e: [] }); } return i; };
 for (const w of ways) {
   const cut = [0];
   for (let i = 1; i < w.ll.length - 1; i++) if (w.cls < 10 && (use.get(w.ll[i]) > 2 || sig.has(w.ll[i]))) cut.push(i);
@@ -455,22 +456,6 @@ for (const e of edges) if (e.aisle && e.len > 12) {
 }
 log('stalls', stalls.length, 'cars', stalls.filter((s) => s[3]).length);
 
-// lamps, stop signs, bus stops
-const lamps = [], stopSigns = [], busStops = [];
-for (const e of features) if (e.type === 'node') {
-  const [x, z] = project(e.lat, e.lon); if (!inWorld(x, z)) continue;
-  if (e.tags.highway === 'street_lamp') { const p = nearestRoad(x, z); lamps.push([x, z, p ? Math.atan2(p[0] - x, p[1] - z) : 0]); }
-  if (e.tags.highway === 'bus_stop') { const p = nearestRoad(x, z); busStops.push([dm(x), dm(z), p ? Math.round(Math.atan2(p[0] - x, p[1] - z) * 100) : 0]); }
-}
-const lampGrid = new Set(lamps.map((l) => `${Math.round(l[0] / 40)},${Math.round(l[1] / 40)}`));
-for (const e of edges) if (e.cls <= 5 && !e.bridge) {
-  const gap = e.cls <= 1 ? 70 : e.cls <= 4 ? 48 : 75; let next = gap / 2, side = 1;
-  for (let k = 1; k < e.d.length; k++) { const a = e.d[k - 1], b = e.d[k], l = b[3] - a[3], ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
-    for (; next < b[3]; next += gap, side = -side) { const x = a[0] - uz * side * (e.hw + 1.6), z = a[1] + ux * side * (e.hw + 1.6), i = rIdx(x, z), key = `${Math.round(x / 40)},${Math.round(z / 40)}`; if (i < 0 || zone[i] === 250 || zone[i] === 251 || lampGrid.has(key)) continue; lampGrid.add(key); lamps.push([x, z, Math.atan2(uz * side, -ux * side)]); } }
-}
-const byPt = new Map(); edges.forEach((e, i) => { if (e.cls < 10) e.ll.forEach((k, j) => { if (!byPt.has(k)) byPt.set(k, [i, j]); }); });
-for (const k of stops) { const [i, j] = byPt.get(k), e = edges[i], p = e.pts[j]; let s = 0; for (let q = 1; q <= j; q++) s += Math.hypot(e.pts[q][0] - e.pts[q - 1][0], e.pts[q][1] - e.pts[q - 1][1]); const fwd = e.len - s < s, a = e.pts[Math.max(0, fwd || j === e.pts.length - 1 ? j - 1 : j)], b = e.pts[fwd || j === e.pts.length - 1 ? j : j + 1], g = fwd ? 1 : -1, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = ((b[0] - a[0]) / l) * g, uz = ((b[1] - a[1]) / l) * g; stopSigns.push([dm(p[0] - uz * (e.hw + 1)), dm(p[1] + ux * (e.hw + 1)), Math.round(Math.atan2(ux, uz) * 100)]); }
-
 // trees
 const trees = []; // x, z, type(0 fir 1 cedar 2 maple 3 shrub), size m
 const under = new Uint8Array(RW * RH); for (const e of edges) if (e.bridge) strokeLine(e.pts, e.hw + 3, (i) => { under[i] = 1; });
@@ -487,7 +472,10 @@ for (let z = Z0; z < Z0 + H; z += ST) for (let x = X0; x < X0 + W; x += ST) {
   const type = wet ? (r < 0.5 ? 3 : 2) : k === K.wood ? (r < 0.55 ? 0 : r < 0.75 ? 1 : 2) : r < 0.4 ? 0 : r < 0.55 ? 1 : r < 0.88 ? 2 : 3;
   trees.push([px, pz, type, type === 3 ? 1.5 + rnd() * 1.5 : type === 2 ? 6 + rnd() * (k === K.wood ? 12 : 7) : (k === K.wood ? 15 : 9) + rnd() * 16]);
 }
-log('trees', trees.length, 'lamps', lamps.length);
+log('trees', trees.length);
+
+// ---------------------------------------------------------------- signals, signs, lamps, bus stops
+const roadside = furnish({ edges, nodes, features, extra: signsRaw, relations, project, inWorld, heightAt: (x, z) => bilinear(ground, x, z), isWater: (x, z) => zone[rIdx(x, z)] === K.water, buildings, stalls, trees, log });
 
 // ---------------------------------------------------------------- places
 const seen = new Set(pois.map((p) => p[0]));
@@ -510,13 +498,20 @@ save('surface.bin.gz', Buffer.from(surf.buffer));
 const tb = Buffer.alloc(trees.length * 5); trees.forEach(([x, z, t, s], i) => { tb.writeUInt16LE(clamp(Math.round((x - X0) * 4), 0, 65535), i * 5); tb.writeUInt16LE(clamp(Math.round((z - Z0) * 4), 0, 65535), i * 5 + 2); tb[i * 5 + 4] = t | (clamp(Math.round(s * 2), 1, 63) << 2); });
 save('trees.bin.gz', tb);
 const flat = (r) => r.flatMap((p) => [dm(p[0]), dm(p[1])]);
+// Roadside records (positions in dm, headings in radians x 100, facing the way the reader travels):
+//   lamps [x, z, heading to the road, arm dm, height x 10]   bus [x, z, heading]
+//   stops, yields [x, z, heading, edge, dir, all-way, stop line dm before the edge ends]
+//   signs [x, z, heading, SIGN type, value]   blades [x, z, heading A, name A, heading B, name B, own post, else index of the stop sign that carries it]
+//   poles [x, z, heading, arm dm, junction, phase, head offsets dm, cross street name, edge, dir]
+//   junctions [x, z, kind (0 normal, 1 ramp meter, 2 crossing), green ds per phase, yellow ds, all-red ds, offset ds, phase headings, nodes]
+//   control [edge, dir, kind (0 signal, 1 stop, 2 all-way, 3 yield, 4 give way without a sign), stop line dm, junction, phase]
 const world = {
   origin: ORIGIN, chunk: CHUNK, cell: CELL, x0: X0, z0: Z0, w: W, h: H, gx: GX, gz: GZ, hMin, bounds: [west, north, east, south].map(Math.round), names,
   nodes: nodes.map((n) => [dm(n.x), dm(n.z), n.sig ? 1 : 0]),
-  // a, b, class, name, lanes, oneway, halfwidth(dm), mph, flags(1 bridge, 2 aisle, 4 marked crossing), points, heights(cm, bridges only)
-  edges: edges.map((e) => [e.a, e.b, e.cls, e.name, e.lanes, e.oneway ? 1 : 0, dm(e.hw), e.mph, (e.bridge ? 1 : 0) | (e.aisle ? 2 : 0) | (e.cls === 14 && !/unmarked|no/.test(e.crossing || 'no') ? 4 : 0), ...(e.bridge ? [flat(e.d), e.d.map((p) => Math.round(p[2] * 100))] : [flat(e.pts)])]),
-  streams: streams.map((s) => [dm(s.w), flat(s.pts)]), city: cityRings.map(flat), stops: stopSigns, bus: busStops, stalls,
-  lamps: lamps.map((l) => [dm(l[0]), dm(l[1]), Math.round(l[2] * 100)]), pois: pois.map((p) => [p[0], p[1], Math.round(p[2]), Math.round(p[3]), Math.round(p[4])]), kinds: KINDS,
+  // a, b, class, name, lanes, oneway, halfwidth(dm), mph, flags(1 bridge, 2 aisle, 4 marked crossing, 8 guessed speed limit, 16 roundabout), points, heights(cm, bridges only)
+  edges: edges.map((e) => [e.a, e.b, e.cls, e.name, e.lanes, e.oneway ? 1 : 0, dm(e.hw), e.mph, (e.bridge ? 1 : 0) | (e.aisle ? 2 : 0) | (e.cls === 14 && !/unmarked|no/.test(e.crossing || 'no') ? 4 : 0) | (e.guess ? 8 : 0) | (e.round ? 16 : 0), ...(e.bridge ? [flat(e.d), e.d.map((p) => Math.round(p[2] * 100))] : [flat(e.pts)])]),
+  streams: streams.map((s) => [dm(s.w), flat(s.pts)]), city: cityRings.map(flat), stalls,
+  ...roadside, pois: pois.map((p) => [p[0], p[1], Math.round(p[2]), Math.round(p[3]), Math.round(p[4])]), kinds: KINDS,
   areas: areas.map((a) => [a.k, ...a.rings.map(flat)]),
 };
 save('world.json.gz', JSON.stringify(world));
