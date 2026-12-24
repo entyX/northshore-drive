@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { Ground } from '../src/physics.js';
 import { Roads } from '../src/traffic.js';
+import { FootNet } from '../src/footpaths.js';
 import { terrain, surface } from '../src/data.js';
 import { project } from '../src/geo.js';
 const RAW = new URL('../data/raw/', import.meta.url), PUB = new URL('../public/data/', import.meta.url), raw = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, RAW))).elements, rd = (n) => gunzipSync(readFileSync(new URL(`${n}.gz`, PUB))), copy = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
@@ -31,8 +32,16 @@ for (const e of nodes) {
   }
 }
 
+// Walk signals: one at each end of a marked crossing with a traffic light, read by people walking towards it. Never in a median: the crossing goes on there.
+const net = new FootNet(w, g, roads), walks = [], done = []; let noPost = 0;
+w.edges.forEach((e, i) => { if (e[2] < 10 || e[2] > 14 || !(e[8] & 4)) return; const I = net.info(i), q = [0, 0, 0]; for (const c of I.cross) { if (c.light === null) continue; for (const d of [1, -1]) {
+  const end = d > 0 ? c.b : c.a; net.at(I, 1, end, 0, q); const h = d > 0 ? q[2] : q[2] + Math.PI, s = Math.sin(h), k = Math.cos(h), px = q[0], pz = q[1]; if ([2, 3.5, 5, 6.5].some((v) => { const n = roads.nearest(px + s * v, pz + k * v, 12, 1); return n && n.d < w.edges[n.e][6] / 10 && Math.abs(Math.cos(n.h - c.h)) > 0.8; })) continue;
+  let best = null; for (const out of [1, 1.5, 2.1, 0.7]) { for (const side of [I.hw + 0.55, -I.hw - 0.55, I.hw + 1.1, -I.hw - 1.1, I.hw + 1.7, -I.hw - 1.7]) { const x = px + s * out - k * side, z = pz + k * out + s * side; if (free(x, z, h, 0.05, 0.15, true)) { best = [x, z]; break; } } if (best) break; }
+  if (!best) { noPost++; continue; } if (done.some((o) => Math.hypot(o[0] - best[0], o[1] - best[1]) < 2.2 && Math.cos(o[2] - h) > 0.7)) continue; done.push([...best, h]); taken.push([...best, 0.1]); walks.push([r1(best[0]), r1(best[1]), r2(h), c.light, r2(c.h), r1(c.len)]);
+} } });
+
 // The tallest trees of the North Creek Wetland beside campus, where the crows gather at dusk.
 const wet = raw('relations').find((e) => e.tags?.name === 'North Creek Wetland'), rings = wet.members.map((m) => (m.geometry || []).map((p) => project(w.origin, p.lat, p.lon))), inside = (x, z) => { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 let roost = []; const T = w.treeBytes; for (let i = 0; i < T.length; i += 5) { const x = w.x0 + (T[i] | (T[i + 1] << 8)) / 4, z = w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4, h = (T[i + 4] >> 2) * 0.75; if ((T[i + 4] & 3) !== 3 && h > 7 && z > -330 && inside(x, z)) roost.push([r1(x), r1(z), r1(h)]); }
 roost.sort((a, b) => b[2] - a[2] || a[0] - b[0]); roost = roost.slice(0, 420);
-const out = gzipSync(JSON.stringify({ benches, tables, racks, roost }), { level: 9 }); writeFileSync(new URL('life.json.gz', PUB), out); console.log({ benches: benches.length, tables: tables.length, racks: racks.length, roost: roost.length, noRoom: lost }, (out.length / 1e3).toFixed(1), 'kB');
+const out = gzipSync(JSON.stringify({ benches, tables, racks, roost, walks }), { level: 9 }); writeFileSync(new URL('life.json.gz', PUB), out); console.log({ benches: benches.length, tables: tables.length, racks: racks.length, roost: roost.length, noRoom: lost, walks: walks.length, noPost }, (out.length / 1e3).toFixed(1), 'kB');

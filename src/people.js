@@ -3,6 +3,7 @@
  * Nobody can be hit. People step back or jump clear, the car is slowed, and in the last resort it goes past them.
  * No drawing here; walkers.js shows them.
  */
+import { walkState, WALK } from './walk-time.js';
 import { terrain } from './data.js';
 import { FootNet, schoolHours } from './footpaths.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), BODY = 0.28;
@@ -57,7 +58,7 @@ export class People {
   onward(p) { return (p.to ||= this.net.next(p.I, p.d, this.random, p.kind === 'bike' ? (i) => (this.net.isTrail(i) ? 1 : 0.004) : (i) => 0.25 + Math.min(3, this.net.density(i, this.time)))) || null; }
   /** `firm`: walk round a car that has stopped on the crossing. Is it safe to walk out now? The light must hold cars back, and no moving car may arrive before we are across. */
   safe(c, need, firm = false, t = this.t) {
-    if (c.light !== null) for (const k of [0, need * 0.5, need]) if (this.roads.light(c.light, c.h, t + k) !== 0) return false; const s = Math.sin(c.h), q = Math.cos(c.h);
+    if (c.light !== null && walkState(this.roads, c.light, c.h, c.len, t)[0] !== WALK) return false; const s = Math.sin(c.h), q = Math.cos(c.h);
     for (const a of this.cars) { if (Math.abs(a.y - c.y) > 3.5) continue; const dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz); if (d > 90) continue; const l = Math.abs(dx * q - dz * s), f = Math.abs(dx * s + dz * q); if (l < c.hw + 1 && f < a.L / 2 + 1.6) { if (firm && a.v < 0.3) continue; return false; } if (a.v < 0.6) continue; const on = (dx * a.ux + dz * a.uz) / (d || 1); if (on < 0.35 || (d - a.L / 2 - 3) / a.v > need + 0.8) continue; return false; } return true;
   }
 

@@ -9,7 +9,7 @@ const CELL = 10;
 export class Furniture {
   constructor(w) {
     this.w = w; this.cells = new Map(); this.items = new Map(); this.fallen = new Map(); this.listeners = [];
-    const put = (o) => { const k = Math.floor(o.x / CELL) * 65536 + Math.floor(o.z / CELL); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = [])); c.push(o); this.items.set(`${o.kind}${o.id}`, o); };
+    const put = this.put = (o) => { const k = Math.floor(o.x / CELL) * 65536 + Math.floor(o.z / CELL); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = [])); c.push(o); this.items.set(`${o.kind}${o.id}`, o); };
     const add = (kind, list) => list?.forEach((s, id) => { if (kind === 'blade' && !s[6]) return; const [r, h, mass, breakAt] = SPEC[kind], o = { kind, id, x: s[0] / 10, z: s[1] / 10, r, h: kind === 'lamp' ? (h * (s[4] || 10)) / 10 : h, mass, breakAt, broken: false }; put(o); });
     add('lamp', w.lamps); add('stop', w.stops); add('yield', w.yields); add('sign', w.signs); add('blade', w.blades); add('bus', w.bus); add('pole', w.poles);
     // guide signs: gantry posts stop any car, signs on two legs give way at speed, shields snap like other small signs
