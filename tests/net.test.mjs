@@ -1,0 +1,29 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { newCode, readCode, cleanPlayer, cleanState, Remote, Room, overlap } from '../src/net.js';
+import { CARS } from '../src/vehicles.js';
+const S = (t, x, z, o = {}) => [t, x, 0, z, o.h ?? 0, 0, 0, o.vf ?? 0, 0, 0, 0], near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} vs ${b}`);
+
+test('codes work typed, spaced or as a link', () => { for (let i = 0; i < 200; i++) { const c = newCode(); assert.equal(readCode(c), c); assert.equal(readCode(` ${c.slice(0, 3).toLowerCase()} ${c.slice(3)} `), c); assert.equal(readCode(`https://x.y/z/#join=${c}`), c); } for (const bad of ['', 'ABC', 'ABC10O', '<script>', 'ABCDEFGH']) assert.equal(readCode(bad), ''); });
+test('bad data from other players is rejected', () => {
+  assert.deepEqual(cleanPlayer({ name: '  a\n\u0000b  ', car: 'tank', paint: 'url(x)' }), { name: 'a b', car: CARS[0].id, paint: CARS[0].color }); assert.equal(cleanPlayer(null).name, 'Driver'); assert.equal(cleanPlayer({ name: 'x'.repeat(99) }).name.length, 16);
+  for (const bad of [null, 'x', [], S(0, NaN, 0), S(0, 1e9, 0), S(0, 0, 0, { vf: 1e6 }), [...S(0, 0, 0), 1]]) assert.equal(cleanState(bad), null);
+});
+test('playback is smooth with uneven, reordered packets and different clocks', () => {
+  const r = new Remote(1, {}), v = 20, q = []; for (let t = 0; t <= 3000; t += 50) q.push([t + 40 + ((t * 7) % 45), S(t + 987654, 0, v * t / 1000, { vf: v })]); q.sort((a, b) => a[0] - b[0]); let last = null, i = 0;
+  for (let now = 0; now < 3000; now += 16) { while (i < q.length && q[i][0] <= now) r.push(q[i][1], q[i++][0]); const p = r.sample(now); if (now > 800) near(p.z - last, v * 0.016, 0.12, `step at ${now} ms`); last = p?.z; }
+  const end = r.sample(3e3 + 200).z; assert.equal(r.sample(9e3).z, r.sample(12e3).z, 'stops when packets stop'); assert.ok(r.sample(12e3).z - end < v * 0.4);
+});
+test('turning through north takes the short way', () => { const r = new Remote(1, {}); r.push(S(0, 0, 0, { h: 3.1 }), 0); r.push(S(100, 0, 0, { h: -3.1 }), 100); const h = Math.abs(r.sample(160).h); assert.ok(h > 3.09, `heading ${h}`); });
+
+// Two rooms joined by a pretend connection; B hits a parked A.
+function pair(A, B) { const hits = [], mk = (id, host) => { const r = new Room({ hit: (dx, dz, arm) => hits.push([id, dx, dz, arm]), change() {}, message() {} }); r.status = 'on'; r.id = id; r.isHost = host; return r; }, a = mk(0, true), b = mk(1, false); a.players.set(1, new Remote(1, { car: B })); b.players.set(0, new Remote(0, { car: A })); b.links.set(0, { c: { open: true, send: (m) => a.onHit(m) } }); a.links.set(1, { c: { open: true, send: (m) => b.onHit(m) } }); return { a, b, hits }; }
+const sim = (car, x, z, vf = 0) => ({ spec: CARS.find((c) => c.id === car), x, y: 0, z, h: 0, vf, vl: 0, r: 0, impact: 0 });
+test('a crash moves both cars once and creates no energy', () => {
+  for (const [A, B] of [['wren', 'wren'], ['wren', 'shuttle'], ['shuttle', 'wren']]) {
+    const { a, b, hits } = pair(A, B), me = sim(B, 0, 0, 15), him = sim(A, 0, (me.spec.L + CARS.find((c) => c.id === A).L) / 2 - 0.2), P = b.players.get(0); P.ghost = false; P.pose = { x: him.x, y: 0, z: him.z, h: 0, vf: 0, vl: 0 };
+    b.collide(me); b.collide(me); assert.equal(hits.length, 1, 'told once'); const m1 = me.spec.mass, m2 = him.spec.mass, v2 = hits[0][2]; assert.ok(v2 > 1 && me.vf < 15); near(m1 * me.vf + m2 * v2, m1 * 15, m1 * 0.01, 'momentum'); assert.ok(m1 * me.vf ** 2 + m2 * v2 ** 2 <= m1 * 225, 'energy');
+    assert.ok(a.players.get(1).hitUntil > performance.now(), 'the other side does not answer the same crash');
+  }
+});
+test('cars that arrive on top of each other pass through until clear', () => { const { b } = pair('wren', 'wren'), me = sim('wren', 0, 0), P = b.players.get(0); P.pose = { x: 0.3, y: 0, z: 0.5, h: 0, vf: 0, vl: 0 }; b.collide(me); assert.equal(me.x, 0); me.z = -8; b.collide(me); me.z = -3.5; b.collide(me); assert.ok(me.z < -3.5, 'solid again'); });
+test('a car on a bridge does not touch one below', () => { const c = CARS[0]; assert.equal(overlap({ x: 0, y: 6, z: 0, h: 0 }, c, { x: 0, y: 0, z: 0, h: 0 }, c), null); });
