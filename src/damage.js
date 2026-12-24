@@ -2,6 +2,9 @@
 const MAX = 0.26, PRIMER = [0.16, 0.16, 0.17];
 const noise = (x, y, z) => { const s = Math.sin(Math.round(x * 90) * 12.9898 + Math.round(y * 90) * 78.233 + Math.round(z * 90) * 37.719) * 43758.5453; return s - Math.floor(s); };
 
+/** Smooth folds a hand wide. Parts stacked on one spot get the same value, so lamps and plates move with the panel behind. */
+const folds = (x, y, z) => 0.5 + 0.25 * Math.sin(x * 17 + y * 9 + z * 5) + 0.25 * Math.sin(y * 21 - x * 7 + z * 13);
+
 /** Gives this car its own copy of a shared shape, so other cars of the kind stay straight. */
 function own(mesh) { if (mesh.userData.own) return; mesh.userData.stock = mesh.geometry; mesh.geometry = mesh.geometry.clone(); mesh.userData.own = true; }
 
@@ -17,7 +20,7 @@ export function dent(vis, point, dir, amount) {
     const P0 = g0.attributes.position.array, near = []; for (let i = 0; i < P0.length; i += 3) { const x = P0[i] - point[0], y = P0[i + 1] - point[1], z = P0[i + 2] - point[2]; if (x * x + y * y + z * z < R2) near.push(i); } if (!near.length) continue;
     own(mesh); const g = mesh.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, S = mesh.userData.stock.attributes.position.array, C = mesh.name === 'paint' ? g.attributes.color.array : null;
     for (const i of near) {
-      const x = P[i] - point[0], y = P[i + 1] - point[1], z = P[i + 2] - point[2], q = (x * x + y * y + z * z) / R2, f = (1 - q) ** 2, w = 1 + 0.35 * (noise(S[i], S[i + 1], S[i + 2]) - 0.5); let d = deep * f * w;
+      const x = P[i] - point[0], y = P[i + 1] - point[1], z = P[i + 2] - point[2], q = (x * x + y * y + z * z) / R2, f = (1 - q) ** 2, w = 0.8 + 0.4 * folds(S[i], S[i + 1], S[i + 2]); let d = deep * f * w * (mesh.name === 'paint' ? 1 : 0.95);
       const ox = P[i] - S[i], oy = P[i + 1] - S[i + 1], oz = P[i + 2] - S[i + 2], far = Math.hypot(ox + dx * d, oy + dy * d, oz + dz * d); if (far > MAX) d *= Math.max(0, (MAX - Math.hypot(ox, oy, oz)) / (far - Math.hypot(ox, oy, oz) || 1));
       P[i] += dx * d; P[i + 1] += dy * d; P[i + 2] += dz * d; moved++;
       // Normals turn by the slope of the push: n + (n.d) grad f, over the change in depth.
