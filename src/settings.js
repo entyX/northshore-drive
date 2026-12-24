@@ -18,6 +18,6 @@ export const STARTS = [
 ];
 STARTS[0].bay = true;
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('northshore') || '{}'); } catch { /* first run */ }
-export const S = { start: 0, time: 'day', quality: 'high', look: 'natural', shadows: true, trees: true, traffic: 1, view: 1, scale: 1, auto: true, labels: true, hints: true, fps: true, sound: 0.6, mouse: 1, detail: true, ...saved };
+export const S = { name: '', start: 0, time: 'day', quality: 'high', look: 'natural', shadows: true, trees: true, traffic: 1, view: 1, scale: 1, auto: true, labels: true, hints: true, fps: true, sound: 0.6, mouse: 1, detail: true, ...saved };
 if (!STARTS[S.start]) S.start = 0;
 export const keep = () => { try { localStorage.setItem('northshore', JSON.stringify(S)); } catch { /* private mode */ } };

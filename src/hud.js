@@ -1,7 +1,7 @@
 /** Everything drawn over the 3D view while playing. */
 import * as THREE from 'three';
 import { terrain } from './data.js';
-import { arrow, bay } from './maps.js';
+import { arrow, bay, friendArrow } from './maps.js';
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), v3 = new THREE.Vector3();
 const KEYS = {
   foot: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'open a car'], ['N', 'address'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']],
@@ -23,6 +23,7 @@ export class Hud {
   mini(b, driving) {
     const { g, mg } = this, yaw = driving ? b.h : g.cams.yaw, s = driving ? clamp(1.5 - b.speed * 0.017, 0.75, 1.5) : 2, rot = yaw - Math.PI, cs = Math.cos(rot), sn = Math.sin(rot), at = (x, z) => [220 + ((x - b.x) * cs - (z - b.z) * sn) * s, 273 + ((x - b.x) * sn + (z - b.z) * cs) * s]; g.map.draw(mg, 440, 440, b.x, b.z, s, rot, { route: g.route?.pts, cy: 0.62 }); mg.setTransform(1, 0, 0, 1, 0, 0);
     mg.fillStyle = '#3e4a46'; for (const c of g.traffic.list) mg.fillRect(...at(c.x, c.z).map((v) => v - 4), 8, 8); for (const q of g.bays) { const [x, y] = at(q.x, q.z), dx = x - 220, dy = y - 220, m = Math.max(Math.abs(dx), Math.abs(dy)), k = m > 195 && Math.hypot(q.x - b.x, q.z - b.z) < 600 ? 195 / m : 1; if (m * k < 200) bay(mg, 220 + dx * k, 220 + dy * k); } const last = g.lastCar(); if (last && !driving) { const [x, y] = at(last.sim.x, last.sim.z); mg.setTransform(1, 0, 0, 1, clamp(x, 14, 426), clamp(y, 14, 426)); mg.fillStyle = '#f2b01e'; mg.strokeStyle = '#14201c'; mg.lineWidth = 3; mg.beginPath(); mg.arc(0, 0, 9, 0, 7); mg.fill(); mg.stroke(); }
+    for (const f of g.friends) { const [x, y] = at(f.x, f.z), px = x - 220, py = y - 273, k = Math.min(1, 200 / (Math.abs(px) || 1), (py < 0 ? 253 : 147) / (Math.abs(py) || 1)); friendArrow(mg, 220 + px * k, 273 + py * k, rot + Math.PI - f.h, 1); }
     arrow(mg, 220, 273, driving ? 0 : wrap(yaw - b.h), 1.25); const a = rot - Math.PI / 2, q = 94 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))); $('#north').style.transform = `translate(${106 + Math.cos(a) * q}px,${106 + Math.sin(a) * q}px)`;
   }
   guide(b) {
