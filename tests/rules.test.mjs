@@ -6,7 +6,7 @@ import { Lock } from '../src/theft.js';
 import { measure } from '../src/garage.js';
 import { ALL_CARS, LOCKS } from '../src/cars.js';
 import { CarSim } from '../src/physics.js';
-import { Save, LOOK } from '../src/save.js';
+import { Save, LOOK, snapshot } from '../src/save.js';
 import { OUTFITS, SKINS, HAIRS } from '../src/character.js';
 import { arriveByCar } from '../src/arrive.js';
 import { refusal } from '../src/travel.js';
@@ -22,6 +22,7 @@ test('opening a parked car leaves no copy behind', () => {
 });
 test('a taken car is still taken after a reload', () => {
   const s = store(), a = new Save(s), car = { id: 'osprey', color: '#e8e4da', x: 1, y: 2, z: 3, h: 0, stolen: true, stall: '10,-20' }; a.slot.last = { x: 1, y: 2, z: 3, h: 0, driving: true, car }; a.write(); assert.deepEqual(new Save(s).slot.last.car, car);
+  const G = game(), v = G.fleet.wake(near(G.fleet, 'osprey')); v.stolen = true; G.player.sit(v); a.slot.last = snapshot(G.player, v); a.write(); const l = new Save(s).slot.last; assert.ok(l.driving && l.car.stolen); assert.equal(l.car.stall, v.stall); assert.equal(l.x, v.sim.x);
 });
 test('nobody can be moved while driving a taken car, by any route', () => {
   const G = game(), F = G.fleet, v = F.wake(near(F, 'osprey')); v.stolen = true; G.player.sit(v); assert.match(refusal(G.player, [], { driving: true }), /garage bay/); assert.equal(refusal(G.player, [], { driving: false }), '', 'going on foot leaves it behind'); v.stolen = false; assert.equal(refusal(G.player, [], { driving: true }), ''); assert.equal(refusal(G.player, [() => '', (t) => t.x === 3 && 'Not now'], { x: 3 }), 'Not now');
@@ -34,6 +35,10 @@ test('nobody gets out into or through a wall', () => {
   const { player: P, fleet: F, ground: g } = game(), rnd = random(31337), v = F.add(ALL_CARS[0], '', 0, 0, 0); let tried = 0, out = 0; const crossed = (ax, az, bx, bz, y) => { for (let i = 0; i <= 20; i++) if (g.hit(ax + ((bx - ax) * i) / 20, az + ((bz - az) * i) / 20, 0.05, y)) return true; return false; };
   while (tried < 300) { const b = w.buildings[Math.floor(rnd() * w.buildings.length)], q = b[6]; if (b[0] === 9 || b[2] > 35) continue; const k = 2 * Math.floor(rnd() * (q.length / 2 - 1)), ax = q[k] / 10, az = q[k + 1] / 10, bx = q[k + 2] / 10, bz = q[k + 3] / 10; if (Math.hypot(bx - ax, bz - az) < 6 || !inside({ x: ax, z: az }, 30)) continue; const h = Math.atan2(bx - ax, bz - az), d = rnd() < 0.5 ? 1 : -1, x = (ax + bx) / 2 + Math.cos(h) * d * 1.05, z = (az + bz) / 2 - Math.sin(h) * d * 1.05; if ([-1.5, 0, 1.5].some((o) => g.hit(x + Math.sin(h) * o, z + Math.cos(h) * o, 0.86, y0(g, x, z)))) continue;
     tried++; P.sit(v); v.sim.place(x, z, h); if (P.exit()) { P.set('walking'); P.car = null; continue; } for (let i = 0; i < 80 && !P.walking; i++) P.update(1 / 60, { mx: 0, mz: 0 }); const W = P.walker; out++; F.unpark(v); assert.ok(!g.hit(W.x, W.z, 0.3, W.y), `in a wall at ${x}, ${z}`); assert.ok(!crossed(x, z, W.x, W.z, W.y), `through a wall at ${x}, ${z}`); } assert.ok(out > 200, `${out} got out`);
+});
+test('nobody gets out through a post beside the door', () => {
+  const { player: P, fleet: F, ground: g } = game(), v = F.add(ALL_CARS[0], '', 44, 55, 0), s = v.sim; P.sit(v); assert.ok(Math.abs(P.spot(v).x - s.x) > 1, 'the doors are clear to begin with');
+  for (const side of [1, -1]) { const [x, z] = P.door(v, side, 0.2); F.circle(x, z, true, 0.1); } const p = P.spot(v); assert.ok(p && Math.abs(p.z - s.z) > v.spec.L / 2, 'gets out at the front or back instead');
 });
 test('the lock opens only for presses inside the gap', () => {
   const L = new Lock(element()); for (const tier of [1, 2, 3, 4]) for (const good of [true, false]) { let end = '', presses = 0; L.start({ tier, name: 'x' }, (r) => { end = r; }); for (let i = 0; i < 6000 && L.on; i++) { L.update(1 / 60); const a = L.at, inn = a > L.g && a < L.g + L.L.gap, clear = a < L.g - 0.05 || a > L.g + L.L.gap + 0.05; if (good ? inn : clear) { presses++; L.press(); } } assert.equal(end, good ? 'open' : 'failed'); assert.equal(presses, good ? LOCKS[tier].pins : 1); }

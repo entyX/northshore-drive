@@ -10,7 +10,7 @@ import { MapDraw, BigMap } from './maps.js';
 import { Sound } from './audio.js';
 import { project } from './geo.js';
 import { Events } from './events.js';
-import { Save } from './save.js';
+import { Save, snapshot } from './save.js';
 import { S, keep, QUALITY, LOOKS, STARTS, driving as aids } from './settings.js';
 import * as pads from './pad.js';
 import { Fleet, makeBays, specOf, isFree, title } from './cars.js';
@@ -94,7 +94,7 @@ function begin(which) {
   const s = STARTS[which] || STARTS[0], [x, z] = project(w.origin, ...s.at); if (!s.freeway) { const p = onPath(w, ground, roads, x, z); player.walk(p.x, p.z, p.h); cams.reset(player.walker, false); return; }
   let best = null, bd = 1e9; w.edges.forEach((e, i) => { const p = e[9]; if (e[2] !== 0 || roads.len[i] < 60 || p[p.length - 1] - p[1] > -300) return; const d = Math.hypot(p[0] / 10 - x, p[1] / 10 - z); if (d < bd) { bd = d; best = p; } }); placeOnRoad((best[0] + best[2]) / 20, (best[1] + best[3]) / 20, 0);
 }
-function remember() { const b = player.body, v = player.driving ? player.car : game.lastCar(), s = v?.sim; save.slot.last = { x: b.x, y: b.y, z: b.z, h: b.h, driving: player.driving, car: v ? { id: v.spec.id, color: v.color, x: s.x, y: s.y, z: s.z, h: s.h, stolen: v.stolen, stall: v.stall } : null }; save.write(); }
+function remember() { const v = player.driving ? player.car : game.lastCar(); save.slot.last = snapshot(player, v); save.write(); }
 function setRoute(p) { const r = roads.route(player.body, p); if (!r) { toast('No drivable route to that spot'); game.route = null; return; } game.route = { ...r, name: p.name, to: p, i: 0 }; }
 
 // ------------------------------------------------------------ screens
