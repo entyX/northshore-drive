@@ -248,7 +248,7 @@ export class Traffic {
   /** Cars that wait on each other in a ring. One of them backs up. */
   untangle(c) { const ring = [c]; let o = c.blk; while (o && o !== c && ring.length < 12 && !ring.includes(o)) { ring.push(o); o = o.blk; } if (o !== c || ring.length < 2) return; for (const r of ring.sort((a, b) => a.id - b.id)) if (this.retreat(r)) return; }
   /** Backs a standing car up, or first the cars queued behind it. */
-  retreat(c, n = 0) { if (c.v > 0.1 || n > 8 || !c.legs) return false; if (c.rev > 0) return true; const at = {}; if (this.behind(c, at) > 1.5) { c.rev = 3.5; return true; } return c.wait > 15 && !!at.o && this.retreat(at.o, n + 1); }
+  retreat(c, n = 0) { if (c.v > 0.1 || n > 30 || !c.legs) return false; if (c.rev > 0) return true; const at = {}; if (this.behind(c, at) > 1.5) { c.rev = 3.5; return true; } return c.wait > 15 && !!at.o && this.retreat(at.o, n + 1); }
   behind(c, at) { let d = 0; for (; d < 4; d += 0.5) { const x = c.x - Math.sin(c.h) * d, z = c.z - Math.cos(c.h) * d; for (const o of this.near(c, 14)) if ((o.x - c.x) * Math.sin(c.h) + (o.z - c.z) * Math.cos(c.h) < 0 && touch([x, z, c.h], c.hl + 0.3, c.hw, [o.x, o.z, o.h], o.hl, o.hw)) { if (at) at.o = o; return d - 0.5; } } return d; }
   update(dt, player, focus) {
     this.player = player;
