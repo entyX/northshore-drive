@@ -1,17 +1,22 @@
 import * as THREE from 'three';
-import { groundMaterial, roadMaterial, buildingMaterial, treeMaterial, propMaterial } from './materials.js';
-import { treeShapes, lampShape, lampBulb, lampPool, stopShape, busShape } from './shapes.js';
+import { groundMaterial, roadMaterial, buildingMaterial, treeMaterial, propMaterial, lampMaterial, reachOut, signMaterial, bladeMaterial } from './materials.js';
+import { treeShapes, lampShape, lampBulb, lampPool, busShape, postShape, panelShape, bladeShape } from './shapes.js';
+import { signAtlas, bladeAtlas, BLADES } from './sign-art.js';
+import { ATLAS } from './signs.js';
+import { furnitureOf } from './furniture.js';
 import { CARS, simpleCar } from './vehicles.js';
 import { paintFor } from './traffic.js';
+import { terrain } from './data.js';
 
 const geo = (g) => { const b = new THREE.BufferGeometry(); for (const k in g.attrs) b.setAttribute(k, new THREE.BufferAttribute(g.attrs[k][0], g.attrs[k][1], !!g.attrs[k][2])); b.setIndex(new THREE.BufferAttribute(g.index, 1)); b.computeBoundingSphere(); return b; };
 
 /** Streams 320 m tiles around the camera: a light version far away, a detailed one nearby. */
 export class World {
   constructor(w, scene, renderer) {
-    this.w = w; this.scene = scene; this.C = w.chunk; this.tiles = new Map(); this.jobs = new Map(); this.id = 0; this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); this.q = null; this.far = { road: roadMaterial(), build: buildingMaterial(), tree: treeMaterial(), prop: propMaterial(), car: propMaterial({ key: 'car' }) };
-    this.shapes = treeShapes(); this.lamp = lampShape(); this.bulb = lampBulb(); this.pool = lampPool(); this.stop = stopShape(); this.bus = busShape(); this.cars = [CARS[1], CARS[3], CARS[4]].map(simpleCar);
-    this.bulbMat = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }); this.poolMat = new THREE.MeshBasicMaterial({ color: '#ffb868', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }); this.poolMat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 pq;').replace('#include <begin_vertex>', '#include <begin_vertex>\npq=vec2(position.x,position.z-2.6)/9.;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 pq;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a*=pow(max(0.,1.-length(pq)),1.7);'); };
+    this.w = w; this.scene = scene; this.C = w.chunk; this.tiles = new Map(); this.jobs = new Map(); this.id = 0; this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); this.q = null; this.far = { road: roadMaterial(), build: buildingMaterial(), tree: treeMaterial(), prop: propMaterial(), car: propMaterial({ key: 'car' }), lamp: lampMaterial(), sign: signMaterial(signAtlas(this.aniso), ATLAS.cols, ATLAS.rows) };
+    const names = bladeAtlas(w, this.aniso); this.far.blade = bladeMaterial(names.map, BLADES.cols, BLADES.rows); this.nameCell = names.cell; this.furniture = furnitureOf(w); this.furniture.on((o) => this.fell(o));
+    this.shapes = treeShapes(); this.lamp = lampShape(); this.bulb = lampBulb(); this.pool = lampPool(); this.bus = busShape(); this.post = postShape(); this.face = panelShape(); this.blade = bladeShape(); this.cars = [CARS[1], CARS[3], CARS[4]].map(simpleCar);
+    this.bulbMat = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }); this.bulbMat.onBeforeCompile = (s) => { s.vertexShader = reachOut(s.vertexShader); }; this.poolMat = new THREE.MeshBasicMaterial({ color: '#ffb868', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }); this.poolMat.onBeforeCompile = (s) => { s.vertexShader = reachOut(s.vertexShader).replace('#include <common>', '#include <common>\nvarying vec2 pq;').replace('#include <begin_vertex>', '#include <begin_vertex>\npq=vec2(position.x,position.z-2.6)/9.;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 pq;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a*=pow(max(0.,1.-length(pq)),1.7);'); };
     this.workers = Array.from({ length: Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)) }, () => { const k = new Worker(new URL('./chunk-worker.js', import.meta.url), { type: 'module' }); k.busy = 0; k.up = false; k.onmessage = ({ data }) => { if (data.ready) { k.up = true; return; } k.busy--; const f = this.jobs.get(data.id); this.jobs.delete(data.id); f?.(data); }; k.onerror = (e) => console.error('chunk worker', e.message); return k; });
     this.ask({ type: 'overview', res: 1400 }, (d) => this.backdrop(d.tex));
   }
@@ -42,11 +47,19 @@ export class World {
   freeze(g) { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); }
   loadNear(t) {
     t.nearJob = this.ask({ cx: t.x, cz: t.z, near: true, res: this.q.tex }, (d) => { t.nearJob = 0; if (t.dead) { d.tex.close(); return; } const n = (t.near = new THREE.Group()), f = new THREE.Mesh(geo(d.terrain), groundMaterial(this.tex(d.tex))); this.uv(f.geometry); f.receiveShadow = true; n.add(f); if (d.roads) { const r = new THREE.Mesh(geo(d.roads), this.far.road); r.receiveShadow = true; n.add(r); }
-      const P = d.props, add = (g, m, a, s) => { if (a.length) { const o = this.inst(g, m, a, s); n.add(o); return o; } }; add(this.lamp, this.far.prop, P.lamps, true); add(this.bulb, this.bulbMat, P.lamps, false); const pl = add(this.pool, this.poolMat, P.lamps, false); if (pl) { pl.renderOrder = 2; pl.userData.pool = true; pl.visible = this.night > 0.5; } add(this.stop, this.far.prop, P.stops, true); add(this.bus, this.far.prop, P.bus, true);
-      P.cars.forEach((c, i) => { const o = add(this.cars[i], this.far.car, c.m, true); if (o) c.id.forEach((v, k) => o.setColorAt(k, paintFor(v))); }); t.far.visible = false; t.g.add(n); this.freeze(t.g); });
+      const P = d.props, sets = (n.userData.sets = []), add = (g, m, a, s, id) => { if (a.length) { const o = this.inst(g, m, a, s); n.add(o); if (id) sets.push([o, id]); return o; } }, cells = (shape, c) => { const g = shape.clone(); g.setAttribute('cell', new THREE.InstancedBufferAttribute(c, 1)); return g; };
+      add(this.lamp, this.far.lamp, P.lamps.m, true, P.lamps.id); const bl = add(this.bulb, this.bulbMat, P.lamps.m.slice(), false, P.lamps.id), pl = add(this.pool, this.poolMat, P.lamps.m.slice(), false, P.lamps.id); if (pl) { pl.renderOrder = 2; pl.userData.pool = pl.userData.glow = bl.userData.glow = true; pl.visible = this.night > 0.5; }
+      add(this.bus, this.far.prop, P.bus.m, true, P.bus.id); add(this.post, this.far.prop, P.posts.m, true, P.posts.id); if (P.faces.id.length) add(cells(this.face, P.faces.cell), this.far.sign, P.faces.m, false, P.faces.id).userData.own = true; if (P.blades.id.length) add(cells(this.blade, P.blades.cell.map((v) => this.nameCell.get(v) ?? 0)), this.far.blade, P.blades.m, false, P.blades.id).userData.own = true;
+      P.cars.forEach((c, i) => { const o = add(this.cars[i], this.far.car, c.m, true); if (o) c.id.forEach((v, k) => o.setColorAt(k, paintFor(v))); }); t.far.visible = false; t.g.add(n); this.freeze(t.g); for (const o of this.furniture.fallen.values()) if (Math.floor(o.x / this.C) === t.x && Math.floor(o.z / this.C) === t.z) this.lay(t, o); });
+  }
+  /** A roadside object was knocked over, or put back up. */
+  fell(o) { const t = this.tiles.get(Math.floor(o.x / this.C) * 4096 + Math.floor(o.z / this.C)); if (!t?.near) return; if (o.broken) this.lay(t, o); else this.dropNear(t); }
+  lay(t, o) {
+    const id = ['lamp', 'stop', 'yield', 'sign', 'blade', 'bus', 'pole'].indexOf(o.kind) * 1e6 + o.id, x = o.x - t.x * this.C, z = o.z - t.z * this.C, y = terrain(this.w, o.x, o.z), m = new THREE.Matrix4(), fall = new THREE.Matrix4().makeTranslation(x, y + 0.12, z).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(Math.cos(o.dir), 0, -Math.sin(o.dir)), 1.52)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+    for (const [mesh, ids] of t.near.userData.sets) { let hit = false; for (let i = 0; i < ids.length; i++) if (ids[i] === id) { mesh.getMatrixAt(i, m); mesh.setMatrixAt(i, mesh.userData.glow ? m.makeScale(0, 0, 0) : m.premultiply(fall)); hit = true; } if (hit) mesh.instanceMatrix.needsUpdate = true; }
   }
   setNight(n) { this.night = n; this.poolMat.opacity = n > 0.5 ? 0.62 : 0; this.bulbMat.color.set(n > 0.15 ? '#ffe2b0' : '#8d9496'); for (const t of this.tiles.values()) t.near?.traverse((o) => { if (o.userData.pool) o.visible = n > 0.5; }); }
-  free(o, keep) { o.traverse((m) => { if (!m.isMesh) return; if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose(); if (m.material.map && !keep) { m.material.map.dispose(); m.material.dispose(); } }); }
+  free(o, keep) { o.traverse((m) => { if (!m.isMesh) return; if (m.isInstancedMesh) { m.dispose(); if (m.userData.own) m.geometry.dispose(); } else m.geometry.dispose(); if (m.material.map && !keep) { m.material.map.dispose(); m.material.dispose(); } }); }
   dropNear(t) { if (!t.near) return; t.g.remove(t.near); this.free(t.near); t.near = null; if (t.far) t.far.visible = true; }
   drop(t) { t.dead = true; this.scene.remove(t.g); this.free(t.g); }
   /** True once the ground under and around the point is fully loaded. */

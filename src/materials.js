@@ -86,6 +86,14 @@ export const buildingMaterial = () => patch(new THREE.MeshLambertMaterial({ vert
     diffuseColor.rgb=look(c*(1.-uWet*.1),s>=20.&&s<22.?vec3(.8,.79,.76):mix(vec3(.88,.87,.84),vec3(.5),win*.5),vec3(.006,.03,.075)); if(uLook>1.5) emit_=vec3(.12,.5,.7)*(s<12.?max(trim+win*.12,max(band(v,H,.07),max(band(u,0.,.06),band(u,L,.06))))*.8:.0)+vec3(.0,.012,.02); else if(uLook>.5) emit_*=.6;` });
 
 export const propMaterial = ({ key = '' } = {}) => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `prop${key}`, { fColor: 'vec3 c=diffuseColor.rgb; diffuseColor.rgb=look(c,mix(vec3(.75,.74,.71),c,.2),vec3(.02,.1,.17)); if(uLook>1.5) emit_=vec3(.01,.05,.08);' });
+// Lamp arms differ in length: the instance's z scale moves the lamp head out without stretching the pole.
+const ARM = (pole) => `#ifdef USE_INSTANCING\nfloat ak_=length(instanceMatrix[2].xyz);transformed.z=${pole ? 'position.z<.3?position.z/ak_:' : ''}(position.z-2.)/ak_+2.;\n#endif`;
+export const lampMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'lamp', { vBody: ARM(true), fColor: 'vec3 c=diffuseColor.rgb; diffuseColor.rgb=look(c,vec3(.75,.74,.71),vec3(.02,.1,.17)); if(uLook>1.5) emit_=vec3(.01,.05,.08);' });
+export const reachOut = (vertexShader) => vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${ARM(false)}`);
+// Sign faces and street names pick their atlas cell from an instance attribute. Backs are bare aluminium; faces return headlight at night.
+const CELL = 'attribute float cell;', cellBody = (cols, rows, flip) => `vMapUv=vec2((mod(cell,${cols}.)+uv.x)/${cols}.,${flip ? `1.-(floor(cell/${cols}.)+1.-uv.y)/${rows}.` : `(floor(cell/${cols}.)+1.-uv.y)/${rows}.`});`;
+export const signMaterial = (map, cols, rows) => patch(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, alphaTest: 0.5 }), 'sign', { vHead: CELL, vBody: cellBody(cols, rows, true), fColor: 'vec3 c=gl_FrontFacing?diffuseColor.rgb:vec3(.34,.35,.35); diffuseColor.rgb=look(c,mix(vec3(.75),c,.45),c*.35)*(1.-.75*uNight); emit_=gl_FrontFacing?c*(uLook>1.5?.35:.09+uNight*.1):vec3(0.);' });
+export const bladeMaterial = (map, cols, rows) => patch(new THREE.MeshLambertMaterial({ map }), 'blade', { vHead: CELL, vBody: cellBody(cols, rows, false), fColor: 'float mk_=smoothstep(.25,.75,diffuseColor.r); vec3 c=mix(vec3(.0,.105,.05),vec3(.82),mk_); diffuseColor.rgb=look(c,mix(vec3(.75),c,.4),c*.4)*(1.-.75*uNight); emit_=c*(uLook>1.5?.35:.09+uNight*.1);' });
 export const treeMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'tree', {
   vBody: '#ifdef USE_INSTANCING\nfloat ph_=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.x+=sin(uTime*1.3+ph_)*.012*position.y*position.y;\n#endif', vHead: 'uniform float uTime;',
   fColor: 'vec3 c=diffuseColor.rgb*(.8+.4*vn(vW.xz*1.7+vW.y*2.1)); diffuseColor.rgb=look(c,vec3(.55,.6,.52),vec3(.0,.045,.05)); if(uLook>1.5) emit_=vec3(.0,.05,.045);' });
