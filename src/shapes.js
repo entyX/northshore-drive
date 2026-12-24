@@ -14,6 +14,20 @@ function conifer(col, tiers, r, seg, start, seed) {
     for (let k = 0; k < seg; k++) { const P = (q) => { const a = turn + (q / seg) * Math.PI * 2, out = q % 2 ? 0.62 : 0.85 + 0.3 * Math.abs(Math.sin(q * 5.1 + i * 3.3 + seed)); return [Math.cos(a) * rad * out, y - (q % 2 ? 0 : rad * 0.28), Math.sin(a) * rad * out]; }; const p = P(k), q = P((k + 1) % seg); pos.push(0, y + rise, 0, ...q, ...p); shade.push(0.85 + t * 0.3, 0.62 + t * 0.35, 0.62 + t * 0.35); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) { const a = Math.hypot(pos[i * 3], pos[i * 3 + 2]) || 1; n.setXYZ(i, (pos[i * 3] / a) * 0.8, 0.55, (pos[i * 3 + 2] / a) * 0.8); } const c = new THREE.Color(col); g.setAttribute('color', new THREE.Float32BufferAttribute(shade.flatMap((v) => [c.r * v, c.g * v, c.b * v]), 3)); return merge([trunk(0.016, start + 0.2, '#4a3a2c'), g]);
 }
+/** A fir for close up: whorls of drooping branch sprays round a dark core. `leaf` holds the place on the spray and 100 + a number. */
+function fir(col, tiers, r, most, start, droop, seed) {
+  const pos = [], nor = [], colr = [], leaf = [], c = new THREE.Color(col), rnd = (k) => { const s = Math.sin(k * 91.7 + seed * 13.3) * 43758.5453; return s - Math.floor(s); }; let id = 0;
+  for (let i = 0; i < tiers; i++) {
+    const t = i / tiers, y = start + t * (1 - start), rad = r * (1 - t) ** 0.8 * (0.88 + 0.24 * rnd(i)) + 0.012, rise = Math.min(1 - y, ((1 - start) / tiers) * 1.7), n = Math.round(most - (most - 4) * t);
+    for (let k = 0; k < n; k++, id++) {
+      const a = i * 2.4 + ((k + 0.35 * rnd(id * 3)) / n) * 6.283, L = rad * (0.85 + 0.35 * rnd(id * 3 + 1)), h = L * (0.5 + 0.12 * t), roll = (rnd(id * 3 + 2) - 0.5) * 0.9, ca = Math.cos(a), sa = Math.sin(a), y0 = y + rise * (0.75 + 0.25 * rnd(id * 5)), y1 = y - L * droop, tx = -sa * h * Math.cos(roll), tz = ca * h * Math.cos(roll), ty = Math.sin(roll) * h, sh = 0.72 + t * 0.32 + 0.2 * rnd(id * 7), P = [[0, -1], [0, 1], [1, 1], [1, -1]].map(([u, v]) => [ca * L * u + tx * v, (u ? y1 : y0) + ty * v, sa * L * u + tz * v, u, v]);
+      for (const j of [0, 1, 2, 0, 2, 3]) { const p = P[j], k2 = p[3] ? 1 : 0.5; pos.push(p[0], p[1], p[2]); nor.push(ca * 0.8, 0.55, sa * 0.8); colr.push(c.r * sh * k2, c.g * sh * k2, c.b * sh * k2); leaf.push(p[3], p[4], 100 + (id % 50)); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', colr], ['leaf', leaf]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
+  const core = tint(at(new THREE.CylinderGeometry(0.004, r * 0.3, 0.9 - start, 6, 1, true), 0, (0.9 + start) / 2 + 0.03, 0), '#43553a'), mark = (q, z) => { q.setAttribute('leaf', new THREE.Float32BufferAttribute(Array.from({ length: q.attributes.position.count * 3 }, (_, i) => (i % 3 === 2 ? z : 0)), 3)); return q; };
+  return merge([mark(trunk(0.016, start + 0.2, '#69605a'), 0), mark(core, 0.4), g]);
+}
 function broad(col, blobs, d, foot = 0.34) { const l = foot ? [trunk(0.022, foot + 0.12, '#5b4c3e')] : []; for (const [x, y, z, r] of blobs) { const g = new THREE.IcosahedronGeometry(r, d); g.deleteAttribute('uv'); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + 0.16 * Math.sin(a * 23 + y * 40) * Math.sin(b * 19 + x * 30) + 0.1 * Math.sin(c * 41 + a * 17); p.setXYZ(i, a * k, b * k * 0.88, c * k); } l.push(tint(crown(at(g, x, y, z), 0.5, 0.9), col, (u, v) => 0.5 + 0.62 * v)); } return merge(l); }
 /** Crown made of leaf clusters: flat cards the shader cuts into leaves. Card position is kept in `leaf`. */
 function leafy(col, blobs, cards, foot, thick) {
@@ -23,13 +37,12 @@ function leafy(col, blobs, cards, foot, thick) {
     const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([e, f]) => [p[0] + (t.x * e + b.x * f) * h, p[1] + (t.y * e + b.y * f) * h, p[2] + (t.z * e + b.z * f) * h, e, f]); const l = Math.hypot(p[0], (p[1] - 0.5) * 0.9, p[2]) || 1, sh = 0.42 + 0.5 * p[1] + 0.32 * (Math.hypot(p[0] - x, p[1] - y, p[2] - z) / r) - 0.1;
     for (const j of [0, 1, 2, 0, 2, 3]) { const v = q[j]; pos.push(v[0], v[1], v[2]); nor.push(p[0] / l, ((p[1] - 0.45) * 0.9) / l + 0.35, p[2] / l); colr.push(c.r * sh, c.g * sh, c.b * sh); leaf.push(v[3], v[4], 1 + (k % 50)); }
   }
-  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', colr], ['leaf', leaf]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); if (!foot) return g; const w = trunk(thick, foot, '#5b4c3e'); w.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(w.attributes.position.count * 3), 3)); return merge([w, g]);
+  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', colr], ['leaf', leaf]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); if (!foot) return g; const w = trunk(thick, foot, '#7a6c5e'); w.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(w.attributes.position.count * 3), 3)); return merge([w, g]);
 }
-const solid = (g) => { g.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); return g; };
 const MAPLE = [[0, 0.82, 0.02, 0.18], [0.13, 0.72, 0.1, 0.18], [-0.14, 0.73, -0.06, 0.18], [0.03, 0.68, -0.17, 0.17], [0.22, 0.55, -0.04, 0.17], [-0.21, 0.56, 0.08, 0.17], [-0.02, 0.56, 0.21, 0.17], [-0.09, 0.5, -0.2, 0.15], [0.14, 0.47, 0.13, 0.14], [0, 0.58, 0, 0.2]], BUSH = [[0, 0.5, 0, 0.36], [0.26, 0.34, 0.12, 0.28], [-0.24, 0.36, -0.14, 0.3], [0.04, 0.32, -0.28, 0.26], [-0.08, 0.3, 0.27, 0.26]];
 export const treeShapes = () => ({
-  near: [solid(conifer('#4c6a49', 11, 0.17, 12, 0.14, 1)), solid(conifer('#5b7a4d', 9, 0.2, 12, 0.06, 4)), leafy('#6a8249', MAPLE, 105, 0.62, 0.022), leafy('#60753f', BUSH, 52, 0, 0)],
-  far: [conifer('#4c6a49', 3, 0.17, 6, 0.1, 1), conifer('#5b7a4d', 3, 0.2, 6, 0.05, 4), broad('#5d7340', [[0, 0.64, 0, 0.3]], 0), broad('#55683d', [[0, 0.42, 0, 0.46]], 0, 0)],
+  near: [fir('#4c6a49', 13, 0.17, 8, 0.13, 0.3, 1), fir('#5b7a4d', 11, 0.2, 8, 0.05, 0.55, 4), leafy('#6a8249', MAPLE, 105, 0.62, 0.022), leafy('#60753f', BUSH, 52, 0, 0)],
+  far: [conifer('#41603f', 3, 0.17, 6, 0.1, 1), conifer('#4d6c42', 3, 0.2, 6, 0.05, 4), broad('#728f4e', [[0, 0.62, 0, 0.4]], 0), broad('#64803f', [[0, 0.4, 0, 0.62]], 0, 0)],
 });
 const box = (w, h, d, x, y, z, c) => tint(at(new THREE.BoxGeometry(w, h, d), x, y, z), c);
 const cyl = (r, h, x, y, z, c, s = 8) => tint(at(new THREE.CylinderGeometry(r, r, h, s), x, y, z), c);

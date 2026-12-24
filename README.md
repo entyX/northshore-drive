@@ -88,7 +88,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 
 - `scripts/` map download and compiler
 - `src/chunk-worker.js` builds terrain, roads and buildings off the main thread
-- `src/world.js` streams map tiles; `src/materials.js` shaders, sky and visual styles; `src/ground-detail.js` grass blades, gravel and concrete grain up close
+- `src/world.js` streams map tiles; `src/materials.js` shaders, sky and visual styles; `src/ground-detail.js` grass blades, gravel and concrete grain up close; `src/foliage.js` fir branches and leaves
 - `src/physics.js`, `src/vehicles.js`, `src/traffic.js` driving, cars, traffic, signals, routing
 - `src/player.js`, `src/walker.js`, `src/character.js`, `src/camera.js` walking, getting in and out, the figure, cameras
 - `src/people.js`, `src/walkers.js`, `src/footpaths.js`, `src/life.js` people on foot and on bikes, how they are drawn, where they walk, benches, tables and crows

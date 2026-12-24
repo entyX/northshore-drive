@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { detailTexture } from './ground-detail.js';
+import { foliageTexture } from './foliage.js';
 
 // Uniforms shared by every world material, so one write restyles the city.
-export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uLook: { value: 0 }, uSky: { value: new THREE.Color('#9fc0d8') }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uDetail: { value: 1 }, uGrain: { value: detailTexture() } };
+export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uLook: { value: 0 }, uSky: { value: new THREE.Color('#9fc0d8') }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uDetail: { value: 1 }, uGrain: { value: detailTexture() }, uLeaves: { value: foliageTexture() } };
 
 const COMMON = /* glsl */`
 uniform float uTime,uNight,uWet,uLook,uDetail; uniform vec3 uSky,uSun; varying vec3 vW;
@@ -115,13 +116,18 @@ export const reachOut = (vertexShader) => vertexShader.replace('#include <begin_
 const CELL = 'attribute float cell;', cellBody = (cols, rows, flip) => `vMapUv=vec2((mod(cell,${cols}.)+uv.x)/${cols}.,${flip ? `1.-(floor(cell/${cols}.)+1.-uv.y)/${rows}.` : `(floor(cell/${cols}.)+1.-uv.y)/${rows}.`});`;
 export const signMaterial = (map, cols, rows) => patch(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, alphaTest: 0.5 }), 'sign', { vHead: CELL, vBody: cellBody(cols, rows, true), fColor: 'vec3 c=gl_FrontFacing?diffuseColor.rgb:vec3(.34,.35,.35); diffuseColor.rgb=look(c,mix(vec3(.75),c,.45),c*.35)*(1.-.75*uNight); emit_=gl_FrontFacing?c*(uLook>1.5?.35:.09+uNight*.1):vec3(0.);' });
 export const bladeMaterial = (map, cols, rows) => patch(new THREE.MeshLambertMaterial({ map }), 'blade', { vHead: CELL, vBody: cellBody(cols, rows, false), fColor: 'float mk_=smoothstep(.25,.75,diffuseColor.r); vec3 c=mix(vec3(.0,.105,.05),vec3(.82),mk_); diffuseColor.rgb=look(c,mix(vec3(.75),c,.4),c*.4)*(1.-.75*uNight); emit_=c*(uLook>1.5?.35:.09+uNight*.1);' });
-/** `leafy` breaks up the outline of nearby crowns so they do not look like solid shapes. */
+// Picks the leaf picture for a card: fir branches are 100 and up, broad leaves 1 to 50, trunks 0. Thinner far away, where the picture blurs, so crowns do not go bald.
+const LEAF = `uniform sampler2D uLeaves; varying vec3 vLeaf;
+vec2 leaf_(float far){ bool fir=vLeaf.z>99.; vec2 q=vLeaf.xy; float flip=step(.5,fract(vLeaf.z*.5+.25)); if(!fir){ if(flip>.5)q=q.yx; if(fract(vLeaf.z*.25+.1)>.5)q.x=-q.x; q=q*.5+.5; } else { q.y=(flip>.5?-q.y:q.y)*.5+.5; }
+q=clamp(q,.004,.996); vec4 t=texture2D(uLeaves,vec2(q.x*.5+(fir?0.:.5),q.y)); return vec2(t.r-mix(.5,.26,far),t.g); }`;
+/** Shadows of nearby trees have gaps between the leaves too. */
+export const leafShadow = () => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.uniforms.uLeaves = U.uLeaves; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 leaf;varying vec3 vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf=leaf;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LEAF}`).replace('#include <map_fragment>', 'if(vLeaf.z>.5&&leaf_(.5).x<0.) discard;'); }; m.customProgramCacheKey = () => 'leafshadow'; return m; };
+/** `leafy` cuts the cards of nearby crowns into leaves. */
 export const treeMaterial = (leafy) => patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: leafy ? THREE.DoubleSide : THREE.FrontSide }), leafy ? 'leafy' : 'tree', {
   vBody: `${leafy ? 'vLeaf=leaf;' : ''}vTop=step(.02,color.g-color.r);\n#ifdef USE_INSTANCING\nfloat ph_=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.x+=sin(uTime*1.3+ph_)*.012*position.y*position.y;\n#endif`,
-  vHead: `uniform float uTime;varying float vTop;${leafy ? 'attribute vec3 leaf;varying vec3 vLeaf;' : ''}`, fHead: `varying float vTop;${leafy ? 'varying vec3 vLeaf;' : ''}`,
-  fColor: `float sh_=1.; ${leafy ? `float dc_=length(vW-cameraPosition); if(vTop>.5&&dc_<5.) discard;
-    if(vLeaf.z>.5){ vec2 q=vLeaf.xy; float n=vn(q*3.1+vLeaf.z*7.3)*.36+vn(q*9.5+vLeaf.z*3.1)*.36+vn(q*27.+vLeaf.z)*.28; float fc_=abs(dot(normalize(cross(dFdx(vW),dFdy(vW))),normalize(cameraPosition-vW))); if(n<.2+.6*dot(q,q)+.5*(1.-smoothstep(.12,.5,fc_))) discard; sh_=.55+.9*n; }
-    else if(vTop>.5){ float ed_=abs(dot(normalize(vNormal),normalize(vViewPosition))),lf_=vn(vW.xz*3.1+vW.y*2.3)*.45+vn(vW.zy*8.3+vW.x*5.)*.33+vn(vW.xy*21.+vW.z*17.)*.22; if(lf_>.3+ed_*1.05) discard; sh_=.35+1.25*lf_; }` : ''}
+  vHead: `uniform float uTime;varying float vTop;${leafy ? 'attribute vec3 leaf;varying vec3 vLeaf;' : ''}`, fHead: `varying float vTop;${leafy ? LEAF : ''}`,
+  fColor: `float sh_=1.; ${leafy ? `float dc_=length(vW-cameraPosition); if(vLeaf.z>.3&&dc_<(vLeaf.z<.5?14.:5.)) discard; if(vLeaf.z<.3) sh_=.55+.55*vn(vec2(vW.x+vW.z,vW.x-vW.z)*13.+vec2(0.,vW.y*.6))+.35*vn(vec2((vW.x+vW.z)*30.,vW.y*5.)); else if(vLeaf.z<.5) sh_=.5;
+    if(vLeaf.z>.5){ vec2 l_=leaf_(smoothstep(25.,140.,dc_)); if(l_.x<0.) discard; sh_=.3+1.25*l_.y; }` : ''}
     vec3 c=diffuseColor.rgb*(.8+.4*vn(vW.xz*1.7+vW.y*2.1))*sh_; diffuseColor.rgb=look(c,vec3(.55,.6,.52),vec3(.0,.045,.05)); if(uLook>1.5) emit_=vec3(.0,.05,.045);` });
 
 // ------------------------------------------------------------ sky
