@@ -14,7 +14,7 @@ export class Chase {
       this.sign(stolen ? 'The car went back to its owner' : 'Your car is where you left it', 'Arrested', 7); }); on('spiked', ({ car }) => { if (!car || car.flat) return; car.flat = true; this.flat.push([car, car.sim.spec]); car.sim.spec = { ...car.sim.spec, mu: car.sim.spec.mu * 0.62, top: 14 }; this.sign('Your tyres are flat', 'Spike strip'); g.sound.thud(6); });
     g.game.guards.teleport.push(() => (this.law.stars ? 'You cannot do that while police are looking for you' : ''));
   }
-  reset() { this.repair(); this.law.clear(); this.police.clear(); this.law.on = this.game.mode === 'driving'; this.hide(); }
+  reset() { this.repair(); this.law.clear(); this.police.clear(); this.traffic.sirens = []; this.law.on = this.game.mode === 'driving'; this.hide(); }
   repair() { for (const [v, spec] of this.flat) { v.sim.spec = spec; v.flat = false; } this.flat = []; }
   sign(text, head, secs = 4) { const e = $('#police-note'); e.querySelector('i').textContent = head; e.querySelector('em').textContent = text; e.hidden = false; this.until = this.clock + secs; }
   /** Menus that stop the game also stop the sirens. */
@@ -22,7 +22,7 @@ export class Chase {
   hide() { $('#police-note').hidden = true; this.until = 0; }
 
   step(dt, p) {
-    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.law.on = this.game.mode === 'driving'; const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb }; this.law.tick(dt, this.p, this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() });
+    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.law.on = this.game.mode === 'driving'; const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb }; this.law.tick(dt, this.p, this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() }); this.traffic.sirens = this.police.units.filter((u) => u.lights).map((u) => u.sim); // other drivers pull over
   }
   /** Every drawn frame, playing or not. */
   draw(dt, live) {
