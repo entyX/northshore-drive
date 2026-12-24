@@ -46,3 +46,9 @@ test('campus buildings on a slope have windows down to the ground and a door peo
 test('every landmark entry matches a building and gives it windows', () => {
   for (const [re, m] of LANDMARKS) { const ids = w.buildings.map((b, id) => [b, id]).filter(([b]) => Array.isArray(re) ? spot(b[6], re) : b[3] >= 0 && re.test(w.names[b[3]] || '')).map((q) => q[1]); assert.ok(ids.length >= (Array.isArray(re) ? re.length : 1), `${re} matches ${ids.length}`); for (const id of ids) { const { T } = nearT(id); if (!m.mesh) assert.ok(quads(T, (s) => s === 30).length >= 12, `${re}: ${id} has few windows`); } }
 });
+test('Main Street shops open onto the pedestrian street, and never into a neighbour', () => {
+  const row = w.buildings.map((b, id) => id).filter((id) => { const b = w.buildings[id]; if (b[0] !== 3) return false; const r = ringOf(id), x = r.reduce((a, p) => a + p[0], 0) / r.length, z = r.reduce((a, p) => a + p[1], 0) / r.length; return x > -1035 && x < -945 && z > -25 && z < 55; }); assert.ok(row.length >= 10, `${row.length} shops`);
+  let open = 0, inside = 0; const rings = row.map((id) => [id, ringOf(id)]), has = (R, x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > z) !== (R[j][1] > z) && x < ((R[j][0] - R[i][0]) * (z - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; return c; };
+  for (const id of row) { const doors = quads(nearT(id).T, (s) => s === 30).filter((q) => q.y[1] - q.y[0] > 1.9 && q.y[1] - q.y[0] < 2.6); if (doors.length) open++; for (const q of doors) { const x = (q.P[0][0] + q.P[2][0]) / 2 + q.n[0], z = (q.P[0][2] + q.P[2][2]) / 2 + q.n[2]; if (rings.some(([o, R]) => o !== id && has(R, x, z))) inside++; } }
+  assert.ok(open >= row.length * 0.75, `${open} of ${row.length} have a door`); assert.equal(inside, 0, `${inside} doors open into the next building`);
+});
