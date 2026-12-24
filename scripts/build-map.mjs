@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
 import { BBOX, ORIGIN, project, unproject, tileXY, demTiles } from './area.mjs';
 import { furnish } from './furniture.mjs';
+import { alignMerges, mergeList } from './merge.mjs';
 
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
@@ -220,7 +221,9 @@ for (const e of features) {
   if (t.oneway === '-1') { ll.reverse(); pts.reverse(); }
   const bridge = !!t.bridge && t.bridge !== 'no';
   const mph = parseInt(t.maxspeed) || [60, 40, 35, 35, 30, 25, 15, 10][cls] || 0;
-  ways.push({ id: e.id, guess: cls < 10 && !(parseInt(t.maxspeed) > 0), round: /^(roundabout|circular|mini_roundabout)$/.test(t.junction), flip: t.oneway === '-1', cls, lanes, oneway, hw, ll, pts, bridge, level: parseInt(t.layer) || (bridge ? 1 : 0), name: nameId(t.name || t.ref), mph, aisle: t.service === 'parking_aisle', crossing: t.crossing });
+  const turn = (v) => v ? v.split('|').map((q) => (/left/.test(q) && !/merge/.test(q) ? 1 : 0) | (/through/.test(q) ? 2 : 0) | (/(^|;|_)right/.test(q) && !/merge/.test(q) ? 4 : 0)) : null;
+  const turns = cls <= 5 && t.oneway !== '-1' ? [turn(oneway ? t['turn:lanes'] : t['turn:lanes:forward']), turn(oneway ? null : t['turn:lanes:backward'])] : null;
+  ways.push({ turns, id: e.id, guess: cls < 10 && !(parseInt(t.maxspeed) > 0), round: /^(roundabout|circular|mini_roundabout)$/.test(t.junction), flip: t.oneway === '-1', cls, lanes, oneway, hw, ll, pts, bridge, level: parseInt(t.layer) || (bridge ? 1 : 0), name: nameId(t.name || t.ref), mph, aisle: t.service === 'parking_aisle', crossing: t.crossing });
 }
 // split into edges
 const use = new Map(), sig = new Set();
@@ -255,6 +258,7 @@ for (const e of edges) {
   }
   e.d = d;
 }
+{ const m = alignMerges(edges, nodes); log('ramps set beside their road', m.merges, 'split roads', m.splits); }
 // OSM often ends a bridge right beside the road below. The deck really runs on until its bank is clear of that road.
 {
   const at = new Map(), C = 40, CLEAR = 9; let grown = 0;
@@ -541,13 +545,16 @@ const flat = (r) => r.flatMap((p) => [dm(p[0]), dm(p[1])]);
 //   poles [x, z, heading, arm dm, junction, phase, head offsets dm, cross street name, edge, dir]
 //   junctions [x, z, kind (0 normal, 1 ramp meter, 2 crossing), green ds per phase, yellow ds, all-red ds, offset ds, phase headings, nodes]
 //   control [edge, dir, kind (0 signal, 1 stop, 2 all-way, 3 yield, 4 give way without a sign), stop line dm, junction, phase]
+//   merges [node, shared road, main or left branch, ramp or right branch, side of the ramp looking away from the shared road: 1 right, -1 left, 0 two halves of a split road]
+//   turns [edge, dir, per lane from the left: 1 left + 2 straight on + 4 right]
+const turns = []; edges.forEach((e, i) => { if (!e.turns || e.len < 22) return; for (const [k, dir, n] of [[0, 1, e.b], [1, -1, e.a]]) if (e.turns[k]?.some(Boolean) && nodes[n].e.filter((j) => edges[j].cls <= 5).length > 2) turns.push([i, dir, e.turns[k]]); }); log('turn arrows on', turns.length, 'approaches');
 const world = {
   origin: ORIGIN, chunk: CHUNK, cell: CELL, x0: X0, z0: Z0, w: W, h: H, gx: GX, gz: GZ, hMin, bounds: [west, north, east, south].map(Math.round), names,
   nodes: nodes.map((n) => [dm(n.x), dm(n.z), n.sig ? 1 : 0]),
   // a, b, class, name, lanes, oneway, halfwidth(dm), mph, flags(1 bridge, 2 aisle, 4 marked crossing, 8 guessed speed limit, 16 roundabout), points, heights(cm, bridges only)
   edges: edges.map((e) => [e.a, e.b, e.cls, e.name, e.lanes, e.oneway ? 1 : 0, dm(e.hw), e.mph, (e.bridge ? 1 : 0) | (e.aisle ? 2 : 0) | (e.cls === 14 && !/unmarked|no/.test(e.crossing || 'no') ? 4 : 0) | (e.guess ? 8 : 0) | (e.round ? 16 : 0), ...(e.bridge ? [flat(e.d), e.d.map((p) => Math.round(p[2] * 100))] : [flat(e.pts)])]),
   streams: streams.map((s) => [dm(s.w), flat(s.pts)]), city: cityRings.map(flat), stalls,
-  ...roadside, pois: pois.map((p) => [p[0], p[1], Math.round(p[2]), Math.round(p[3]), Math.round(p[4])]), kinds: KINDS,
+  ...roadside, turns, merges: mergeList(edges, nodes), pois: pois.map((p) => [p[0], p[1], Math.round(p[2]), Math.round(p[3]), Math.round(p[4])]), kinds: KINDS,
   areas: areas.map((a) => [a.k, ...a.rings.map(flat)]),
 };
 save('world.json.gz', JSON.stringify(world));

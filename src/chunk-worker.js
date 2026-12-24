@@ -2,6 +2,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { loadWorld, terrain, surface } from './data.js';
 import { CELL_ID, SIGN, BLADE_H, bladeWidth, panels, signTop } from './signs.js';
 import { prepare, far, near } from './buildings.js';
+import { prepareRoads, dense, roads, decks } from './roadmesh.js';
 
 let w, C; const chunks = new Map();
 const lin = (h) => [16, 8, 0].map((s) => { const c = ((h >> s) & 255) / 255; return Math.round((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * 255); });
@@ -26,10 +27,8 @@ function buildIndex() {
   w.ctl = new Map(); for (const c of w.control) if (c[2] < 4) (w.ctl.get(c[0]) || w.ctl.set(c[0], []).get(c[0])).push(c);
   w.stalls.forEach((s) => box([s[0], s[1]], 4, 'st', s));
   const T = w.treeBytes; for (let i = 0; i < T.length; i += 5) { const x = w.x0 + (T[i] | (T[i + 1] << 8)) / 4, z = w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4; at(Math.floor(x / C), Math.floor(z / C)).t.push(x, z, T[i + 4]); }
-  // How far lane markings stop short of each junction.
-  w.trim = w.nodes.map(() => null); w.edges.forEach((e, i) => { if (e[2] < 10) for (const n of [e[0], e[1]]) (w.trim[n] ||= []).push(i); });
+  prepareRoads(w);
 }
-const trimAt = (n, self) => { let c = 0, m = 0; for (const i of w.trim[n] || []) if (i !== self && w.edges[i][2] <= 5) { c++; m = Math.max(m, w.edges[i][6] / 10); } return c >= 2 ? m + 1.5 : 0; };
 
 // ------------------------------------------------------------ growable mesh
 class Geo {
@@ -78,46 +77,6 @@ function texture(cx, cz, src, res, detail) {
 }
 
 // ------------------------------------------------------------ roads
-const DENSE = 5;
-function dense(e) { // [x, z, y|null, s]
-  const p = e[9], o = [[p[0] / 10, p[1] / 10, e[10] ? e[10][0] / 100 : null, 0]]; let s = 0;
-  for (let k = 2; k < p.length; k += 2) { const ax = p[k - 2] / 10, az = p[k - 1] / 10, bx = p[k] / 10, bz = p[k + 1] / 10, l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue; const n = Math.max(1, Math.ceil(l / DENSE)); for (let i = 1; i <= n; i++) { const t = i / n; o.push([ax + (bx - ax) * t, az + (bz - az) * t, e[10] ? (e[10][k / 2 - 1] * (1 - t) + e[10][k / 2] * t) / 100 : null, s + l * t]); } s += l; }
-  for (let i = 0; i < o.length; i++) { const a = o[Math.max(0, i - 1)], b = o[Math.min(o.length - 1, i + 1)], c = o[i]; let ux = c[0] - a[0], uz = c[1] - a[1], vx = b[0] - c[0], vz = b[1] - c[1], lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz); if (!lu) { ux = vx; uz = vz; lu = lv; } if (!lv) { vx = ux; vz = uz; lv = lu; } ux /= lu || 1; uz /= lu || 1; vx /= lv || 1; vz /= lv || 1; let tx = ux + vx, tz = uz + vz; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const m = Math.min(1.6, 1 / Math.max(0.5, tx * ux + tz * uz)); c.push(-tz * m, tx * m); }
-  return o;
-}
-function roadType(e) { const c = e[2]; return c >= 10 ? [3, 5, 6, 7, 4, 8][c - 10] : c <= 4 ? (e[5] ? 2 : 1) : 0; }
-const LIFT = [0.1, 0.095, 0.09, 0.085, 0.08, 0.075, 0.065, 0.06, 0, 0, 0.045, 0.04, 0.05, 0.055, 0.125, 0.05];
-function ribbon(G, e, ei, pts, own, ox, oz, y) {
-  const hw = e[6] / 10, type = roadType(e), m = Math.max(1, Math.ceil(hw / 2)), lift = LIFT[e[2]], len = pts[pts.length - 1][3], marks = type === 1 || type === 2, r0 = marks ? Math.max(trimAt(e[0], ei), lineAt(ei, -1)) : 0, r1 = marks ? Math.max(trimAt(e[1], ei), lineAt(ei, 1)) : 0; let last = -1;
-  const row = (k) => { const q = pts[k], b = G.count; for (let i = -m; i <= m; i++) { const u = (i / m) * hw, x = q[0] + q[4] * u, z = q[1] + q[5] * u; G.p.push(x - ox, (y ? q[2] : terrain(w, x, z)) + lift, z - oz); G.n.push(0, 1, 0); G.x.rd.push(u, q[3], hw, type); G.x.rm.push(marks ? Math.min(q[3] - r0, len - r1 - q[3]) : 9, e[4]); } return b; };
-  let prev = -1; for (let k = 1; k < pts.length; k++) { if (!own((pts[k][0] + pts[k - 1][0]) / 2, (pts[k][1] + pts[k - 1][1]) / 2)) { last = -1; continue; } const a = last === k - 1 ? prev : row(k - 1), b = row(k); last = k; prev = b; for (let i = 0; i < 2 * m; i++) G.i.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }
-}
-/** Where the stop line sits, in metres before the end of the edge, or 0. */
-const lineAt = (ei, dir) => { const c = w.ctl.get(ei)?.find((q) => q[1] === dir); return c ? c[3] / 10 + 0.3 : 0; };
-/** Stop lines, and the row of triangles at a yield. */
-function stopLines(G, ei, pts, own, ox, oz) {
-  const e = w.edges[ei], hw = e[6] / 10, len = pts[pts.length - 1][3], deck = e[8] & 1; if (e[2] > 6) return;
-  for (const [, dir, kind, back] of w.ctl.get(ei) || []) {
-    const s0 = dir > 0 ? len - back / 10 : back / 10; if (s0 < 0.6 || s0 > len - 0.6) continue; let k = 1; while (k < pts.length - 1 && pts[k][3] < s0) k++;
-    const a = pts[k - 1], b = pts[k], l = b[3] - a[3] || 1, t = (s0 - a[3]) / l, ux = ((b[0] - a[0]) / l) * dir, uz = ((b[1] - a[1]) / l) * dir, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; if (!own(x, z)) continue; const y = deck ? a[2] + (b[2] - a[2]) * t : null;
-    const v = (f, r) => { const px = x + ux * f - uz * r, pz = z + uz * f + ux * r; G.p.push(px - ox, (y ?? terrain(w, px, pz)) + 0.128, pz - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0.6, hw, 4); G.x.rm.push(9, 1); }, r0 = e[5] ? 0.55 - hw : 0.25, r1 = hw - 0.55;
-    if (kind === 3) for (let r = r0 + 0.15; r + 0.6 < r1; r += 0.9) { const q = G.count; v(0, r); v(0, r + 0.6); v(-0.9, r + 0.3); G.i.push(q, q + 2, q + 1); }
-    else { const n = Math.max(1, Math.ceil((r1 - r0) / 2)); for (let i = 0; i <= n; i++) { const r = r0 + ((r1 - r0) * i) / n, q = G.count; v(0, r); v(-0.55, r); if (i) G.i.push(q - 2, q - 1, q, q, q - 1, q + 1); } }
-  }
-}
-function roads(cx, cz, src) {
-  const G = new Geo(['rd', 'rm']), ox = cx * C, oz = cz * C, own = (x, z) => x >= ox && z >= oz && x < ox + C && z < oz + C, disc = new Map();
-  for (const i of src.e) {
-    const e = w.edges[i]; if (e[8] & 1 || e[2] === 14 && !(e[8] & 4)) continue; const pts = dense(e); ribbon(G, e, i, pts, own, ox, oz, false); if (w.ctl.has(i)) stopLines(G, i, pts, own, ox, oz);
-    if (e[2] <= 12) for (const n of [e[0], e[1]]) { const d = disc.get(n); if (!d) disc.set(n, [e[6] / 10, 1, e[2], e[6] / 10]); else { d[1]++; d[3] = Math.min(d[3], e[6] / 10); if (e[6] / 10 > d[0]) d[0] = e[6] / 10; d[2] = Math.min(d[2], e[2]); } }
-  }
-  for (const [n, d] of disc) { // rounded patches close the wedge gaps where roads meet
-    const x = w.nodes[n][0] / 10, z = w.nodes[n][1] / 10; if (!own(x, z)) continue; const r = d[1] > 2 ? d[0] : d[3], N = 14, b = G.count, y = LIFT[d[2]] - 0.018, type = d[2] >= 10 ? [3, 5, 6][d[2] - 10] : 0;
-    const v = (px, pz) => { G.p.push(px - ox, terrain(w, px, pz) + y, pz - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0, r, type); G.x.rm.push(-9, 1); };
-    v(x, z); for (let k = 0; k < N; k++) v(x + Math.cos((k / N) * 6.2832) * r, z + Math.sin((k / N) * 6.2832) * r); for (let k = 0; k < N; k++) G.i.push(b, b + 1 + ((k + 1) % N), b + 1 + k);
-  }
-  return G.count ? G.out({ rd: 4, rm: 2 }) : null;
-}
 // ------------------------------------------------------------ buildings and bridges
 const quad = (B, a, b, c, d, n, col, U, ext) => { const q = B.count; for (const v of [a, b, c, d]) { B.p.push(...v); B.n.push(...n); B.x.color.push(...col); } B.x.bd.push(...U); for (let i = 0; i < 4; i++) B.x.be.push(...ext); B.i.push(q, q + 1, q + 2, q, q + 2, q + 3); };
 const tri = (B, a, b, c, col, style, ext) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; n = n.map((v) => v / l); const q = B.count; for (const v of [a, b, c]) { B.p.push(...v); B.n.push(...n); B.x.color.push(...col); B.x.bd.push(v[0] + v[2], v[1], 1, style); B.x.be.push(...ext); } B.i.push(q, q + 1, q + 2); };
@@ -144,7 +103,6 @@ function bridges(B, cx, cz, src) {
     }
   }
 }
-function decks(cx, cz, src) { const G = new Geo(['rd', 'rm']), ox = cx * C, oz = cz * C; for (const i of src.e) { const e = w.edges[i], own = (x, z) => x >= ox && z >= oz && x < ox + C && z < oz + C; if (e[8] & 1) { const pts = dense(e); ribbon(G, e, i, pts, own, ox, oz, true); if (w.ctl.has(i)) stopLines(G, i, pts, own, ox, oz); } } return G.count ? G.out({ rd: 4, rm: 2 }) : null; }
 
 // ------------------------------------------------------------ instances
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -184,8 +142,8 @@ self.onmessage = async ({ data: q }) => {
     const t = c.transferToImageBitmap(); postMessage({ id: q.id, tex: t }, [t]); return;
   }
   const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [] }, out = { id: q.id };
-  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(q.cx, q.cz, src); out.props = props(q.cx, q.cz, src); [out.shells, out.parts] = buildings(q.cx, q.cz, src, true); }
-  else { out.terrain = terrainMesh(q.cx, q.cz, 4); out.tex = texture(q.cx, q.cz, src, 256, false); [out.buildings] = buildings(q.cx, q.cz, src); out.decks = decks(q.cx, q.cz, src); out.trees = trees(q.cx, q.cz, src); }
+  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(Geo, q.cx, q.cz, C, src.e); out.props = props(q.cx, q.cz, src); [out.shells, out.parts] = buildings(q.cx, q.cz, src, true); }
+  else { out.terrain = terrainMesh(q.cx, q.cz, 4); out.tex = texture(q.cx, q.cz, src, 256, false); [out.buildings] = buildings(q.cx, q.cz, src); out.decks = decks(Geo, q.cx, q.cz, C, src.e); out.trees = trees(q.cx, q.cz, src); }
   const tr = [out.tex]; const grab = (g) => { if (!g) return; for (const k in g.attrs) tr.push(g.attrs[k][0].buffer); tr.push(g.index.buffer); }; grab(out.terrain); grab(out.roads); grab(out.buildings); grab(out.shells); grab(out.parts); grab(out.decks);
   postMessage(out, tr);
 };
