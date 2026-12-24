@@ -295,9 +295,10 @@ export class Traffic {
     return true;
   }
   /** May the car pass the line `hold` metres ahead of its bumper? The answer sticks, except that a driver who can still stop does so when the light changes. */
+  // `hold` counts to a point a little before the painted line, so a car waiting with its nose just past that point is still waiting.
   may(c, i, hold, exit, dt) {
     const g = c.legs[i], q = g.ctl, soon = c.v * c.v / 5.2 + 1 + c.v * dt * 2, next = c.legs[i + 1]; if ((g.ok || g.tied) && hold > c.v * c.v / 9 + 0.3 && this.ring.has(next.e) && this.circling(c, g)) return (g.tied = false); if (g.tied) return true;
-    if (q && q.kind === CTL.SIGNAL) { const s = this.roads.phase(q.j, q.phase, this.t); if (s < 2 && hold + 0.5 > c.v * c.v / 9) return false; if (g.ok) return true; if (hold > soon) return false; return !(next.side > 0.5 && !this.clear(c, g, q, s === 1 ? 1.6 : 4)) && this.free(c, i, hold, exit); }
+    if (q && q.kind === CTL.SIGNAL) { const s = this.roads.phase(q.j, q.phase, this.t); if (s < 2 && hold + (g.ok ? 0.5 : this.shy(g) + 1.2) > c.v * c.v / 9) return false; if (g.ok) return true; if (hold > soon) return false; return !(next.side > 0.5 && !this.clear(c, g, q, s === 1 ? 1.6 : 4)) && this.free(c, i, hold, exit); }
     if (g.ok) return true; if (q && q.kind <= CTL.ALLWAY) { if (hold < 1 && c.v < 0.6) { g.halt += dt; g.since ||= this.t; } if (g.halt < 1.2) return false; } if (hold > soon) return false;
     if (q ? !this.clear(c, g, q, q.kind <= CTL.ALLWAY ? 4.5 : q.kind === CTL.YIELD ? 3.6 : 3) : next.side > 0.5 && !this.clear(c, g, { kind: CTL.GIVE, back: 4 }, 3)) return false; return this.free(c, i, hold, exit);
   }
