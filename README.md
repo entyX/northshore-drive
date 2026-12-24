@@ -44,6 +44,13 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 - Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
 - Garage figures are measured from the driving model. Freeplay and Driving each have their own progress, saved in your browser. **Saved game** in the menu exports it to a file and imports it again.
 
+## Modes, laws and police
+
+Choose the mode in the menu.
+
+- **Freeplay:** no traffic laws. Slides earn drift points.
+- **Driving:** speeding, red lights, stop signs, crashes and taking cars count when an officer sees them or someone reports them. Stars go from 0 to 5. At one star, pull over for a ticket. Lose the patrol cars and the stars fade. If you are caught, you lose any car that is not yours and start again on foot.
+
 ## Go to an address
 
 Press **N**, type an address such as `18115 Campus Way NE`, then press Enter to walk from there or Shift+Enter to drive. Short forms, small typos and other word orders work. If a house number is not known, the game says so and uses the nearest one, or the street itself. The search runs in your browser and nothing you type is sent anywhere.

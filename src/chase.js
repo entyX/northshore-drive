@@ -22,7 +22,7 @@ export class Chase {
   hide() { $('#police-note').hidden = true; this.until = 0; }
 
   step(dt, p) {
-    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.law.on = this.game.mode === 'driving'; const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb }; this.law.tick(dt, this.p, this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() }); this.traffic.sirens = this.police.units.filter((u) => u.lights).map((u) => u.sim); // other drivers pull over
+    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.law.on = this.game.mode === 'driving'; const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb, half: v ? v.spec.L / 2 : 0 }; this.law.tick(dt, this.p, this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() }); this.traffic.sirens = this.police.units.filter((u) => u.lights).map((u) => u.sim); // other drivers pull over
   }
   /** Every drawn frame, playing or not. */
   draw(dt, live) {
