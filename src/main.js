@@ -11,7 +11,8 @@ import { Sound } from './audio.js';
 import { project } from './geo.js';
 import { Events } from './events.js';
 import { Save } from './save.js';
-import { S, keep, QUALITY, LOOKS, STARTS } from './settings.js';
+import { S, keep, QUALITY, LOOKS, STARTS, driving as aids } from './settings.js';
+import * as pads from './pad.js';
 import { Fleet, makeBays, specOf, isFree, title } from './cars.js';
 import { bayMarkers } from './bays.js';
 import { Player } from './player.js';
@@ -40,14 +41,14 @@ import { refusal } from './travel.js';
  * returns a reason string to refuse a teleport.
  */
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const save = new Save(), events = new Events(), sound = new Sound(), keys = new Set(), input = { throttle: 0, brake: 0, steer: 0, hand: false }, stride = { mx: 0, mz: 0, run: false, jump: false };
+const save = new Save(), events = new Events(), sound = new Sound(), keys = new Set(), input = { throttle: 0, brake: 0, steer: 0, hand: false }, stride = { mx: 0, mz: 0, run: false, jump: false }, pad = new pads.Pad();
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance', reversedDepthBuffer: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.25, 16000), sky = makeSky(), sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(); scene.add(sky, sun, sun.target, hemi); scene.fog = new THREE.Fog('#c3d9e6', 100, 3000); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
 const beam = new THREE.SpotLight('#fff0d0', 0, 110, 0.6, 0.7, 1.15); scene.add(beam, beam.target); const pmrem = new THREE.PMREMGenerator(renderer), rain = makeRain(); scene.add(rain);
 
 let w, world, ground, roads, traffic, big, player, fleet, act, cams, hud, menu, garage, goto_, friends, idle, env, state = 'load', dyn = 1, wet = false, lightsOn = false, night = 0, last = 0, fps = 60, saveT = 0;
 const game = {
-  events, input, settings: S, route: null, started: false, guards: { teleport: [] }, bays: [], cam,
+  events, input, pad, settings: S, route: null, started: false, guards: { teleport: [] }, bays: [], cam,
   get you() { return player.body; }, get player() { return player; }, get mode() { return save.mode; }, get friends() { return friends?.poses() || []; }, getPlayer: () => player.info(), lastCar: () => fleet.list.find((v) => v.keepsake && v !== (player.driving ? player.car : null)),
   streetAt(x, z, y) { const n = roads.nearest(x, z, 7, 0, y); if (!n || n.d > 26) return ''; const i = w.edges[n.e][3]; return i >= 0 ? w.names[i] : ''; }, toggleMap, setRoute, jump,
 };
@@ -109,37 +110,47 @@ function grab() { if (!playing() || player.driving || document.pointerLockElemen
 
 // ------------------------------------------------------------ input
 const VIEW = { KeyG: () => cycle('quality', QUALITY, applyQuality, (q) => `Graphics: ${q.label}`), KeyV: () => cycle('look', LOOKS, applyTime, (l) => `Style: ${l}`), KeyT: () => cycle('time', TIMES, applyTime, (t) => t.label), KeyC: () => toast(cams.next(player.driving)), KeyM: () => toggleMap(true), KeyN: openAddress, Escape: () => setState('menu'), KeyP: () => setState('menu') };
-const back = () => { const b = player.body; if (player.driving) placeOnRoad(b.x, b.z, 7); else placeWalker(b.x, b.z); }, leave = () => { const why = player.exit(); if (why) toast(why); else grab(); };
+const back = () => { const b = player.body; if (player.driving) placeOnRoad(b.x, b.z, 7); else placeWalker(b.x, b.z); }, gear = (d) => { if (S.manual) player.car.sim.shift(d); }, leave = () => { const why = player.exit(); if (why) toast(why); else grab(); };
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || state === 'load' || state === 'goto') return; const k = e.code; if (state === 'menu') { if (k === 'Escape' && game.started) setState('play'); return; } if (state === 'garage') { if (k === 'Escape') setState('menu'); return; } if (state === 'map') { if (k === 'KeyM' || k === 'Escape') toggleMap(false); else if (k === 'KeyN') { e.preventDefault(); openAddress(); } return; }
+  if (e.metaKey || e.ctrlKey || state === 'load') return; const k = e.code; pad.used = false; if (state === 'goto') { if (k === 'Escape') goto_.close(); return; } if (state === 'menu') { if (k === 'Escape' && game.started) setState('play'); return; } if (state === 'garage') { if (k === 'Escape') setState('menu'); return; } if (state === 'map') { if (k === 'KeyM' || k === 'Escape') toggleMap(false); else if (k === 'KeyN') { e.preventDefault(); openAddress(); } return; }
   if (/Arrow|Space|Tab/.test(k)) e.preventDefault(); if (e.repeat) return; keys.add(k); if (act.busy) { if (k === 'KeyE' || k === 'Space') act.down(); else if (k === 'KeyF' || k === 'Escape') act.cancel(); return; }
-  if (VIEW[k]) { e.preventDefault(); VIEW[k](); } else if (k === 'KeyR') back(); else if (k === 'KeyE') act.down(); else if (player.driving) { if (k === 'KeyF') leave(); else if (k === 'KeyL') lightsOn = !lightsOn; else if (k === 'KeyH') sound.horn(true); }
+  if (VIEW[k]) { e.preventDefault(); VIEW[k](); } else if (k === 'KeyR') back(); else if (player.driving) { if (k === 'KeyE') gear(1); else if (k === 'KeyQ') gear(-1); else if (k === 'KeyF') leave(); else if (k === 'KeyL') lightsOn = !lightsOn; else if (k === 'KeyH') sound.horn(true); } else if (k === 'KeyE') act.down();
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyH') sound.horn(false); if (e.code === 'KeyE') act?.up(); }); addEventListener('blur', () => { keys.clear(); act?.up(); sound.horn(false); }); document.addEventListener('visibilitychange', () => { if (document.hidden && playing()) setState('menu'); }); addEventListener('pagehide', () => { if (game.started) remember(); });
 let drag = null; $('#view').onpointerdown = (e) => { drag = [e.clientX, e.clientY]; grab(); }; addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', (e) => { const locked = !!document.pointerLockElement; if (state === 'garage' && drag) garage.drag(e.clientX - drag[0]); else if (playing() && (locked || drag)) cams.turn((locked ? e.movementX : e.clientX - drag[0]) * S.mouse, (locked ? e.movementY : e.clientY - drag[1]) * S.mouse, player.driving); if (drag) drag = [e.clientX, e.clientY]; });
 // Esc releases the mouse before the page hears the key, so losing the lock is what opens the menu.
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing() && !player.driving && player.state !== 'entering') { if (act.busy) act.cancel(); else setState('menu'); } });
-let padPrev = [];
+/** Buttons on the menu, map, garage and address screens. */
+function padScreens() {
+  const hit = (...a) => a.some((i) => pad.hit(i)), { A, B, BACK, START } = pads; let used = true;
+  if (state === 'menu') { if (hit(A) || (game.started && hit(B, START))) setState('play'); else used = false; } else if (state === 'map' && hit(B, BACK, START)) toggleMap(false); else if (state === 'garage' && hit(B, START)) setState('menu'); else if (state === 'goto' && hit(B, START)) goto_.close(); else used = false; if (used) pad.eat();
+}
 function readInput(dt) {
   const d = (...a) => a.some((k) => keys.has(k)), up = d('KeyW', 'ArrowUp') ? 1 : 0, down = d('KeyS', 'ArrowDown') ? 1 : 0, left = d('KeyA', 'ArrowLeft') ? 1 : 0, right = d('KeyD', 'ArrowRight') ? 1 : 0, driving = player.driving; input.throttle = driving ? up : 0; input.brake = driving ? down : 0; input.steer = driving ? left - right : 0; input.hand = driving && d('Space'); let f = up - down, s = left - right, run = d('ShiftLeft', 'ShiftRight'), hop = !act.busy && d('Space');
-  const p = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected && q.mapping === 'standard');
-  if (p) { const [x, y, rx, ry] = p.axes, b = p.buttons, hit = (i) => b[i]?.pressed && !padPrev[i], dead = (v) => (Math.abs(v) > 0.12 ? v : 0); if (dead(rx) || dead(ry)) cams.turn(dead(rx) * dt * 900, dead(ry) * dt * 700, driving); if (driving) { if (Math.abs(x) > 0.1) input.steer = -Math.sign(x) * ((Math.abs(x) - 0.1) / 0.9) ** 1.5; input.throttle = Math.max(input.throttle, b[7].value); input.brake = Math.max(input.brake, b[6].value); input.hand ||= b[0].pressed; if (hit(2)) leave(); if (hit(1)) back(); } else { f -= dead(y); s -= dead(x); run ||= b[1].pressed || b[10]?.pressed; hop ||= b[0].pressed && !act.busy; if (hit(2)) act.down(); else if (!b[2].pressed && padPrev[2]) act.up(); } if (hit(3)) VIEW.KeyC(); if (hit(8)) toggleMap(true); if (hit(9)) setState('menu'); padPrev = b.map((q) => q.pressed); }
-  const sy = Math.sin(cams.yaw), cy = Math.cos(cams.yaw), go = act.busy ? 0 : 1; stride.mx = (sy * f + cy * s) * go; stride.mz = (cy * f - sy * s) * go; stride.run = run; stride.jump = hop; stride.reach = act.busy || act.hold > 0 ? 1 : 0;
+  input.analog = pad.used || undefined;
+  if (pad.on) {
+    const { A, B, X, Y, LB, RB, LT, RT, BACK, START, STICK } = pads, [x, y, rx, ry] = pad.axes, dead = (v) => (Math.abs(v) > 0.12 ? v : 0); if (dead(rx) || dead(ry)) cams.turn(dead(rx) * dt * 900, dead(ry) * dt * 700, driving);
+    if (driving) { if (Math.abs(x) > 0.1) input.steer = -Math.sign(x) * ((Math.abs(x) - 0.1) / 0.9) ** 1.5; input.throttle = Math.max(input.throttle, pad.value(RT)); input.brake = Math.max(input.brake, pad.value(LT)); input.hand ||= pad.down(A); if (pad.hit(LB)) gear(-1); if (pad.hit(RB)) gear(1); if (pad.hit(X)) leave(); if (pad.hit(B)) back(); }
+    else if (act.busy) { if (pad.hit(X) || pad.hit(A)) act.down(); else if (pad.hit(B)) { act.cancel(); pad.eat(); } }
+    else { f -= dead(y); s -= dead(x); run ||= pad.down(B) || pad.down(STICK); hop ||= pad.down(A); if (pad.hit(X)) act.down(); else if (pad.up(X)) act.up(); }
+    if (pad.hit(Y)) VIEW.KeyC(); if (pad.hit(BACK)) toggleMap(true); if (pad.hit(START)) setState('menu');
+  }
+  const sy = Math.sin(cams.view), cy = Math.cos(cams.view), go = act.busy ? 0 : 1; stride.mx = (sy * f + cy * s) * go; stride.mz = (cy * f - sy * s) * go; stride.run = run; stride.jump = hop; stride.reach = act.busy || act.hold > 0 ? 1 : 0;
 }
 
 // ------------------------------------------------------------ loop
 // Lower the resolution only while it actually buys frame rate; a capped display never gets blurry.
 let slow = 0, quick = 0, tried = 0, capped = false;
 function frame(t) {
-  requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (!player || state === 'load') return; const dt = clamp(raw, 0.001, 0.05); fps += (1 / Math.max(raw, 0.001) - fps) * 0.05; if (state === 'garage') { act.update(dt, false); garage.render(renderer, dt); return; } tick(dt); if (!S.auto || capped || !playing() || document.hidden) return;
+  requestAnimationFrame(frame); const raw = (t - last) / 1000; last = t; if (!player || state === 'load') return; pad.poll(); if (pad.on) padScreens(); const dt = clamp(raw, 0.001, 0.05); fps += (1 / Math.max(raw, 0.001) - fps) * 0.05; if (state === 'garage') { act.update(dt, false); garage.render(renderer, dt); return; } tick(dt); if (!S.auto || capped || !playing() || document.hidden) return;
   slow = fps < 48 ? slow + raw : 0; quick = fps > 57.5 ? quick + raw : 0; if (slow > 2.5) { slow = 0; if (!tried) tried = fps; else if (dyn <= 0.85 && fps < tried * 1.08) { capped = true; dyn = 1; resize(); return; } if (dyn > 0.55) { dyn -= 0.1; resize(); } } else if (quick > 8 && dyn < 1) { dyn = Math.min(1, dyn + 0.1); quick = 0; tried = 0; resize(); }
 }
 function driveStep(dt, sim) {
   sim.step(dt, input, wet); friends.collide(sim); save.slot.driven += sim.speed * dt; if (sim.impact > 1.5) { sound.thud(sim.impact); events.emit('collision', { speed: sim.impact, car: player.car }); if (sim.impact > 9) toast('Hard hit. Press R to get back on the road'); } sim.impact = 0; sim.sub = sim.kind === 3 ? sim.sub + dt : 0; if (sim.sub > 2.5) { back(); toast('Pulled out of the water'); } if (sim.edge) { sim.edge = 0; toast('Edge of the map'); }
 }
 function footfall() { const f = player.figure, k = Math.floor(f.phase * 2), W = player.walker; if (k !== footfall.k && W.speed > 0.8 && !W.air && sound.ctx) { const c = sound.ctx, s = c.createBufferSource(), q = c.createBiquadFilter(), v = c.createGain(), hard = ground.kind(W.x, W.z, W.y) !== 0; s.buffer = sound.noise; q.type = 'bandpass'; q.frequency.value = (hard ? 900 : 380) + Math.random() * 160; q.Q.value = 0.9; v.gain.setValueAtTime(0.05 + W.speed * 0.012, c.currentTime); v.gain.exponentialRampToValueAtTime(0.001, c.currentTime + (hard ? 0.06 : 0.11)); s.connect(q).connect(v).connect(sound.comp); s.start(0, Math.random()); s.stop(c.currentTime + 0.13); } footfall.k = k; }
-function carLights(v, driving) { const m = v.vis.mats; m.tail.emissiveIntensity = driving && input.brake && !v.sim.rev ? 3 : driving && lightsOn ? 0.9 : 0.1; m.head.emissiveIntensity = driving && lightsOn ? 3 : 0.15; }
+function carLights(v, driving) { const m = v.vis.mats; m.tail.emissiveIntensity = driving && v.sim.braking ? 3 : driving && lightsOn ? 0.9 : 0.1; m.head.emissiveIntensity = driving && lightsOn ? 3 : 0.15; }
 function tick(dt) {
   friends?.draw(); if (state === 'map' || state === 'goto') { friends?.mapTick(dt, state === 'map' ? big : null); return; } U.uTime.value += dt; const live = playing(); if (live) { readInput(dt); if (player.driving) driveStep(dt, player.car.sim); player.update(dt, stride); if (player.walking) { save.slot.walked += player.walker.speed * dt; footfall(); } act.update(dt, true); events.emit('step', { dt, player: player.info() }); if ((saveT += dt) > 5) { saveT = 0; remember(); } } else { player.update(dt, { mx: 0, mz: 0 }); act.update(dt, false); }
   const driving = player.driving, b = player.body, car = player.car, sim = driving ? car.sim : null; traffic.obstacles = fleet.list.filter((v) => v !== car).map((v) => v.sim); traffic.update(dt, live ? b : null, b); fleet.update(dt, b.x, b.z, car, act.car); if (car) { if (driving) fleet.pose(car, sim.steer); carLights(car, driving); } shadowReach();
@@ -147,17 +158,17 @@ function tick(dt) {
   if (car) car.vis.root.visible = !(live && driving && cams.car === 1); if (live && player.walking && (cams.foot === 1 || cams.dist < 0.75)) player.figure.root.visible = false; world.update(cam.position); traffic.draw(cam.position, night);
   const fx = Math.sin(b.h), fz = Math.cos(b.h), o = driving ? car.spec.L / 2 : 0; beam.intensity = driving && lightsOn ? (night > 0.9 ? 420 : 60) : 0; if (driving) { beam.position.set(b.x + fx * o, b.y + 0.85, b.z + fz * o); beam.target.position.set(b.x + fx * (o + 16), b.y + 0.1 + Math.sin(b.pitch) * 16, b.z + fz * (o + 16)); }
   const ahead = driving ? 30 : 0, st = ((game.sr * 2) / (game.q.shadow || 1024)) * 8, ax = Math.round((b.x + (cam.position.x - b.x) * 0.2 + fx * ahead) / st) * st, az = Math.round((b.z + fz * ahead) / st) * st; sun.target.position.set(ax, b.y, az); sun.position.copy(sun.target.position).addScaledVector(U.uSun.value, 320); rain.position.copy(cam.position); sound.update(sim || idle, input, wet, live && driving);
-  let fresh = false; if (live) { hud.prompt(act.prompt()); fresh = hud.update(dt); } renderer.render(scene, cam); if (live) hud.moveLabels(); friends?.moveTags(); if (!S.fps) $('#perf').textContent = ''; else if (fresh) { const i = renderer.info.render; $('#perf').textContent = `${Math.round(fps)} fps\n${(i.triangles / 1e6).toFixed(2)}M tris  ${i.calls} draws`; }
+  let fresh = false; if (live) { const ask = act.prompt(); if (ask && pad.used) ask.key = 'X'; hud.prompt(ask); act.lock.keys(pad.used ? 'X' : 'E', pad.used ? 'B' : 'F'); fresh = hud.update(dt); } renderer.render(scene, cam); if (live) hud.moveLabels(); friends?.moveTags(); if (!S.fps) $('#perf').textContent = ''; else if (fresh) { const i = renderer.info.render; $('#perf').textContent = `${Math.round(fps)} fps\n${(i.triangles / 1e6).toFixed(2)}M tris  ${i.calls} draws`; }
 }
 
 (async () => {
   try {
     w = await loadWorld(import.meta.env.BASE_URL, (p) => { $('#go').textContent = `Loading map ${Math.round(p * 100)}%`; }); await Promise.all([500, 600, 700, 800].map((k) => document.fonts.load(`${k} 20px Overpass`)));
     ground = new Ground(w); roads = new Roads(w); world = new World(w, scene, renderer); traffic = new Traffic(w, roads, ground, scene); idle = new CarSim(ground); idle.spec = specOf('wren'); cams = new Cameras(cam, ground); applyTime();
-    fleet = new Fleet({ w, ground, world, scene, env: () => env.texture }); game.bays = makeBays(w, ground, STARTS.filter((s) => s.bay).map((s) => [s.name, ...project(w.origin, ...s.at)])); fleet.setBays(game.bays); fleet.others = () => friends?.cars() || []; scene.add(bayMarkers(w, game.bays)); player = new Player({ w, ground, fleet, scene, events, look: save.slot.look }); player.figure.setEnv(env.texture);
-    Object.assign(game, { w, roads, traffic, cams, map: new MapDraw(w) }); big = new BigMap(game.map, game); hud = new Hud(game); act = new Interact({ player, fleet, events, sound, save, toast, el: $('#lock') }); events.on('enterCar', ({ car }) => { cams.a = cams.p = 0; cams.pos.copy(cam.position); document.exitPointerLock?.(); if (car.stolen) toast('Drive it to a garage bay marked G to keep it'); }); events.on('exitCar', () => { cams.yaw = player.walker.h; cams.tilt = 0.12; }); events.on('state', ({ from, to }) => { if (from === 'exiting' && to === 'walking') cams.reset(player.walker, false); if (to === 'exiting') input.throttle = input.brake = 0; });
+    fleet = new Fleet({ w, ground, world, scene, env: () => env.texture }); game.bays = makeBays(w, ground, STARTS.filter((s) => s.bay).map((s) => [s.name, ...project(w.origin, ...s.at)])); fleet.setOptions(aids()); fleet.setBays(game.bays); fleet.others = () => friends?.cars() || []; scene.add(bayMarkers(w, game.bays)); player = new Player({ w, ground, fleet, scene, events, look: save.slot.look }); player.figure.setEnv(env.texture);
+    Object.assign(game, { w, roads, traffic, cams, map: new MapDraw(w) }); big = new BigMap(game.map, game); hud = new Hud(game); act = new Interact({ player, fleet, events, sound, save, toast, el: $('#lock') }); events.on('enterCar', ({ car }) => { cams.a = cams.p = 0; cams.pos.copy(cam.position); document.exitPointerLock?.(); if (car.stolen) toast('Drive it to a garage bay marked G to keep it'); }); events.on('state', ({ from, to }) => { if (from === 'exiting' && to === 'walking') cams.reset(player.walker, false); if (to === 'exiting') { input.throttle = input.brake = 0; cams.reset(player.walker, false); } });
     const restart = () => { player.figure.dress(save.slot.look); game.started = false; menu.label('Start'); };
-    menu = new Menu(save, { start: (v) => { game.started = false; menu.label('Start'); begin(v); }, mode: (m) => { restart(); begin(save.slot.last ? 'last' : S.start); events.emit('mode', { mode: m }); }, loaded: () => { restart(); begin(save.slot.last ? 'last' : S.start); }, dress: (l) => player.figure.dress(l), time: applyTime, quality: applyQuality, volume: () => { sound.volume = S.sound; }, say: toast, go: () => setState('play'), garage: () => setState('garage'), address: openAddress });
+    menu = new Menu(save, { start: (v) => { game.started = false; menu.label('Start'); begin(v); }, mode: (m) => { restart(); begin(save.slot.last ? 'last' : S.start); events.emit('mode', { mode: m }); }, loaded: () => { restart(); begin(save.slot.last ? 'last' : S.start); }, dress: (l) => player.figure.dress(l), time: applyTime, quality: applyQuality, volume: () => { sound.volume = S.sound; }, aids: () => fleet.setOptions(aids()), say: toast, go: () => setState('play'), garage: () => setState('garage'), address: openAddress });
     garage = new Garage({ ground, save, back: () => setState('menu'), take: (c, color) => { save.slot.car = c.id; save.slot.paint[c.id] = color; const at = arriveByCar(w, ground, roads, player.body.x, player.body.z, '', c.W, player.body.y); if (!at) return toast('There is no street on this map to drive on'); if (player.driving) player.walk(at.x, at.z, at.h, at.y); const old = fleet.list.find((v) => v.spec.id === c.id && v.keepsake && !v.stolen); if (old) fleet.remove(old); putCar(newCar(c.id, color, at), at); setState('play'); toast(title(c)); } });
     goto_ = new GoTo({ w, near: () => player.body, go: (r, drive) => { const ok = jump({ ...r, name: r.label }, !drive); setState(ok ? 'play' : goto_.from); }, closed: (quiet) => { if (!quiet) setState(goto_.from === 'map' ? 'play' : goto_.from); } });
     try { begin(menu.start); } catch (e) { console.warn('saved game', e); save.problem = 'unusable'; save.abandon(); menu.start = undefined; menu.build(); restart(); begin(menu.start); } setState('menu');

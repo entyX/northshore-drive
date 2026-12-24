@@ -14,7 +14,7 @@ export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CO
 export function readCode(text) { const link = /join=([a-z0-9]+)/i.exec(text), c = (link ? link[1] : String(text).replace(/[\s-]/g, '')).toUpperCase(); return c.length === CODE_LENGTH && [...c].every((q) => ALPHABET.includes(q)) ? c : ''; }
 
 // Everything below arrives from another computer, so it is checked before use.
-export function cleanPlayer(m) { const name = String(m?.name ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Driver', car = ALL_CARS.some((c) => c.id === m?.car) ? m.car : CARS[0].id, paint = /^#[0-9a-f]{6}$/i.test(m?.paint) ? m.paint : ALL_CARS.find((c) => c.id === car).color; return { name, car, paint }; }
+export function cleanPlayer(m) { const name = (typeof m?.name === 'string' ? m.name.slice(0, 200) : '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Driver', car = ALL_CARS.some((c) => c.id === m?.car) ? m.car : CARS[0].id, paint = typeof m?.paint === 'string' && /^#[0-9a-f]{6}$/i.test(m.paint) ? m.paint : ALL_CARS.find((c) => c.id === car).color; return { name, car, paint }; }
 /** [time ms, x, y, z, heading, pitch, roll, forward speed, side speed, steer, flags] */
 export const cleanState = (d) => Array.isArray(d) && d.length === 11 && d.every(Number.isFinite) && Math.abs(d[1]) < 2e4 && Math.abs(d[2]) < 5e3 && Math.abs(d[3]) < 2e4 && Math.abs(d[7]) < 200 && Math.abs(d[8]) < 200 ? d : null;
 export const BRAKE = 1, LIGHTS = 2, WALK = 4, JUMP = 8;

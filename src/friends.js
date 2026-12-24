@@ -17,8 +17,8 @@ export class Friends {
   }
   /** What the others see. On foot the speed is the walking speed and the flags say how the player looks. */
   state() {
-    const { player: P, input, playing, lights, save } = this.g, t = performance.now(), live = playing(); if (!P.driving) { const W = P.walker; return [t, W.x, W.y, W.z, W.h, 0, 0, live ? W.speed : 0, 0, 0, WALK | (W.air ? JUMP : 0) | packLook(save.slot.look)].map(round); }
-    const s = P.car.sim; return [t, s.x, s.y, s.z, s.h, s.pitch, s.roll, ...(live ? [s.vf, s.vl] : [0, 0]), s.steer, (live && input.brake && !s.rev ? BRAKE : 0) | (lights() ? LIGHTS : 0)].map(round);
+    const { player: P, playing, lights, save } = this.g, t = performance.now(), live = playing(); if (!P.driving) { const W = P.walker; return [t, W.x, W.y, W.z, W.h, 0, 0, live ? W.speed : 0, 0, 0, WALK | (W.air ? JUMP : 0) | packLook(save.slot.look)].map(round); }
+    const s = P.car.sim; return [t, s.x, s.y, s.z, s.h, s.pitch, s.roll, ...(live ? [s.vf, s.vl] : [0, 0]), s.steer, (live && s.braking ? BRAKE : 0) | (lights() ? LIGHTS : 0)].map(round);
   }
   setWorld(m) { const { S, setTime } = this.g; this.home ??= S.time; if (typeof m?.time === 'string' && Object.hasOwn(TIMES, m.time) && m.time !== S.time) setTime(m.time); if (Number.isFinite(m?.t)) this.clock = m.t - performance.now() / 1000; }
   poses() { return [...this.room.players.values()].filter((p) => p.pose).map((p) => ({ ...p.pose, name: p.name })); }

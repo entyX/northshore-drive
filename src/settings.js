@@ -1,3 +1,4 @@
+import { TIMES } from './materials.js';
 /** Display and comfort settings, shared by both game modes. Progress lives in save.js. */
 export const QUALITY = {
   low: { label: 'Low', dpr: 0.8, view: 900, near: 240, trees: 520, density: 0.4, tex: 512, shadow: 0, traffic: 12 },
@@ -17,7 +18,16 @@ export const STARTS = [
   { name: 'I-405 northbound', note: 'In a car, full speed ahead', at: [47.7702, -122.1857], freeway: true },
 ];
 STARTS[0].bay = true;
+export const HELPS = { off: 'Off', light: 'Light', full: 'Full' };
+const FIRST = { name: '', start: 0, time: 'day', quality: 'high', look: 'natural', shadows: true, trees: true, traffic: 1, view: 1, scale: 1, auto: true, labels: true, hints: true, fps: true, sound: 0.6, mouse: 1, detail: true, help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true };
+const CHOICE = { time: TIMES, quality: QUALITY, look: LOOKS, help: HELPS }, RANGE = { traffic: [0, 2], view: [0.4, 1.6], scale: [0.5, 1.5], sound: [0, 1], mouse: [0.3, 2.5] };
+/** Stored settings, with anything unusable replaced by the default. The v1.0 car choice stays, because save.js upgrades it. */
+export function cleanSettings(v) {
+  const o = { ...FIRST }; if (!v || typeof v !== 'object') return o; for (const k of ['car', 'paint']) if (typeof v[k] === 'string') o[k] = v[k];
+  for (const k of Object.keys(FIRST)) { const q = v[k]; if (typeof q !== typeof FIRST[k]) continue; if (CHOICE[k] ? !Object.hasOwn(CHOICE[k], q) : k === 'start' ? !Object.hasOwn(STARTS, q) : RANGE[k] && !(q >= RANGE[k][0] && q <= RANGE[k][1])) continue; o[k] = k === 'name' ? q.slice(0, 16) : q; } return o;
+}
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('northshore') || '{}'); } catch { /* first run */ }
-export const S = { name: '', start: 0, time: 'day', quality: 'high', look: 'natural', shadows: true, trees: true, traffic: 1, view: 1, scale: 1, auto: true, labels: true, hints: true, fps: true, sound: 0.6, mouse: 1, detail: true, ...saved };
-if (!STARTS[S.start]) S.start = 0;
+export const S = cleanSettings(saved);
+/** The driver aids in the form CarSim.setOptions takes. */
+export const driving = () => ({ help: S.help, abs: S.abs, tc: S.tc, esc: S.esc, manual: S.manual, smooth: S.smooth });
 export const keep = () => { try { localStorage.setItem('northshore', JSON.stringify(S)); } catch { /* private mode */ } };

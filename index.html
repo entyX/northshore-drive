@@ -28,7 +28,8 @@
         <h2>You</h2><div class="rows" id="outfits" role="radiogroup" aria-label="Outfit"></div><div class="dots" id="skins" role="radiogroup" aria-label="Skin tone"></div><div class="seg three" id="hairs" role="radiogroup" aria-label="Hair"></div></div>
       <div><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
         <details><summary>Fine tuning</summary><div id="tune"></div></details>
-        <details><summary>Saved game</summary><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden></div></details>
+        <details><summary>Driving help</summary><div id="aids"></div></details>
+        <details id="savebox"><summary>Saved game</summary><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden><div id="replace" role="alertdialog" aria-labelledby="replace-text" hidden><p id="replace-text"></p><button id="replace-yes" type="button">Replace my progress</button><button id="replace-no" type="button">Keep mine</button></div></div></details>
         <div id="friends" hidden>
           <h2>Play with friends</h2>
           <div id="f-off"><input id="f-name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button id="f-host" type="button">Host a game</button><form id="f-join"><input id="f-code" placeholder="Code or link" aria-label="Game code or link" autocomplete="off" spellcheck="false"><button>Join</button></form></div>

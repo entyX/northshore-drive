@@ -25,7 +25,7 @@ const TIER = { wren: 1, alder: 1, cascade: 2, hauler: 2, shuttle: 2, heron: 3, c
 export const tierOf = (c) => c.tier ?? TIER[c.id] ?? (c.power / c.mass > 0.28 ? 4 : c.power / c.mass > 0.16 ? 3 : 2);
 export const specOf = (id) => ALL_CARS.find((c) => c.id === id) || CARS[0];
 /** What to call a car on screen. Saves and rules use `id`, never this. */
-export const title = (c, year = false) => (c.maker && c.model ? `${year && c.year ? `${c.year} ` : ''}${c.maker} ${c.model}` : c.name);
+export const title = (c, year = false) => { if (c.maker === 'Generic') return 'City bus'; if (!c.maker || !c.model) return c.name; const twin = ALL_CARS.some((o) => o.id !== c.id && o.maker === c.maker && o.model === c.model); return `${(year || twin) && c.year ? `${c.year} ` : ''}${c.maker} ${c.model}`; };
 export const isFree = (c) => tierOf(c) <= 2;
 /** Challenge settings: more pins, narrower gap and a faster sweep for better cars. */
 export const LOCKS = { 1: { pins: 1, gap: 0.26, speed: 0.6 }, 2: { pins: 2, gap: 0.22, speed: 0.7 }, 3: { pins: 3, gap: 0.16, speed: 0.95 }, 4: { pins: 4, gap: 0.115, speed: 1.2 } };
@@ -115,6 +115,8 @@ export class Fleet {
   }
 
   // ---- real vehicles
+  /** Driver aids for every car, now and later. */
+  setOptions(o) { this.options = o; for (const v of this.list) v.sim.setOptions(o); }
   add(spec, color, x, z, h, o = {}) {
     const sim = new CarSim(this.ground); sim.spec = spec; sim.place(x, z, h, o.y ?? terrain(this.w, x, z)); const v = new Vehicle({ spec, color: color || spec.color, sim, ...o }); v.vis = buildCar({ ...spec, color: v.color }, this.env()); this.scene.add(v.vis.root); sim.setOptions(this.options); this.clear(v); this.list.push(v); this.park(v); this.pose(v); return v;
   }
@@ -127,7 +129,7 @@ export class Fleet {
   /** Swap a parked instance for a real car in the same spot. */
   wake(s) { const k = stallKey(s), old = this.list.find((v) => v.stall === k); if (old) return old; this.hide(k); return this.add(this.specAt(s), this.colorAt(s), s[0] / 10, s[1] / 10, s[2] / 100, { stall: k, locked: true }); }
   sleep(v) { const k = v.stall; this.remove(v); this.giveBack(k); }
-  pose(v, steer = 0) { const s = v.sim, r = v.vis.root; r.position.set(s.x, s.y, s.z); r.rotation.order = 'YXZ'; r.rotation.set(-s.pitch, s.h, -s.roll); v.vis.body.rotation.set(-s.sq, 0, s.lean); for (const q of v.vis.wheels) { q.steer.rotation.y = q.front ? steer : 0; q.spin.rotation.x = s.spin; } }
+  pose(v, steer = 0) { const s = v.sim, r = v.vis.root; r.position.set(s.x, s.y, s.z); r.rotation.order = 'YXZ'; r.rotation.set(-s.pitch, s.h, -s.roll); v.vis.body.rotation.set(-s.sq, 0, s.lean); v.vis.body.position.y = s.heave; for (const q of v.vis.wheels) { q.steer.rotation.y = q.front ? steer : 0; q.spin.rotation.x = q.front ? s.spin : s.spinR; } }
 
   /** Free cars waiting at the bays near (x, z); they return once you have driven off. */
   stock(x, z, active) {

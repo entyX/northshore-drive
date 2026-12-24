@@ -3,6 +3,8 @@ import { LOCKS } from './cars.js';
 export class Lock {
   constructor(el) { this.el = el; this.car = null; this.pins = el.querySelector('#lock-pins'); this.gap = el.querySelector('#lock-gap'); this.mark = el.querySelector('#lock-mark'); this.title = el.querySelector('#lock-title'); }
   get on() { return !!this.car; }
+  /** Name the buttons of whatever the player is holding. */
+  keys(press, leave) { const k = this.el.querySelectorAll?.('kbd'); if (k?.length && k[0].textContent !== press) { k[0].textContent = press; k[1].textContent = leave; } }
   start(v, done) { const L = LOCKS[v.tier]; Object.assign(this, { car: v, L, done, n: 0, t: 0 }); this.title.textContent = v.name; this.pins.replaceChildren(...Array.from({ length: L.pins }, () => document.createElement('i'))); this.next(); this.el.hidden = false; }
   next() { const g = this.L.gap; this.g = 0.12 + Math.random() * (0.76 - g); this.t = Math.random() < 0.5 ? 0 : 1; this.gap.style.left = `${this.g * 100}%`; this.gap.style.width = `${g * 100}%`; [...this.pins.children].forEach((e, i) => e.classList.toggle('done', i < this.n)); }
   /** 0 to 1 position of the sweeping marker. */
