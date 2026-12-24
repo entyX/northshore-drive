@@ -10,6 +10,7 @@ import { AddressBook } from '../src/address.js';
 import { Save, upgrade, VERSION, KEY, LEGACY } from '../src/save.js';
 const rd = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), copy = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 const w = Object.assign(JSON.parse(rd('world.json')), { buildings: JSON.parse(rd('buildings.json')), H: new Uint16Array(copy(rd('height.bin'))), S: new Uint8Array(copy(rd('surface.bin'))), treeBytes: new Uint8Array(copy(rd('trees.bin'))) });
+JSON.parse(rd('measured.json')).forEach((m, i) => { if (m && m[1]) w.buildings[i][1] = m[1]; }); // as loadWorld does
 const g = new Ground(w), book = new AddressBook(JSON.parse(rd('addresses.json'))), dt = 1 / 60;
 let seed = 20261223; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 const store = (o = {}) => ({ o, getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = String(v); } });
