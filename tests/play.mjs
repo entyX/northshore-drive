@@ -1,0 +1,13 @@
+// Plays the game through the real UI. Needs a running server: node tests/play.mjs <url> <outdir>
+import { chromium } from 'playwright-core';
+const [url, out] = process.argv.slice(2), ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1440, height: 810 } }), errs = [];
+p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', (e) => errs.push(e.message)); p.on('requestfailed', (r) => errs.push(`failed ${r.url()}`)); const ext = new Set(); p.on('request', (r) => { const h = new URL(r.url()); if (/^http/.test(h.protocol) && h.hostname !== 'localhost') ext.add(h.hostname); });
+const num = async (s) => parseInt(await p.textContent(s)); await p.goto(url); await p.waitForFunction(() => document.querySelector('#go').textContent === 'Drive', null, { timeout: 30000 });
+await p.click('#cars button:nth-child(2)'); await p.click('#starts button:nth-child(1)'); await p.click('#go'); await p.waitForTimeout(2500);
+await p.keyboard.down('w'); await p.waitForTimeout(2600); const v = await num('#mph'); await p.screenshot({ path: `${out}/play.png` }); await p.keyboard.up('w'); ok(v > 12, `accelerates with W (${v} mph)`);
+await p.keyboard.down('s'); await p.waitForTimeout(1700); await p.keyboard.up('s'); const v2 = await num('#mph'); ok(v2 < v, `brakes with S (${v2} mph)`); await p.keyboard.press('r');
+await p.keyboard.press('m'); ok(await p.isVisible('#map'), 'M opens the map'); await p.fill('#q', 'inglemoor'); await p.click('#results button'); ok(/Inglemoor/i.test(await p.textContent('#pin em')), 'search finds Inglemoor'); await p.click('[data-a=route]'); await p.waitForTimeout(700); ok(await p.isVisible('#guide'), `route sign: ${await p.textContent('#guide span')}`); await p.screenshot({ path: `${out}/route.png` });
+await p.keyboard.press('m'); await p.fill('#q', 'bothell high'); await p.click('#results button'); await p.click('[data-a=jump]'); await p.waitForTimeout(3500); await p.screenshot({ path: `${out}/jump.png` });
+await p.keyboard.press('g'); ok(/Ultra|Low|Medium|High/.test(await p.textContent('#toast')), 'G cycles graphics'); await p.keyboard.press('v'); ok(/Model/.test(await p.textContent('#toast')), 'V changes style'); await p.keyboard.press('Escape'); ok(await p.isVisible('#menu'), 'Esc opens the menu');
+ok(!errs.length, `no console errors ${errs.slice(0, 3).join(' | ')}`); ok(!ext.size, `no outside network requests ${[...ext]}`); await b.close();

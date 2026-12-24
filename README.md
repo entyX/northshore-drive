@@ -1,0 +1,54 @@
+# Northshore Drive
+
+A local, single-player driving game set in the real Bothell, Washington: the shared UW Bothell / Cascadia College campus, the whole city, and Bothell, Inglemoor, Innovation Lab, North Creek and Woodinville high schools.
+
+## Play
+
+**In your browser:** https://entyx.github.io/northshore-drive/ (a computer with a keyboard or gamepad)
+
+**On your own machine:**
+
+```
+npm install     # first time only
+npm start
+```
+
+It opens in your browser. Once installed it works offline.
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| W A S D / arrows | Drive | M | Map, search, routes |
+| Space | Handbrake | R | Back to the road |
+| C | Camera | L / H | Lights / horn |
+| G | Graphics quality | V | Visual style |
+| T | Time and weather | Esc | Menu |
+
+Drag the mouse to look around. Standard gamepads work too.
+
+## What is real and what is estimated
+
+- Real, from OpenStreetMap: building footprints, roads, lanes, speed limits, signals, paths, parking, water, parks and place names.
+- Real, from public elevation data: the hills.
+- Estimated: heights of buildings that have no height in OpenStreetMap (most of them, including the campus storeys), facades, colours, yard trees, some street lamps, and bridge heights.
+
+## Updating the map
+
+```
+npm run map:fetch   # download fresh source data
+npm run map:build   # rebuild public/data (a few seconds)
+npm test            # map and driving checks
+```
+
+To cover a different area, change `BBOX` in `scripts/area.mjs`.
+
+## Layout
+
+- `scripts/` map download and compiler
+- `src/chunk-worker.js` builds terrain, roads and buildings off the main thread
+- `src/world.js` streams map tiles; `src/materials.js` shaders, sky and visual styles
+- `src/physics.js`, `src/vehicles.js`, `src/traffic.js` driving, cars, traffic, signals, routing
+- `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
+
+## Credits
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Typeface: Overpass (OFL). Vehicles are fictional. This project is not affiliated with UW Bothell, Cascadia College or any school shown.

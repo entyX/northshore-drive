@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Northshore Drive</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2300634a'/><path d='M12 27 15 5h2l3 22z' fill='%23fff'/></svg>">
+</head>
+<body>
+<canvas id="view" aria-label="Driving view"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div id="guide" class="sign" hidden><b id="g-arrow" aria-hidden="true">↑</b><span><em id="g-name"></em><i id="g-dist"></i></span></div>
+  <div id="mini"><canvas width="440" height="440"></canvas><span id="north">N</span></div>
+  <div id="street" class="blade"><span></span></div>
+  <div id="dash"><strong id="mph">0</strong><div><span>MPH</span><span id="gear">P</span></div><div id="limit"><small>SPEED<br>LIMIT</small><b>25</b></div><div id="rev"><i></i></div></div>
+  <div id="perf"></div>
+</div>
+<div id="toast" role="status"></div>
+<main id="menu">
+  <section id="home">
+    <header class="sign big"><h1>Northshore Drive</h1><p>Bothell <span>all roads</span></p></header>
+    <div class="cols">
+      <div><h2>Vehicle</h2><div id="cars" role="radiogroup" aria-label="Vehicle"></div><div id="paints" role="radiogroup" aria-label="Paint"></div></div>
+      <div><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div></div>
+      <div><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><div class="seg" id="look" role="radiogroup" aria-label="Visual style"></div>
+        <details><summary>Fine tuning</summary><div id="tune"></div></details></div>
+    </div>
+    <footer><button id="go" disabled>Loading map</button><p id="keys"><kbd>W A S D</kbd> drive <kbd>Space</kbd> handbrake <kbd>C</kbd> camera <kbd>M</kbd> map <kbd>L</kbd> lights <kbd>H</kbd> horn <kbd>R</kbd> back to road <kbd>G</kbd> graphics <kbd>Esc</kbd> menu</p></footer>
+  </section>
+</main>
+<section id="map" hidden>
+  <canvas></canvas>
+  <aside><div class="find"><input id="q" type="search" placeholder="Search streets and places" aria-label="Search streets and places" autocomplete="off"></div><div id="results"></div></aside>
+  <div id="pin" class="sign" hidden><em></em><i></i><div><button data-a="route">Set route</button><button data-a="jump">Drive from here</button></div></div>
+  <button id="closemap" aria-label="Close map">Close map</button>
+</section>
+<p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></p>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
