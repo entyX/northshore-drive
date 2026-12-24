@@ -1,6 +1,7 @@
 // Vehicle dynamics on a flat, empty pad: no city data, so this file runs in a second or two.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CarSim, InputFilter } from '../src/physics.js';
 import { Sound } from '../src/audio.js';
 import { CARS } from '../src/vehicles.js';
@@ -96,3 +97,35 @@ test('sound follows engine speed and slip without bad values', () => {
   const quiet = a.skid[1][0].gain.value; for (let i = 0; i < 25; i++) { s.step(dt, I({ hand: true })); a.update(s, I({ hand: true }), false, true); } assert.ok(a.skid[1][0].gain.value > quiet + 0.1, 'locked rear tyres squeal');
 });
 test('a step is cheap enough for nine cars', () => { const s = car('heron'); const t = performance.now(); for (let i = 0; i < 60000; i++) s.step(1 / 120, I({ throttle: 0.6, steer: 0.3 })); const us = ((performance.now() - t) / 60000) * 1000; console.log(`${us.toFixed(2)} us per physics step without map lookups`); assert.ok(us < 20); });
+const at = (c, mph) => { const s = new CarSim(pad); s.spec = c; for (let i = 0; i < 1500; i++) s.step(dt, I({ throttle: s.vf < mph / MPH ? 1 : 0 })); return s; };
+const finite = (s) => [s.x, s.y, s.z, s.h, s.vf, s.vl, s.r, s.rpm, s.steer, s.sq, s.lean, s.heave, s.pitch, s.roll, s.spin].every(Number.isFinite);
+test('changing car while moving works between every pair', () => {
+  for (const mph of [30, 45, 60]) for (const a of CARS) for (const b of CARS) { const s = at(a, mph), v = s.vf; s.spec = b; assert.ok(s.gear >= 1 && s.gear <= b.ratios.length); for (let i = 0; i < 60; i++) { s.step(dt, I({ throttle: 0.5 })); assert.ok(finite(s), `${a.name} to ${b.name} at ${mph}`); } assert.ok(Math.abs(s.vf - v) < 6, `${a.name} to ${b.name} jumped from ${v} to ${s.vf}`); }
+});
+test('the car recovers from a non-finite state by itself, and through reset and place', () => {
+  for (const k of ['x', 'y', 'z', 'h', 'vf', 'vl', 'r', 'steer', 'sq', 'wf', 'engineRpm', 'vy', 'gear']) {
+    const s = car('alder'); s.place(100, 200, 1, 0); for (let i = 0; i < 60; i++) s.step(dt, I({ throttle: 1 })); const x = s.x, z = s.z; s[k] = NaN; s.step(dt, I({ throttle: 1 })); assert.ok(finite(s), `step after bad ${k}`); assert.ok(Math.hypot(s.x - x, s.z - z) < 2, `${k} moved the car`); for (let i = 0; i < 120; i++) s.step(dt, I({ throttle: 1 })); assert.ok(finite(s) && s.vf > 5, `drives after bad ${k}`);
+    s[k] = NaN; s.reset(); assert.ok(finite(s), `reset after bad ${k}`); s[k] = NaN; s.place(s.x, s.z, s.h); assert.ok(finite(s), `place after bad ${k}`);
+  }
+});
+test('reverse stays under 20 mph down any street slope', () => {
+  for (const c of CARS) for (const grade of [0.06, 0.1, 0.15, 0.2]) for (const steer of [0, 0.5]) for (const brake of [1, 0]) { const s = new CarSim({ ...pad, height: (x, z) => z * grade }); s.spec = c; s.place(0, 0, 0, 0); let top = 0; for (let i = 0; i < 1200; i++) { s.step(dt, I({ brake: i < 300 ? 1 : brake, steer })); top = Math.max(top, s.speed); } assert.ok(top * MPH < 20, `${c.name} on ${grade * 100}%: ${(top * MPH).toFixed(1)} mph`); }
+});
+// A person at a keyboard: sees the slide late, taps keys to stay between two angles, eases off if it goes too far.
+const drift = (v, lo, hi, delay, plan) => { const s = car('heron'), seen = []; s.vf = v; let held = 0, best = 0, max = 0, rate = 0, last = 0; const trace = []; for (let i = 0; i < 420; i++) { const t = i * dt, b = slideOf(s); rate += ((b - last) / dt - rate) * 0.2; last = b; seen.push(b + rate * 0.25); const p = seen[Math.max(0, i - Math.round(delay * 60))]; s.step(dt, t < 0.4 ? I({ steer: 1, hand: t > 0.15 }) : plan ? I(plan(t)) : I({ steer: p > hi ? -1 : p < lo ? 1 : 0, throttle: p < hi + 5 ? 1 : 0 })); held = b >= 15 && b <= 42 ? held + dt : 0; best = Math.max(best, held); max = Math.max(max, Math.abs(b)); trace.push(b); } return { best, max, trace, s }; };
+test('drifts can be held at different angles, speeds and reaction times', () => {
+  const fails = []; let n = 0; for (const v of [12, 14, 18, 22, 26, 30]) for (const [lo, hi] of [[18, 25], [20, 28], [22, 30], [26, 33], [30, 38]]) for (const delay of [0, 0.15, 0.25]) { n++; const d = drift(v, lo, hi, delay); if (d.best < 3 || d.max > 60) fails.push(`${v} m/s ${lo}-${hi} delay ${delay}: ${d.best.toFixed(1)} s, max ${d.max.toFixed(0)}`); }
+  console.log(`drift grid held 3 s in ${n - fails.length} of ${n}`, fails.slice(0, 6)); assert.ok(fails.length <= n * 0.05);
+});
+test('a counter-steer tap trims a drift, holding it ends the drift', () => {
+  for (const v of [14, 18, 24]) for (const after of [0, 1]) { const plain = drift(v, 0, 0, 0, () => ({ throttle: 1, steer: 1 })), i = 78; for (const tap of [0.1, 0.2, 0.3]) { const d = drift(v, 0, 0, 0, (t) => ({ throttle: 1, steer: t < 0.9 ? 1 : t < 0.9 + tap ? -1 : after })); assert.ok(d.trace[i] > 10 && d.trace[150] > 10, `tap ${tap} at ${v} then ${after} killed the slide: ${d.trace[i].toFixed(0)}, ${d.trace[150].toFixed(0)}`); if (tap >= 0.2) assert.ok(d.trace[i] < plain.trace[i] - 1, `tap ${tap} at ${v} did nothing`); } }
+  for (const v of [14, 18, 24]) { const d = drift(v, 0, 0, 0, (t) => ({ throttle: 1, steer: t < 0.9 ? 1 : t < 1.9 ? -1 : 0 })); assert.ok(Math.abs(d.trace[150]) < 8, `held counter-steer at ${v} left ${d.trace[150]}`); }
+  for (const v of [14, 18, 24]) { const d = drift(v, 0, 0, 0, (t) => ({ throttle: t < 2 ? 1 : 0, steer: t < 2 ? 1 : 0 })); assert.ok(Math.abs(d.trace[270]) < 8, `letting go at ${v} left ${d.trace[270]}`); }
+});
+test('keyboard taps at speed never throw the car into a slide', () => {
+  for (const c of CARS) for (const mph of [40, 60, 80]) if (mph / MPH < c.top) for (const throttle of [0, 1]) for (const wet of [false, true]) for (const pat of [(t) => (t < 0.15 ? 1 : 0), (t) => (t < 0.4 ? 1 : t < 0.8 ? -1 : 0), (t) => (t < 2 ? 1 : 0)]) { const s = car(c.id); s.vf = mph / MPH; for (let i = 0; i < 300; i++) { s.step(dt, I({ steer: pat(i * dt), throttle }), wet); if (s.speed > 3) assert.ok(Math.abs(slideOf(s)) < 12, `${c.name} ${mph} mph slid ${slideOf(s)}`); } }
+});
+test('the bus stops and corners like 13.6 tonnes', () => {
+  const s = car('shuttle'); s.vf = 60 / MPH; while (s.vf > 0.05) s.step(dt, I({ brake: 1 })); let g = 0; for (const v of [6, 9, 12, 16, 22, 26.8]) { const b = car('shuttle'); b.vf = v; let last = 0; for (let i = 0; i < 240; i++) { b.step(dt, I({ steer: 1, throttle: 0.4 })); const path = b.h + Math.atan2(b.vl, b.vf); g = Math.max(g, (Math.abs(path - last) / dt) * b.speed / 9.81); last = path; } } console.log('bus 60-0', s.z.toFixed(1), 'm, corner', g.toFixed(2), 'g'); assert.ok(s.z >= 55 && s.z <= 65, `${s.z}`); assert.ok(g <= 0.6 && g > 0.4, `${g}`);
+});
+test('every car names its body type', () => { const want = { wren: 'hatch', alder: 'sedan', heron: 'coupe', cascade: 'suv', hauler: 'pickup', shuttle: 'bus' }; for (const c of CARS) assert.equal(c.body, want[c.id], c.name); assert.ok(!/c\.roof [<>]/.test(readFileSync(new URL('../src/vehicles.js', import.meta.url), 'utf8')), 'meshes must not guess the body from its height'); });

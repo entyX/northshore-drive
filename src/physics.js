@@ -73,23 +73,33 @@ export class InputFilter {
  * and the same equations hold from a standstill to top speed.
  *
  * Options (setOptions): help 'off' | 'light' | 'full' counter-steer; abs, tc, esc, manual, smooth booleans.
- * In manual mode call shift(1) and shift(-1). Pulling the handbrake suspends tc and esc until the slide ends.
+ * In manual mode call shift(1) and shift(-1). Pulling the handbrake suspends tc and esc until the slide ends
+ * or swings to the other side; until then, with help on, steering in opens the slide and counter-steer closes it.
  * For effects: slipF and slipR (0 to 1), skidF and skidR (tyre sliding speed, m/s), loadF and loadR (N), lockR, spinR,
  * heave (m), susp (wheel travel, m: front left, front right, rear left, rear right), braking, shifting, engineRpm, load.
  */
 export class CarSim {
-  constructor(ground) { this.g = ground; this.spec = null; this.opts = { help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true }; this.ctl = new InputFilter(); this.susp = [0, 0, 0, 0]; this.sus = { v: [0, 0, 0], g: null }; this.x = this.z = this.y = this.h = 0; this.reset(); }
+  constructor(ground) { this.g = ground; this.car = null; this.good = [0, 0, 0, 0]; this.opts = { help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true }; this.ctl = new InputFilter(); this.susp = [0, 0, 0, 0]; this.sus = { v: [0, 0, 0], g: null }; this.x = this.z = this.y = this.h = 0; this.reset(); }
+  get spec() { return this.car; }
+  /** Changing car keeps the position and speed, and picks a gear the new gearbox has. */
+  set spec(c) { this.car = c; this.cut = this.hold = 0; let g = 1; while (g < c.ratios.length && (Math.abs(this.vf) / c.r) * c.ratios[g - 1] * c.final * 9.549 > c.redline * 0.55) g++; this.gear = g; }
   setOptions(o) { Object.assign(this.opts, o); return this; }
+  /** Stops the car where it is. A position that is not a number goes back to the last good one. */
   reset() {
-    this.vf = this.vl = this.r = this.vy = this.steer = 0; this.pitch = this.roll = this.sq = this.lean = this.heave = 0; this.gear = 1; this.rpm = 0.13; this.air = false; this.slip = 0; this.impact = 0; this.sub = 0; this.kind = 1; this.af = this.al = 0; this.spin = this.spinR = 0; this.rev = false; this.edge = 0;
-    this.wf = this.wr = this.lastVf = 0; this.dir = 1; this.pause = 0; this.cut = 0; this.hold = 0; this.braking = false; this.shifting = false; this.engineRpm = 0; this.load = 0; this.drift = 0;
+    if (!Number.isFinite(this.x + this.y + this.z + this.h)) [this.x, this.y, this.z, this.h] = this.good; this.vf = this.vl = this.r = this.vy = this.steer = 0; this.pitch = this.roll = this.sq = this.lean = this.heave = 0; this.gear = 1; this.rpm = 0.13; this.air = false; this.slip = 0; this.impact = 0; this.sub = 0; this.kind = 1; this.af = this.al = 0; this.spin = this.spinR = 0; this.rev = false; this.edge = 0;
+    this.wf = this.wr = this.lastVf = 0; this.dir = 1; this.pause = 0; this.cut = 0; this.hold = 0; this.braking = false; this.shifting = false; this.engineRpm = 0; this.load = 0; this.drift = this.bend = this.side = 0;
     this.slipF = this.slipR = this.skidF = this.skidR = this.loadF = this.loadR = 0; this.fyF = this.fyR = 0; this.sF = this.sR = 0; this.lockR = false; this.ctl.reset(); this.susp.fill(0); this.sus.v.fill(0); this.sus.g = null;
   }
-  place(x, z, h, y) { this.reset(); this.x = x; this.z = z; this.h = h; this.y = this.g.height(x, z, y ?? 1e4); }
+  place(x, z, h, y) { this.reset(); if (!Number.isFinite(x + z + h)) return; this.x = x; this.z = z; this.h = h; this.y = this.g.height(x, z, y ?? 1e4); this.good = [x, this.y, z, h]; }
   get speed() { return Math.hypot(this.vf, this.vl); }
   /** Yaw inertia, kg m^2. */
   get inertia() { const c = this.spec; return c.mass * c.wb * c.wb * c.cgf * (1 - c.cgf) * (c.bus ? 1.35 : 1.12); }
-  step(dt, inp, wet) { const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)); for (let i = 0; i < n; i++) this.tick(dt / n, inp, wet); this.pose(dt); }
+  step(dt, inp, wet) { const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)); for (let i = 0; i < n; i++) this.tick(dt / n, inp, wet); this.pose(dt); this.check(); }
+  /** One bad number would spread to everything and never clear, so stop at the last good position instead. */
+  check() {
+    if (Number.isFinite(this.x + this.y + this.z + this.h + this.vf + this.vl + this.r + this.vy + this.steer + this.wf + this.wr + this.af + this.al + this.engineRpm + this.gear + this.pitch + this.roll + this.sq + this.lean + this.heave + this.spin + this.spinR)) { const q = this.good; q[0] = this.x; q[1] = this.y; q[2] = this.z; q[3] = this.h; return; }
+    [this.x, this.y, this.z, this.h] = this.good; this.reset();
+  }
 
   /** Engine torque in Nm at full throttle. */
   torque(rpm) { const t = this.spec.tq; if (rpm <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (rpm < t[i][0]) { const a = t[i - 1], b = t[i]; return a[1] + ((b[1] - a[1]) * (rpm - a[0])) / (b[0] - a[0]); } return 0; }
@@ -116,7 +126,7 @@ export class CarSim {
     const slideR = sp > 3 && this.vf > 1 ? Math.atan2(this.vl - brm * this.r, this.vf) : 0, dead = 0.02 + 0.055 * Math.min(1, Math.abs(ctl.steer) * 2), slide = Math.sign(slideR) * Math.max(0, Math.abs(slideR) - dead) * Math.min(1, (sp - 3) / 4), lock = c.bus ? 0.72 : 0.6;
     const lim = Math.min(lock, Math.atan((c.wb * mu * G) / (this.vf * this.vf + 4)) + PEAK_F * surf.peak), counter = ctl.steer * slide > 0 ? Math.min(Math.abs(slide), lock) : 0;
     const want = clamp(ctl.steer * (lim + counter * (1 - HELP[o.help])) + slide * HELP[o.help], -lock, lock); this.steer = toward(this.steer, want, 4.5 * dt);
-    if (ctl.hand > 0.3 && sp > 5) this.drift = 0.6; else if (Math.abs(slideR) < 0.12 || sp < 4) this.drift = Math.max(0, this.drift - dt); const tc = o.tc && !this.drift, esc = o.esc && !this.drift;
+    if (ctl.hand > 0.3 && sp > 5) { this.drift = 0.6; if (Math.abs(slideR) > 0.05) this.side = -Math.sign(slideR); } else if (slideR * this.side > 0.03) this.drift = 0; else if (Math.abs(slideR) < 0.12 || sp < 4) this.drift = Math.max(0, this.drift - dt); const tc = o.tc && !this.drift, esc = o.esc && !this.drift;
 
     // Loads on each axle, then the engine.
     const tr = clamp((this.af * c.cg) / (c.wb * G), -0.3, 0.3), Nf = air ? 0 : mg * Math.max(0.05, c.cgf - tr), Nr = air ? 0 : mg * Math.max(0.05, 1 - c.cgf + tr);
@@ -136,14 +146,15 @@ export class CarSim {
     if (o.abs && sp > 1.5) { const cap = (N, fy, s) => Math.sqrt(Math.max(0.05, 1 - (fy / (mu * N + 1)) ** 2)) * mu * N * clamp(2.6 - 1.6 * s, 0.15, 0.97); Bf = Math.min(Bf, cap(Nf * 0.94, this.fyF, this.sF)); Br = Math.min(Br, cap(Nr * (c.rear || 1), this.fyR, this.sR)); }
     const rest = thr < 0.02 && sp < 0.4 ? mg : 0, rr = surf.roll * (surf.soft ? 1 - 0.55 * off : 1); Bf += Fe * c.bias + rr * Nf / G + rest; Br += Fe * (1 - c.bias) + rr * Nr / G + rest + ctl.hand * mg * 1.2;
 
-    this.solve(dt, mu, surf.peak, Nf, Nr, arm, brm, Df, Dr, Bf, Br, me, esc);
+    if (this.dir < 0 && this.vf < 0 && sp > REV_LIMIT) { const hold = c.mass * Math.min(6, (sp - REV_LIMIT) * 6); Bf += hold * 0.5; Br += hold * 0.5; } // reverse gear also holds the car back downhill
+    this.solve(dt, mu, surf.peak, Nf, Nr, arm, brm, Df, Dr, Bf, Br, me, esc, thr);
     if (rest && this.speed < 0.03 && Math.abs(this.r) < 0.03) this.vf = this.vl = this.r = this.wf = this.wr = 0;
     const max = c.top * 1.3; if (this.speed > max) { if (import.meta.env?.DEV && !this.warned) { this.warned = true; console.warn('CarSim speed limit hit', this.speed); } const k = max / this.speed; this.vf *= k; this.vl *= k; }
     this.move(dt, sp);
   }
 
   /** One implicit step of body and wheel speeds. Wheel speeds are kept as rim speed in m/s. */
-  solve(dt, mu, peak, Nf, Nr, a, b, Df, Dr, Bf, Br, me, esc) {
+  solve(dt, mu, peak, Nf, Nr, a, b, Df, Dr, Bf, Br, me, esc, thr) {
     const c = this.spec, md = c.mass / dt, J = this.inertia, cs = Math.cos(this.steer), sn = Math.sin(this.steer), mw = c.mass * 0.012, mf = (mw + me * c.bias) / dt, mr = (mw + me * (1 - c.bias)) / dt, wf0 = this.wf + Df / mf, wr0 = this.wr + Dr / mr, v0 = this.vf, l0 = this.vl;
     const drag = 0.42 * (c.bus ? 5 : c.roof > 1.7 ? 1.5 : 1) * this.speed; // air drag acts along the path
     const gf = this.air ? 0 : -c.mass * G * Math.sin(this.pitch), gl = this.air ? 0 : c.mass * G * Math.sin(clamp(this.roll, -0.3, 0.3)); let vf = this.vf, vl = this.vl, r = this.r, wf = this.wf, wr = this.wr, gr = 1 + ((c.rear || 1) - 1) / (1 + this.sR * this.sR * 0.3), Kf = 0, Kr = 0, lockR = false;
@@ -164,8 +175,13 @@ export class CarSim {
     const out = (s, k) => clamp((s - 0.85) / 1.6, 0, 1) * clamp((k - 0.4) / 1.6, 0, 1); this.slipF = out(this.sF, this.skidF); this.slipR = out(this.sR, this.skidR); this.slip = Math.max(this.slipF, this.slipR);
     // stability control: yaw beyond what the steering asks for is braked away, never added
     if (esc && !this.air && vf > 5) { const ask = (vf * Math.tan(this.steer)) / (c.wb * (1 + vf * vf * 0.0016)), top = Math.min(Math.abs(ask), (mu * G) / vf) + 0.06, over = ask * r < 0 ? Math.abs(r) - 0.06 : Math.abs(r) - top; if (over > 0) r -= Math.sign(r) * Math.min(over, 5 * dt); }
-    // counter-steer help also slows a slide that is swinging out faster than the car can turn its path
-    const help = HELP[this.opts.help], out2 = vl - b * r; if (help && !this.air && vf > 3 && out2 * r < 0) { const ang = Math.atan2(Math.abs(out2), vf), over = Math.abs(r) - (mu * G * 0.85) / Math.max(vf, 6); if (ang > 0.2 && over > 0) r -= Math.sign(r) * Math.min(over, help * 14 * Math.min(1, (ang - 0.2) * 3) * dt); }
+    // Help in a drift started with the handbrake. On the throttle it steers the slide angle at a rate the driver picks: steering
+    // in opens it, counter-steer closes it, neutral lets it close slowly. Off the throttle it only slows a slide swinging out.
+    const help = HELP[this.opts.help], out2 = vl - b * r, power = Math.min(1, 2 * (1 - c.bias)); let bend = (Math.atan2(vl, vf) - Math.atan2(l0, v0)) / dt; this.bend += (clamp(bend, -3, 3) - this.bend) * Math.min(1, dt * 20);
+    const side = this.side, ang = Math.atan2(-side * vl, vf);
+    if (help && this.drift && side && power && thr > 0.3 && this.ctl.hand < 0.3 && !this.air && vf > 4 && ang > 0.1) {
+      const into = side * this.ctl.steer, open = into > 0 ? 0.45 * into * clamp((0.66 - ang) / 0.2, -1.5, 1) : 0.7 * into, goal = side * this.bend + open - 0.04 - Math.max(0, ang - 0.72) * 3, limit = (help > 0.5 ? 12 : 8) * power * clamp((ang - 0.1) / 0.08, 0, 1) * dt; r += side * clamp(goal - side * r, -limit, limit);
+    } else if (help && !this.air && vf > 3 && out2 * r < 0) { const a2 = Math.atan2(Math.abs(out2), vf), over = Math.abs(r) - (mu * G * 0.85) / Math.max(vf, 6); if (a2 > 0.2 && over > 0) r -= Math.sign(r) * Math.min(over, help * 14 * Math.min(1, (a2 - 0.2) * 3) * dt); }
     const k = Math.min(1, dt * 9); this.af += ((vf - v0) / dt - this.af) * k; this.al += ((vl - l0) / dt - this.al) * k; this.vf = vf; this.vl = vl; this.r = r; this.wf = wf; this.wr = wr;
   }
 
@@ -194,7 +210,7 @@ export class CarSim {
       p = Math.atan2((g[0] + g[1] - g[2] - g[3]) / 2, c.wb); q = Math.atan2((g[1] + g[3] - g[0] - g[2]) / 2, c.W); const k = 1 - Math.exp(-dt * 14); this.pitch += (p - this.pitch) * k; this.roll += (q - this.roll) * k;
     } else this.pitch += (-0.12 - this.pitch) * dt * 0.5;
     // heave, pitch and roll of the body, sprung at each corner; positive roll and lean match main.js
-    const hz = c.roof > 1.7 ? 1.45 : c.tier > 2 ? 2.3 : 1.75, w0 = 2 * Math.PI * hz, k1 = w0 * w0, d1 = 2 * 0.42 * w0, n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), h = dt / n, soft = c.cg, sp = Math.tan(this.pitch), sr = Math.tan(this.roll), road = [0, 0, 0, 0];
+    const hz = c.body === 'coupe' ? 2.3 : c.roof > 1.7 ? 1.45 : 1.75, w0 = 2 * Math.PI * hz, k1 = w0 * w0, d1 = 2 * 0.42 * w0, n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), h = dt / n, soft = c.cg, sp = Math.tan(this.pitch), sr = Math.tan(this.roll), road = [0, 0, 0, 0];
     if (!this.air) for (let i = 0; i < 4; i++) road[i] = clamp(g[i] - this.y - (i < 2 ? a : -a) * sp + (i & 1 ? -b : b) * sr, -0.12, 0.12);
     const last = S.g || road, ax = this.air ? 0 : clamp(this.af, -12, 12), ay = this.air ? 0 : clamp(this.vf * this.r, -12, 12);
     for (let j = 0; j < n; j++) {
