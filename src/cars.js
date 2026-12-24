@@ -5,7 +5,8 @@
  */
 import * as THREE from 'three';
 import { MORE_CARS } from './fleet.js';
-import { CARS, buildCar, simpleCar } from './vehicles.js';
+import { CARS, buildCar, ready } from './vehicles.js';
+import { crowdOf, liveryOf, pickParked } from './crowd.js';
 import { paintFor } from './traffic.js';
 import { CarSim } from './physics.js';
 import { terrain, surface } from './data.js';
@@ -70,7 +71,7 @@ export class Fleet {
   constructor({ w, ground, world, scene, env }) {
     Object.assign(this, { w, ground, world, scene, env }); this.list = []; this.hidden = new Set(); this.rare = rareStalls(w); this.byStall = new Map(w.stalls.map((s) => [stallKey(s), s])); this.bays = []; this.lot = new Map(); this.t = 0; this.stamp = 0; this.away = new Set(); this.others = () => []; this.options = {};
     for (const s of w.stalls) if (s[3]) { const k = `${Math.floor(s[0] / 400)},${Math.floor(s[1] / 400)}`; (this.lot.get(k) || this.lot.set(k, []).get(k)).push(s); }
-    this.rareMesh = new Map(); this.o = new THREE.Object3D();
+    this.drawn = new Map(); this.lined = null; this.o = new THREE.Object3D();
   }
   /** Called when a game starts or the slot changes: `gone` are rare cars already kept. */
   reset(gone = []) {
@@ -78,8 +79,8 @@ export class Fleet {
     this.stamp++;
   }
   setBays(b) { this.bays = b; for (const q of b) for (const k of q.keys) this.rare.delete(k); }
-  specAt(s) { const id = this.rare.get(stallKey(s)); return id ? specOf(id) : [CARS[1], CARS[3], CARS[4]][s[3] % 3]; }
-  colorAt(s) { const id = this.rare.get(stallKey(s)); return id ? specOf(id).color : `#${paintFor(s[3]).getHexString()}`; }
+  specAt(s) { const k = stallKey(s), id = this.rare.get(k); return id ? specOf(id) : pickParked(hash(`${k}c`)); }
+  colorAt(s) { const id = this.rare.get(stallKey(s)); return id ? specOf(id).color : liveryOf(this.specAt(s)) || `#${paintFor(s[3]).getHexString()}`; }
 
   // ---- parked instances
   hide(k, clear = true) { this.hidden.add(k); this.stamp++; if (clear) this.block(k, false); }
@@ -104,15 +105,22 @@ export class Fleet {
   sweep() {
     const C = this.world.C; for (const t of this.world.tiles.values()) {
       if (!t.near || t.near.userData.stamp === this.stamp) continue; t.near.userData.stamp = this.stamp;
-      for (const m of t.near.children) { if (!m.isInstancedMesh || m.material !== this.world.far.car) continue; const a = m.instanceMatrix.array, keep = (m.userData.all ||= a.slice()); a.set(keep); for (let i = 0; i < a.length; i += 16) if (this.hidden.has(`${Math.round((keep[i + 12] + t.x * C) * 10)},${Math.round((keep[i + 14] + t.z * C) * 10)}`)) { a[i] = a[i + 2] = a[i + 5] = a[i + 8] = a[i + 10] = 0; } m.instanceMatrix.needsUpdate = true; }
+      for (const m of t.near.children) { if (!m.isInstancedMesh || m.material !== this.world.far.car) continue; const a = m.instanceMatrix.array, keep = (m.userData.all ||= a.slice()); a.set(keep); for (let i = 0; i < a.length; i += 16) if (this.hidden.has(`${Math.round((keep[i + 12] + t.x * C) * 10)},${Math.round((keep[i + 14] + t.z * C) * 10)}`)) { a[i] = a[i + 2] = a[i + 5] = a[i + 8] = a[i + 10] = 0; } m.instanceMatrix.needsUpdate = true; m.visible = false; } // crowd.js draws them, with more kinds of car
     }
   }
-  drawRare(x, z) {
-    const by = new Map(); for (const [k, id] of this.rare) { if (!this.parked(k)) continue; const s = this.byStall.get(k); if (Math.hypot(s[0] / 10 - x, s[1] / 10 - z) < 420) (by.get(id) || by.set(id, []).get(id)).push(s); }
-    for (const id of new Set([...by.keys(), ...this.rareMesh.keys()])) {
-      let m = this.rareMesh.get(id); const l = by.get(id) || []; if (!m) { if (!l.length) continue; m = new THREE.InstancedMesh(simpleCar(specOf(id)), this.world.far.car, 16); m.castShadow = true; m.frustumCulled = false; this.scene.add(m); this.rareMesh.set(id, m); }
-      l.slice(0, 16).forEach((s, i) => { this.o.position.set(s[0] / 10, terrain(this.w, s[0] / 10, s[1] / 10) + 0.02, s[1] / 10); this.o.rotation.y = s[2] / 100; this.o.updateMatrix(); m.setMatrixAt(i, this.o.matrix); m.setColorAt(i, new THREE.Color(this.colorAt(s))); }); m.count = Math.min(16, l.length); m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  /** Parked cars around a point, ready to draw. Each follows the slope it stands on, like a real one. */
+  gather(x, z, R) {
+    const out = [], c = Math.ceil(R / 40), cx = Math.floor(x / 40), cz = Math.floor(z / 40), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), o = this.o, turn = new THREE.Quaternion();
+    for (let a = -c; a <= c; a++) for (let b = -c; b <= c; b++) for (const s of this.lot.get(`${cx + a},${cz + b}`) || []) {
+      const px = s[0] / 10, pz = s[1] / 10; if (Math.hypot(px - x, pz - z) > R) continue; const k = stallKey(s); if (!this.parked(k)) continue; let q = this.drawn.get(k);
+      if (!q) { const h = s[2] / 100, H = (u, v) => terrain(this.w, px + u, pz + v); up.set((H(-1.2, 0) - H(1.2, 0)) / 2.4, 1, (H(0, -1.2) - H(0, 1.2)) / 2.4).normalize(); o.position.set(px, H(0, 0) + 0.02, pz); o.quaternion.setFromAxisAngle(Y, h).premultiply(turn.setFromUnitVectors(Y, up)); o.updateMatrix(); this.drawn.set(k, (q = { spec: this.specAt(s), m: Float32Array.from(o.matrix.elements), c: new THREE.Color(this.colorAt(s)).toArray() })); } out.push(q);
     }
+    return out;
+  }
+  /** Puts parked cars, traffic and patrol cars on screen. Call last, once the others have been placed. */
+  draw(cam, night) {
+    const q = this.world.q, { x, z } = cam.position, L = this.lined; if (!L || L.stamp !== this.stamp || L.n !== this.list.length || L.q !== q || Math.hypot(L.x - x, L.z - z) > 25) this.lined = { x, z, q, stamp: this.stamp, n: this.list.length, cars: this.gather(x, z, q.near + 180) };
+    crowdOf(this.scene).draw(cam, this.lined.cars, { most: q.near < 300 ? 0 : q.near < 400 ? 6 : q.near < 500 ? 12 : 20, night });
   }
 
   // ---- real vehicles
@@ -123,7 +131,7 @@ export class Fleet {
   }
   remove(v) { const i = this.list.indexOf(v); if (i < 0) return; this.list.splice(i, 1); this.unpark(v); this.scene.remove(v.vis.root); v.vis.dispose(); }
   repaint(v, color) { v.color = color; v.vis.mats.paint.color.set(color); }
-  setEnv(tex) { for (const v of this.list) for (const m of Object.values(v.vis.mats)) { m.envMap = tex; m.needsUpdate = true; } }
+  setEnv(tex) { crowdOf(this.scene).setEnv(tex); for (const v of this.list) for (const m of Object.values(v.vis.mats)) { m.envMap = tex; m.needsUpdate = true; } }
   /** A parked vehicle is solid for walkers and other cars; the one being driven is not. */
   park(v) { if (v.solid) return; v.solid = discs(v.sim.x, v.sim.z, v.sim.h, v.spec); for (const [a, b, c] of v.solid) this.circle(a, b, true, c); v.sim.vf = v.sim.vl = v.sim.r = 0; }
   unpark(v) { if (!v.solid) return; for (const [a, b, c] of v.solid) this.circle(a, b, false, c); v.solid = null; }
@@ -134,10 +142,10 @@ export class Fleet {
 
   /** Free cars waiting at the bays near (x, z); they return once you have driven off. */
   stock(x, z, active) {
-    for (const b of this.bays) { const near = Math.hypot(b.x - x, b.z - z) < 260, ids = ['wren', 'alder', 'cascade', 'hauler'].filter((id) => isFree(specOf(id))); b.spots.forEach((p, i) => { const here = this.list.find((v) => Math.hypot(v.sim.x - p.x, v.sim.z - p.z) < 4), mine = this.list.find((v) => v.bay === p); if (near && !here && Math.hypot(p.x - x, p.z - z) > (b.filled ? 45 : 0)) { if (mine) mine.bay = null; const c = specOf(ids[(i + this.bays.indexOf(b)) % ids.length]); this.add(c, c.color, p.x, p.z, p.h, { free: true, bay: p }); } else if (!near && mine && mine !== active) this.remove(mine); }); b.filled = near; }
+    for (const b of this.bays) { const near = Math.hypot(b.x - x, b.z - z) < 260, ids = ['wren', 'alder', 'cascade', 'hauler'].filter((id) => isFree(specOf(id))); b.spots.forEach((p, i) => { const here = this.list.find((v) => Math.hypot(v.sim.x - p.x, v.sim.z - p.z) < 4), mine = this.list.find((v) => v.bay === p); if (near && !here && Math.hypot(p.x - x, p.z - z) > (b.filled ? 45 : 0)) { const c = specOf(ids[(i + this.bays.indexOf(b)) % ids.length]); if (!ready(c)) return; if (mine) mine.bay = null; this.add(c, c.color, p.x, p.z, p.h, { free: true, bay: p }); } else if (!near && mine && mine !== active) this.remove(mine); }); b.filled = near; }
   }
   update(dt, x, z, active, busy) {
-    this.sweep(); if ((this.t -= dt) > 0) return; this.t = 0.5; this.at = [x, z]; for (const k of [...this.away]) this.giveBack(k); this.drawRare(x, z); this.stock(x, z, active);
+    this.sweep(); if ((this.t -= dt) > 0) return; this.t = 0.5; this.at = [x, z]; for (const k of [...this.away]) this.giveBack(k); this.stock(x, z, active);
     // Put untouched parked cars back, and forget abandoned ones once they are far away.
     for (const v of [...this.list]) { if (v === active || v === busy || v.keepsake) continue; const d = Math.hypot(v.sim.x - x, v.sim.z - z); if (v.locked && v.alarm <= 0 && d > 40) this.sleep(v); else if (!v.free && !v.locked && d > 700) v.stall ? this.sleep(v) : this.remove(v); else if (v.free && !v.bay && d > 300) this.remove(v); }
     for (const v of this.list) if (v !== active && !v.settled) { this.settle(v); }
@@ -151,6 +159,6 @@ export class Fleet {
     let best = null, bd = 1e9; const face = (cx, cz) => 0.8 * (1 - Math.cos(Math.atan2(cx - x, cz - z) - h)); const gap = (cx, cz, h, L, W) => { const dx = x - cx, dz = z - cz, f = Math.abs(dx * Math.sin(h) + dz * Math.cos(h)) - L / 2, s = Math.abs(dx * Math.cos(h) - dz * Math.sin(h)) - W / 2; return Math.hypot(Math.max(0, f), Math.max(0, s)); };
     for (const v of this.list) { if (Math.abs(v.sim.y - y) > 2) continue; const d = gap(v.sim.x, v.sim.z, v.sim.h, v.spec.L, v.spec.W); const f = d + face(v.sim.x, v.sim.z); if (d < reach && f < bd) { bd = f; best = { v, d }; } }
     const cx = Math.floor(x / 40), cz = Math.floor(z / 40); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of this.lot.get(`${cx + a},${cz + b}`) || []) { const sx = s[0] / 10, sz = s[1] / 10; if (Math.abs(sx - x) + Math.abs(sz - z) > 9) continue; if (!this.parked(stallKey(s))) continue; const c = this.specAt(s), d = gap(sx, sz, s[2] / 100, c.L, c.W); const f = d + face(sx, sz); if (d < reach && f < bd && Math.abs(terrain(this.w, sx, sz) - y) < 2) { bd = f; best = { s, d }; } }
-    return best;
+    if (best?.s) ready(this.specAt(best.s)); return best; // its close-up shape is made while the player decides
   }
 }

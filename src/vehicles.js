@@ -1,7 +1,7 @@
 // Real makes and models by name and published figures; the body shapes are our own and carry no logos.
 import * as THREE from 'three';
-import { buildBody, buildWheel, toGeometry } from './bodies.js';
-import { STYLE } from './fleet.js';
+import { DRAWN, keyOf, shapeOf, styled, unpack } from './car-shapes.js';
+export { simpleCar } from './car-shapes.js';
 
 // L length, W width, belt/roof heights, z stations measured from the middle, +z is forward.
 // body picks the window and light layout: hatch, sedan, coupe, suv, pickup or bus.
@@ -34,17 +34,20 @@ export const FINISHES = {
 /** Changes a built car's finish in place. */
 export function setFinish(mats, name) { const f = FINISHES[name] || FINISHES.metallic, m = mats.paint; if (!!m.clearcoat !== !!f.clearcoat || !!m.iridescence !== !!f.iridescence) m.needsUpdate = true; Object.assign(m, f); m.iridescenceIOR = 1.6; m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 420; }
 
-// Building a body takes tens of milliseconds, so shapes are kept and shared between cars of one kind. Oldest go first.
-const kept = new Map(), KEEP = 24, DRAWN = ['paint', 'trim', 'head', 'tail', 'amber', 'glass'];
-const keyOf = (c, lod) => { const { color, name, note, source, kind, tq, ratios, ...shape } = c; return lod + JSON.stringify(shape); };
-function shapes(c, lod) {
-  const key = keyOf(c, lod); let s = kept.get(key); if (s) { kept.delete(key); kept.set(key, s); return s; }
-  const b = buildBody(c, lod), geo = {}; for (const k of DRAWN) if (b.bag[k]) geo[k] = toGeometry(b.bag[k]);
-  const heavy = b.dual, w = buildWheel(c.r, b.wd, b.rim, lod, false, heavy), d = heavy ? buildWheel(c.r, b.wd, b.rim, lod, true, true) : w;
-  s = { geo, axles: b.axles, wheel: [toGeometry(w), toGeometry(w, 0.62, true)] }; s.rear = heavy ? [toGeometry(d), toGeometry(d, 0.62, true)] : s.wheel;
-  kept.set(key, s); if (kept.size > KEEP) { const [old, o] = kept.entries().next().value; kept.delete(old); for (const g of [...Object.values(o.geo), ...o.wheel, ...o.rear]) g.dispose(); } return s;
+// Building a body takes tens of milliseconds, so a worker does it ahead of time and shapes are shared between cars of one kind.
+const kept = new Map(), KEEP = 40, asked = new Set(); let worker = null;
+const hold = (key, s) => { kept.set(key, s); if (kept.size > KEEP) { const [old, o] = kept.entries().next().value; kept.delete(old); for (const g of Object.values(o.geo)) g.dispose(); } return s; };
+const inPage = typeof Worker === 'undefined' || typeof document === 'undefined';
+/** True once a car can be put on screen without a pause. Until then the shape is being made, and asking again costs nothing. */
+export function ready(c, level = 0) {
+  if (inPage) return true; const key = keyOf(c, level); if (kept.has(key)) return true; if (asked.has(key)) return false; asked.add(key);
+  if (!worker) { worker = new Worker(new URL('./body-worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { if (!data.shape) return; asked.delete(data.key); if (!kept.has(data.key)) hold(data.key, unpack(data.shape)); }; worker.onerror = (e) => console.error('car shape worker', e.message); }
+  worker.postMessage({ key, level, spec: JSON.parse(JSON.stringify(c)) }); return false;
 }
-const styled = (c) => ({ ...STYLE[c.id], ...c });
+/** The finished shape. Made on the spot when it is not ready. */
+export function shapes(c, level) { const key = keyOf(c, level), s = kept.get(key); if (s) { kept.delete(key); kept.set(key, s); return s; } return hold(key, shapeOf(c, level)); }
+/** Takes a single-geometry shape (near, mid or tiny) out of the cache for good, so nothing else throws it away. */
+export function take(c, level) { const key = keyOf(c, level), s = kept.get(key) || shapeOf(c, level); kept.delete(key); return s.geo.all; }
 
 /**
  * A car to look at closely. level 0 is the player's car, 1 is for others nearby; police cars take 1 unless told otherwise.
@@ -64,22 +67,7 @@ export function buildCar(c, env, level = c.level ?? (c.police ? 1 : 0)) {
   setFinish(mats, c.finish || 'metallic');
   for (const k of DRAWN) if (S.geo[k]) { const m = new THREE.Mesh(S.geo[k], mats[k]); m.name = k; m.castShadow = k === 'paint' || (k === 'trim' && !level); m.receiveShadow = k === 'paint' || k === 'trim'; if (k === 'glass') m.renderOrder = 2; body.add(m); }
   const wm = std({ vertexColors: true, roughness: 0.48, metalness: 0.35 }), wheels = [];
-  for (const [i, z] of [1, -1].entries()) for (const s of [1, -1]) { const steer = new THREE.Group(), m = new THREE.Mesh((i ? S.rear : S.wheel)[s > 0 ? 0 : 1], wm); m.castShadow = !level; steer.position.set(s * S.axles[i].x, c.r, (z * c.wb) / 2); steer.add(m); root.add(steer); wheels.push({ steer, spin: m, front: z > 0 }); }
+  for (const [i, z] of [1, -1].entries()) for (const s of [1, -1]) { const steer = new THREE.Group(), side = s > 0 ? 'left' : 'right', m = new THREE.Mesh((i && S.geo[`${side}2`]) || S.geo[side], wm); m.castShadow = !level; steer.position.set(s * S.axles[i].x, c.r, (z * c.wb) / 2); steer.add(m); root.add(steer); wheels.push({ steer, spin: m, front: z > 0 }); }
   // Shared shapes stay; only what this car changed or owns goes, such as dented copies.
   return { root, body, wheels, mats, spec: c, dispose() { body.traverse((o) => { if (o.userData.own) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); wm.dispose(); } };
-}
-/**
- * Single low-cost mesh for parked cars and traffic; instance colour tints the paint. The `paint` attribute is 1 on painted
- * panels and 0 on glass, lamps, tyres and trim, for materials that want to keep the tint off those.
- */
-export function simpleCar(c) {
-  c = styled(c); const b = buildBody(c, 2), out = { p: [], c: [] }, mask = [], flat = { head: '#93a0a7', tail: '#8a1013', amber: '#b8651a' }, low = new THREE.Color('#12181c'), high = new THREE.Color('#4a5963'), q = new THREE.Color();
-  for (const k in b.bag) {
-    const { p, c: own } = b.bag[k]; for (let i = 0; i < p.length; i += 3) {
-      if (k === 'glass') q.lerpColors(low, high, Math.min(1, Math.max(0, (p[i + 1] - c.belt) / ((c.cabRoof || c.roof) - c.belt)))); else if (flat[k]) q.set(flat[k]); // glass brightens upwards, as if it caught the sky
-      out.p.push(p[i], p[i + 1], p[i + 2]); if (k === 'glass' || flat[k]) out.c.push(q.r, q.g, q.b); else out.c.push(own[i], own[i + 1], own[i + 2]); mask.push(k === 'paint' ? 1 : 0);
-    }
-  }
-  const w = buildWheel(c.r, b.wd, b.rim, 2, false, b.dual); for (const { x, z } of b.axles) for (const s of [1, -1]) for (let i = 0; i < w.p.length; i += 9) { const v = s > 0 ? [0, 3, 6] : [0, 6, 3]; for (const j of v) out.p.push(s * (w.p[i + j] + x), w.p[i + j + 1] + c.r, w.p[i + j + 2] + z); for (let j = 0; j < 9; j++) out.c.push(w.c[i + j]); mask.push(0, 0, 0); }
-  const g = toGeometry(out); g.setAttribute('paint', new THREE.BufferAttribute(new Float32Array(mask), 1)); return g;
 }

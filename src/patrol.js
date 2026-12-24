@@ -2,8 +2,7 @@
 // All cars share a few instanced meshes, so ten of them cost about as much to draw as one.
 import * as THREE from 'three';
 import { FLEET } from './police.js';
-import { simpleCar } from './vehicles.js';
-import { propMaterial } from './materials.js';
+import { crowdOf } from './crowd.js';
 const MAX = 16, BLUE = '#12395c', wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function lettering() { // left half: door panel, right half: tailgate
@@ -20,8 +19,8 @@ function glow() { const c = document.createElement('canvas'); c.width = c.height
 export class PatrolView {
   constructor(scene) {
     this.o = new THREE.Object3D(); this.o.rotation.order = 'YXZ'; this.c = new THREE.Color(); const many = (g, m, n, shadow) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; o.castShadow = !!shadow; scene.add(o); return o; };
-    const paint = propMaterial({ key: 'car' }), text = new THREE.MeshStandardMaterial({ map: lettering(), roughness: 0.45, metalness: 0.1 });
-    this.kinds = FLEET.map((spec) => { const body = many(simpleCar(spec), paint, MAX, true); body.setColorAt(0, this.c.set('#fff')); return { spec, body, side: many(panels(spec), text, MAX) }; });
+    const text = new THREE.MeshStandardMaterial({ map: lettering(), roughness: 0.45, metalness: 0.1 });
+    this.kinds = FLEET.map((spec) => { const body = crowdOf(scene).ledger(spec, MAX); body.setColorAt(0, this.c.set('#fff')); return { spec, body, side: many(panels(spec), text, MAX) }; });
     this.bar = many(new THREE.BoxGeometry(1.16, 0.07, 0.26), new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.4 }), MAX, true); this.lamp = many(new THREE.BoxGeometry(0.5, 0.1, 0.24), new THREE.MeshBasicMaterial({ toneMapped: false }), MAX * 2); this.lamp.setColorAt(0, this.c.set('#fff'));
     const halo = { map: glow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }; this.pool = many(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...halo, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), MAX * 2 + 1); this.pool.setColorAt(0, this.c.set('#fff')); this.pool.renderOrder = 3;
     this.spikes = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 0.32), new THREE.MeshStandardMaterial({ color: '#d8b400', roughness: 0.6 })); this.spikes.visible = false; scene.add(this.spikes); this.heli = { x: 0, z: 0, on: 0 }; this.t = 0;

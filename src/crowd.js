@@ -1,0 +1,83 @@
+/**
+ * Everyday cars: which ones are common around here, and drawing hundreds of them cheaply. Parked cars, traffic and patrol cars
+ * share one set of instanced meshes per model at three levels of detail, so a model costs at most five draw calls however many
+ * there are.
+ */
+import * as THREE from 'three';
+import { CARS, ready, take } from './vehicles.js';
+import { MORE_CARS } from './fleet.js';
+import { U, propMaterial } from './materials.js';
+
+const CAR = new Map([...CARS, ...MORE_CARS].map((c) => [c.id, c]));
+/** Rough shares for a Seattle suburb, our own estimate: many small all-wheel-drive cars, hybrids left out, few sports cars. */
+const SHARE = { crv17: 13, outback18: 12, civic16: 10, corolla14: 9, model3: 9, alder: 9, hauler: 8, impreza12: 6, cascade: 6, wren: 5, versa12: 4, ranger10: 3 };
+/** On the road only. The better ones are never common in a parking lot, because finding one there is part of the game. */
+const ROAD = { ...SHARE, rx350: 5, wrx18: 2, m3: 1.5, heron: 1.5, camaro16: 0.7, transit15: 4, npr: 1, shuttle: 2, schoolbus: 0.5 }, BUSES = ['shuttle', 'schoolbus'];
+const LOT = { ...SHARE, transit15: 2 };
+/** Work vehicles come in one colour. */
+const LIVERY = { transit15: '#f1f1ee', npr: '#f1f1ee', schoolbus: '#f2a900', shuttle: '#2f5d62' };
+
+/** Vehicles seen in traffic. Buses are last. */
+export const TRAFFIC = Object.keys(ROAD).sort((a, b) => BUSES.includes(a) - BUSES.includes(b)).map((id) => CAR.get(id));
+const pickFrom = (list, share) => { const sum = list.reduce((n, c) => n + share[c.id], 0); return (t) => { let k = t * sum; for (let i = 0; i < list.length; i++) if ((k -= share[list[i].id]) < 0) return i; return list.length - 1; }; };
+const road = pickFrom(TRAFFIC, ROAD), street = pickFrom(TRAFFIC.filter((c) => !BUSES.includes(c.id)), ROAD), lots = Object.keys(LOT).map((id) => CAR.get(id)), lot = pickFrom(lots, LOT);
+/** Index into TRAFFIC for a number from 0 to 1. */
+export const pickTraffic = (t, noBus) => (noBus ? street(t) : road(t));
+/** The everyday car for a number from 0 to 1, for a parking stall. */
+export const pickParked = (t) => lots[lot(t)];
+export const liveryOf = (c) => LIVERY[c.id];
+
+// ---- drawing
+const NEAR = 24, MID = 128, TINY = 256, FAR = 130; // most instances per model, and where the coarsest shape takes over
+const LOOKS = 'vec4[7](vec4(.3,.35,0.,0.),vec4(.04,0.,0.,0.),vec4(.5,.25,0.,0.),vec4(.2,0.,1.,0.),vec4(.12,0.,0.,1.),vec4(.25,0.,0.,0.),vec4(.48,.35,0.,0.))'; // roughness, metalness, headlamp, tail lamp
+function closeMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 0.8 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float part,lit;varying vec2 vKind;varying vec3 vLamp;`).replace('#include <color_vertex>', `#include <color_vertex>\nvec4 k_=${LOOKS}[int(part+.5)];vKind=k_.xy;vLamp=lit*(k_.z*vec3(2.6,2.3,1.8)+k_.w*vec3(.75,.05,.03));if(part>.5)vColor.rgb=color.rgb;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vKind;varying vec3 vLamp;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vKind.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vKind.y;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vLamp;');
+  };
+  m.customProgramCacheKey = () => 'closecar'; return m;
+}
+
+/** Looks like an InstancedMesh to whoever fills it, but only keeps the numbers. Crowd.draw puts them on screen. */
+class Ledger extends THREE.Object3D {
+  constructor(spec, max, crowd) { super(); this.spec = spec; this.count = 0; this.lit = true; this.crowd = crowd; const paint = LIVERY[spec.id]; this.fixed = paint && new THREE.Color(paint); this.instanceMatrix = { array: new Float32Array(max * 16), needsUpdate: false }; this.instanceColor = { array: new Float32Array(max * 3).fill(1), needsUpdate: false }; }
+  setMatrixAt(i, m) { m.toArray(this.instanceMatrix.array, i * 16); }
+  setColorAt(i, c) { (this.fixed || c).toArray(this.instanceColor.array, i * 3); }
+  getMatrixAt(i, m) { m.fromArray(this.instanceMatrix.array, i * 16); }
+}
+
+class Pool {
+  constructor(spec, crowd) { this.spec = spec; this.crowd = crowd; this.n = [0, 0, 0]; this.mesh = [null, null, null]; }
+  /** The mesh for a level, or null while its shape is still being made. */
+  at(l) {
+    let m = this.mesh[l]; if (m) return m; const name = ['near', 'mid', 'tiny'][l]; if (!ready(this.spec, name)) return null; const C = this.crowd, max = [NEAR, MID, TINY][l], g = take(this.spec, name); m = this.mesh[l] = new THREE.InstancedMesh(g, l ? C.plain : C.close, max); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); m.count = 0; m.frustumCulled = false; m.castShadow = l < 2; m.receiveShadow = !l; m.name = `${this.spec.id} ${name}`; for (const a of [m.instanceMatrix, m.instanceColor]) a.setUsage(THREE.DynamicDrawUsage);
+    if (!l) { g.setAttribute('lit', new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage)); m.onBeforeShadow = () => g.setDrawRange(0, g.userData.solid); m.onAfterShadow = () => g.setDrawRange(0, Infinity); } C.scene.add(m); return m;
+  }
+  put(l, src, i, col, k, lit) {
+    let m = null; while (l < 3 && (!(m = this.at(l)) || this.n[l] >= m.instanceMatrix.count)) l++; if (l > 2) { if (!(m = this.at((l = 1))) || this.n[1] >= MID) return 3; } const n = this.n[l]++, A = m.instanceMatrix.array, B = m.instanceColor.array; for (let j = 0; j < 16; j++) A[n * 16 + j] = src[i + j]; for (let j = 0; j < 3; j++) B[n * 3 + j] = col[k + j]; if (!l) m.geometry.attributes.lit.array[n] = lit; return l;
+  }
+  flush() { for (let l = 0; l < 3; l++) { const m = this.mesh[l], n = this.n[l]; this.n[l] = 0; if (!m) continue; m.visible = n > 0; m.count = n; if (!n) continue; for (const a of [m.instanceMatrix, m.instanceColor, ...(l ? [] : [m.geometry.attributes.lit])]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } } }
+}
+
+export class Crowd {
+  constructor(scene) { this.scene = scene; this.ledgers = []; this.pools = new Map(); this.plain = propMaterial({ key: 'car' }); this.close = closeMaterial(); this.reach = 40; this.seen = [0, 0, 0]; }
+  /** A list to fill each frame: setMatrixAt, setColorAt and count, as for an InstancedMesh. */
+  ledger(spec, max = 80) { const l = new Ledger(spec, max, this); this.ledgers.push(l); return l; }
+  pool(spec) { let p = this.pools.get(spec.id); if (!p) this.pools.set(spec.id, (p = new Pool(spec, this))); return p; }
+  setEnv(tex) { this.close.envMap = tex; this.close.needsUpdate = true; }
+  /**
+   * Draws everything in the ledgers plus `parked`, a list of { spec, m, c }. `most` is how many cars may have the close-up
+   * shape; the distance for it shrinks and grows to match. Cars out of view are skipped unless their shadow could be seen.
+   */
+  draw(cam, parked, { most = 12, night = 0, shade = 60 } = {}) {
+    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, ex = e[12], ey = e[13], ez = e[14], all = !!cam.view?.enabled, ty = Math.tan((cam.fov * Math.PI) / 360) * 1.05, tx = ty * cam.aspect, sx = Math.hypot(1, tx) * 7, sy = Math.hypot(1, ty) * 7, R = U.uLook.value === 0 && most ? this.reach : 0, seen = [0, 0, 0, 0], lamps = night > 0.2 ? Math.max(0.5, night) : 0;
+    const level = (x, y, z) => { const dx = x - ex, dy = y - ey, dz = z - ez, d = Math.hypot(dx, dy, dz); if (d > shade && !all) { const f = -(dx * e[8] + dy * e[9] + dz * e[10]); if (f < -7 || Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) > f * tx + sx || Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) > f * ty + sy) return -1; } return d < R && seen[0] < most ? 0 : d < FAR ? 1 : 2; };
+    for (const o of this.ledgers) { o.onBeforeRender(null, this.scene, cam); const A = o.instanceMatrix.array, P = o.count && this.pool(o.spec); for (let i = 0; i < o.count; i++) { const l = level(A[i * 16 + 12], A[i * 16 + 13], A[i * 16 + 14]); if (l >= 0) seen[P.put(l, A, i * 16, o.instanceColor.array, i * 3, o.lit ? lamps : 0)]++; } }
+    for (const q of parked) { const m = q.m, l = level(m[12], m[13], m[14]); if (l >= 0) seen[this.pool(q.spec).put(l, m, 0, q.c, 0, 0)]++; }
+    for (const p of this.pools.values()) p.flush(); if (seen[0] >= most) this.reach = Math.max(8, this.reach * 0.96); else if (seen[0] < most - 1) this.reach = Math.min(55, this.reach * 1.02); this.seen = seen;
+  }
+}
+const crowds = new WeakMap();
+/** The one crowd of a scene. */
+export const crowdOf = (scene) => crowds.get(scene) || crowds.set(scene, new Crowd(scene)).get(scene);

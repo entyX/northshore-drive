@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { terrain } from './data.js';
-import { CARS, simpleCar } from './vehicles.js';
+import { TRAFFIC, crowdOf, pickTraffic } from './crowd.js';
 import { signalPole, signalArm, signalHead } from './shapes.js';
 import { furnitureOf } from './furniture.js';
 import { propMaterial } from './materials.js';
@@ -56,7 +56,7 @@ export class Roads {
 export class Traffic {
   constructor(w, roads, ground, scene) {
     this.w = w; this.roads = roads; this.ground = ground; this.list = []; this.max = 24; this.t = 0; this.on = true;
-    const M = propMaterial({ key: 'car' }); this.kinds = [0, 1, 3, 4, 5].map((i) => { const m = new THREE.InstancedMesh(simpleCar(CARS[i]), M, 80); m.castShadow = true; m.frustumCulled = false; m.count = 0; m.setColorAt(0, COLORS[0]); scene.add(m); return { m, spec: CARS[i] }; });
+    this.kinds = TRAFFIC.map((spec) => ({ m: crowdOf(scene).ledger(spec), spec })); // drawn by crowd.js together with the parked cars
     const dot = (r) => new THREE.CircleGeometry(r, 10); this.lights = new THREE.InstancedMesh(dot(0.09), new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide }), 400); this.lights.frustumCulled = false; scene.add(this.lights);
     const P = propMaterial(), many = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; scene.add(o); return o; }; this.poles = many(signalPole(), P, 160); this.arms = many(signalArm(), P, 160); this.hoods = many(signalHead(), P, 640); this.poles.castShadow = this.arms.castShadow = this.hoods.castShadow = true;
     this.bulbs = many(dot(0.135), new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide }), 1920);
@@ -70,7 +70,7 @@ export class Traffic {
   }
   spawn(px, pz, any) {
     for (let t = 0; t < 12; t++) { const a = Math.random() * TAU, r = any ? 40 + Math.random() * 300 : 210 + Math.random() * 150, n = this.roads.nearest(px + Math.sin(a) * r, pz + Math.cos(a) * r, 5, 0); if (!n) continue; const e = this.w.edges[n.e]; if (e[2] === 5 && Math.random() < 0.6 || this.roads.len[n.e] < 14) continue; const dir = e[5] || Math.random() < 0.5 ? 1 : -1; if (this.ends(n.e, dir)) continue; const li = Math.min(Math.floor(Math.random() * 3), this.per(n.e) - 1, this.taper(n.e, dir)), L = this.lane(n.e, dir, li), s = L[L.length - 1][2] * (0.15 + Math.random() * 0.5), q = this.at(L, s); if (Math.hypot(q[0] - px, q[1] - pz) < 38 || this.list.some((c) => Math.hypot(c.x - q[0], c.z - q[1]) < 13) || this.still.some((o) => Math.hypot(o.x - q[0], o.z - q[1]) < 45)) continue;
-      const k = Math.random(), kind = k < 0.28 ? 0 : k < 0.62 ? 1 : k < 0.84 ? 2 : k < 0.97 || e[2] === 5 ? 3 : 4; // buses keep to the through roads
+      const kind = pickTraffic(Math.random(), e[2] === 5 || this.list.some((q) => q.hl > 5)); // buses keep to the through roads, one at a time: two that meet on a narrow street can block it
       const c = { id: ++this.id, kind, legs: [], arc: null, blk: null, past: null, yields: null, nudge: 0, aim: null, detour: null, pull: 0, pulled: 0, squeeze: 0, rev: 0, calm: 0, hl: this.kinds[kind].spec.L / 2, hw: this.kinds[kind].spec.W / 2, col: Math.floor(Math.random() * 97), e: n.e, dir, li, L, s, v: e[7] * 0.3, x: q[0], z: q[1], h: q[2], y: 0, mood: 0.85 + Math.random() * 0.25, stun: 0, kx: 0, kz: 0, wait: 0, brake: false }; const hy = e[10]; c.y = hy ? hy[Math.floor(hy.length / 2)] / 100 : terrain(this.w, c.x, c.z); const g = this.leg(n.e, dir, li, c); c.legs.push(g); if (this.choose(c, g)) c.v = Math.min(c.v, Math.sqrt(5 * Math.max(0, this.line(g) - s - c.hl))); this.list.push(c); return; }
   }
   at(L, s) { let i = 1; while (i < L.length - 1 && L[i][2] < s) i++; const a = L[i - 1], b = L[i], t = (s - a[2]) / (b[2] - a[2] || 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])]; }
