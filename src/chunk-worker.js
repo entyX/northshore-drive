@@ -149,7 +149,7 @@ self.onmessage = async ({ data: q }) => {
   if (q.type === 'overview') {
     const s = q.res / w.w, c = new OffscreenCanvas(q.res, Math.round(w.h * s)), g = c.getContext('2d', { alpha: false }); g.fillStyle = '#62783d'; g.fillRect(0, 0, c.width, c.height); g.setTransform(s, 0, 0, s, -w.x0 * s, -w.z0 * s);
     paint(g, { a: w.areas.keys(), e: [...w.edges.keys()].filter((i) => w.edges[i][2] <= 5), w: [], st: [] }, false);
-    g.fillStyle = '#9a958b'; g.beginPath(); for (const b of w.buildings) { path(g, b[6]); g.closePath(); } g.fill();
+    g.fillStyle = '#9a958b'; let n = 0; g.beginPath(); for (const b of w.buildings) { path(g, b[6]); g.closePath(); if (++n % 300 === 0) { g.fill(); g.beginPath(); } } g.fill(); // small batches: one huge path takes seconds
     const t = c.transferToImageBitmap(); postMessage({ id: q.id, tex: t }, [t]); return;
   }
   const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], w: [] }, out = { id: q.id };

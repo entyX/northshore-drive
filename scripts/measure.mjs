@@ -3,14 +3,19 @@
 // Output: public/data/measured.json.gz, one entry per building in the same order:
 //   0, or [roof colour 0xRRGGBB or -1, wall height dm or 0, then per roof part: x0, x1, z0, z1 (dm, in the
 //   footprint's own rotated frame, see wings()), eave dm, ridge dm, shape]
+// Large buildings instead list boxes standing on the lowest roof: centre x, z, half length, half width,
+// height (all dm), angle, slope along the length, slope along the width (all three in thousandths).
 // Shapes: 0 flat, 1 gable with the ridge along x, 2 gable with the ridge along z, 3 hip along x, 4 hip along z.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
 import { unproject } from './area.mjs';
 import { inside, wings } from '../src/wings.js';
+import { massing } from './massing.mjs';
 const RAW = new URL('../data/raw/', import.meta.url), PUB = new URL('../public/data/', import.meta.url), X0 = -5440, Z0 = -8000, W = 8960, H = 11840;
-const map = (n) => { const b = readFileSync(new URL(`lidar/${n}.bin`, RAW)); return new Uint16Array(b.buffer, b.byteOffset, b.length / 2); };
-const hi = map('hi'), lo = map('lo'), gr = map('ground'), pm = JSON.parse(readFileSync(new URL('aerial/photo.json', RAW))), photo = readFileSync(new URL('aerial/photo.bin', RAW)), buildings = JSON.parse(gunzipSync(readFileSync(new URL('buildings.json.gz', PUB))));
+const shared = (f) => { const b = readFileSync(new URL(f, RAW)), s = new SharedArrayBuffer(b.length); new Uint8Array(s).set(b); return s; }, raw = isMainThread ? { hi: shared('lidar/hi.bin'), lo: shared('lidar/lo.bin'), gr: shared('lidar/ground.bin'), photo: shared('aerial/photo.bin') } : workerData.raw;
+const hi = new Uint16Array(raw.hi), lo = new Uint16Array(raw.lo), gr = new Uint16Array(raw.gr), photo = new Uint8Array(raw.photo), pm = JSON.parse(readFileSync(new URL('aerial/photo.json', RAW))), buildings = JSON.parse(gunzipSync(readFileSync(new URL('buildings.json.gz', PUB))));
 const at = (m, x, z) => { const i = Math.floor(x - X0), j = Math.floor(z - Z0); return i < 0 || j < 0 || i >= W || j >= H ? 0 : m[j * W + i]; }, metres = (v) => (v - 10000) / 100;
 const n16 = 2 ** pm.z, pixel = (x, z) => { const [la, ln] = unproject(x, z), r = (la * Math.PI) / 180, i = Math.floor((((ln + 180) / 360) * n16 - pm.x0) * 256), j = Math.floor((((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n16 - pm.y0) * 256); if (i < 0 || j < 0 || i >= pm.w || j >= pm.h) return null; const q = (j * pm.w + i) * 3; return [photo[q], photo[q + 1], photo[q + 2]]; };
 const med = (a, k = 0.5) => { a.sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * k))]; };
@@ -32,8 +37,8 @@ function roofParts(P, R, depth = 2) {
   return best && best.cost < whole.cost * 0.62 && whole.cost - best.cost > 0.12 ? [...roofParts(best.A, best.ra, depth - 1), ...roofParts(best.B, best.rb, depth - 1)] : [[R, whole]];
 }
 
-const out = [], tally = { height: 0, colour: 0, flat: 0, gable: 0, hip: 0, parts: 0, bad: 0 };
-buildings.forEach((b, id) => {
+const STEP = 500, tally = { height: 0, colour: 0, flat: 0, gable: 0, hip: 0, parts: 0, bad: 0 };
+function measure(b) {
   const S = b[0], rings = b.slice(6).map((r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push([r[i] / 10, r[i + 1] / 10]); return o; }), R = rings[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of R) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const within = (x, z) => inside(R, x, z) && !rings.slice(1).some((r) => inside(r, x, z)), around = [], roof = [], cols = [];
   for (let z = Math.floor(z0) - 5.5; z < z1 + 6; z++) for (let x = Math.floor(x0) - 5.5; x < x1 + 6; x++) {
@@ -49,9 +54,14 @@ buildings.forEach((b, id) => {
       if (pitched) { const [ox, oz] = pitched.back(1, 0), c = ox, s = oz, L = use.map(([x, z, h]) => [x * c + z * s, -x * s + z * c, h]), eaves = [];
         for (const W of pitched.out) for (const [q, f] of roofParts(L.filter((p) => p[0] > W[0] && p[0] < W[1] && p[1] > W[2] && p[1] < W[3]), W)) { tally.parts++; let e = 0, g2 = 0, shape = 0; if (f && f.cost < 0.8 && f.ridge > 2.3 && f.ridge < 40) { e = Math.max(f.eave, Math.min(2.2, f.ridge - 0.3)); g2 = f.ridge; shape = f.shape; eaves.push(e); tally[shape ? shape > 2 ? 'hip' : 'gable' : 'flat']++; } else tally.bad++; parts.push(...q.map((v) => Math.round(v * 10)), Math.round(e * 10), Math.round(g2 * 10), shape); }
         if (eaves.length) wallH = Math.max(...eaves); }
+      else if (S >= 2 && S <= 5 || S === 10) { const m = massing(rings, use); if (m && m.list.length) { wallH = m.base; tally.levels = (tally.levels || 0) + m.list.length; for (const [x, z, t, hu, hv, h, su, sv] of m.list) parts.push(...[x, z, hu, hv, h].map((v) => Math.round(v * 10)), ...[t, su, sv].map((v) => Math.round(v * 1000))); } }
       if (wallH > 1.9 && wallH < 60) tally.height++; else wallH = 0;
     }
   }
-  out.push(rgb < 0 && !wallH ? 0 : [rgb, Math.round(wallH * 10), ...(wallH ? parts : [])]);
-});
-const gz = gzipSync(JSON.stringify(out), { level: 9 }); writeFileSync(new URL('measured.json.gz', PUB), gz); console.log(buildings.length, 'buildings', JSON.stringify(tally), (gz.length / 1e3).toFixed(0), 'kB');
+  return rgb < 0 && !wallH ? 0 : [rgb, Math.round(wallH * 10), ...(wallH ? parts : [])];
+}
+if (!isMainThread) parentPort.on('message', (k) => { if (k < 0) { parentPort.postMessage({ tally }); return parentPort.close(); } parentPort.postMessage({ k, rows: buildings.slice(k, k + STEP).map(measure) }); });
+else { // small batches handed out as threads become free; order does not affect the result
+  const out = new Array(buildings.length), sum = {}; let next = 0; await Promise.all(Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 2)) }, () => new Promise((done, fail) => { const t = new Worker(new URL(import.meta.url), { workerData: { raw } }), give = () => { t.postMessage(next < buildings.length ? next : -1); next += STEP; }; t.on('error', fail); t.on('message', (m) => { if (m.tally) { for (const k in m.tally) sum[k] = (sum[k] || 0) + m.tally[k]; return done(); } m.rows.forEach((r, i) => { out[m.k + i] = r; }); give(); }); give(); })));
+  const gz = gzipSync(JSON.stringify(out), { level: 9 }); writeFileSync(new URL('measured.json.gz', PUB), gz); console.log(buildings.length, 'buildings', JSON.stringify(sum), (gz.length / 1e3).toFixed(0), 'kB');
+}

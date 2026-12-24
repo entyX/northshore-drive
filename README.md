@@ -64,3 +64,4 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Laser scans: USGS 3D Elevation Program. Aerial photos: USDA, USGS The National Map: Orthoimagery. Typeface: Overpass (OFL). Multiplayer connections: PeerJS (MIT). Vehicles are fictional. This project is not affiliated with UW Bothell, Cascadia College or any school shown.
+- Campus building materials: descriptions in [UW Magazine](https://magazine.washington.edu/feature/uw-bothell-has-a-place-to-call-home) (brown brick, sloping roofs on struts, wire mesh on the garages) and by [Mithun](https://mithun.com/2025/06/24/converging-pathways/) (Innovation Hall). Shapes and heights are measured from lidar, not copied from drawings.

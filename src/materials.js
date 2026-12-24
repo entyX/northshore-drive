@@ -108,7 +108,7 @@ export const treeMaterial = (leafy) => patch(new THREE.MeshLambertMaterial({ ver
   vBody: `${leafy ? 'vLeaf=leaf;' : ''}vTop=step(.02,color.g-color.r);\n#ifdef USE_INSTANCING\nfloat ph_=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.x+=sin(uTime*1.3+ph_)*.012*position.y*position.y;\n#endif`,
   vHead: `uniform float uTime;varying float vTop;${leafy ? 'attribute vec3 leaf;varying vec3 vLeaf;' : ''}`, fHead: `varying float vTop;${leafy ? 'varying vec3 vLeaf;' : ''}`,
   fColor: `float sh_=1.; ${leafy ? `float dc_=length(vW-cameraPosition); if(vTop>.5&&dc_<5.) discard;
-    if(vLeaf.z>.5){ vec2 q=vLeaf.xy; float n=vn(q*3.1+vLeaf.z*7.3)*.42+vn(q*8.5+vLeaf.z*3.1)*.33+vn(q*23.+vLeaf.z)*.25; if(n<.2+.62*dot(q,q)) discard; sh_=.6+.8*n; }
+    if(vLeaf.z>.5){ vec2 q=vLeaf.xy; float n=vn(q*3.1+vLeaf.z*7.3)*.36+vn(q*9.5+vLeaf.z*3.1)*.36+vn(q*27.+vLeaf.z)*.28; float fc_=abs(dot(normalize(cross(dFdx(vW),dFdy(vW))),normalize(cameraPosition-vW))); if(n<.2+.6*dot(q,q)+.5*(1.-smoothstep(.12,.5,fc_))) discard; sh_=.55+.9*n; }
     else if(vTop>.5){ float ed_=abs(dot(normalize(vNormal),normalize(vViewPosition))),lf_=vn(vW.xz*3.1+vW.y*2.3)*.45+vn(vW.zy*8.3+vW.x*5.)*.33+vn(vW.xy*21.+vW.z*17.)*.22; if(lf_>.3+ed_*1.05) discard; sh_=.35+1.25*lf_; }` : ''}
     vec3 c=diffuseColor.rgb*(.8+.4*vn(vW.xz*1.7+vW.y*2.1))*sh_; diffuseColor.rgb=look(c,vec3(.55,.6,.52),vec3(.0,.045,.05)); if(uLook>1.5) emit_=vec3(.0,.05,.045);` });
 
