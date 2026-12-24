@@ -6,7 +6,8 @@ export const WALK = 2.1, RUN = 5.8, RADIUS = 0.32;
 export class Walker {
   constructor(ground) { this.g = ground; this.spec = { L: 0.6, W: 0.6, mass: 80 }; this.x = this.y = this.z = this.h = 0; this.stop(); }
   stop() { this.vx = this.vz = this.vy = 0; this.air = false; this.wade = 0; this.landed = 0; }
-  place(x, z, h = this.h, y) { this.stop(); this.x = x; this.z = z; this.h = h; this.y = this.g.height(x, z, y ?? terrain(this.g.w, x, z)); }
+  /** Always inside the map, because outside it no step is allowed. */
+  place(x, z, h = this.h, y) { this.stop(); const b = this.g.w.bounds; this.x = x = clamp(x, b[0] + 5.5, b[2] - 5.5); this.z = z = clamp(z, b[1] + 5.5, b[3] - 5.5); this.h = h; this.y = this.g.height(x, z, y ?? terrain(this.g.w, x, z)); }
   get speed() { return Math.hypot(this.vx, this.vz); }
   /** mx, mz: wanted direction in the world, length 0 to 1. */
   step(dt, { mx = 0, mz = 0, run = false, jump = false }) {
