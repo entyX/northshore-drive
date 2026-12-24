@@ -73,7 +73,7 @@ export function buildCar(c, env, level = c.level ?? (c.police ? 1 : 0)) {
  * panels and 0 on glass, lamps, tyres and trim, for materials that want to keep the tint off those.
  */
 export function simpleCar(c) {
-  c = styled(c); const b = buildBody(c, 2), out = { p: [], c: [] }, mask = [], flat = { head: '#e6ecee', tail: '#8a1013', amber: '#b8651a' }, low = new THREE.Color('#12181c'), high = new THREE.Color('#4a5963'), q = new THREE.Color();
+  c = styled(c); const b = buildBody(c, 2), out = { p: [], c: [] }, mask = [], flat = { head: '#93a0a7', tail: '#8a1013', amber: '#b8651a' }, low = new THREE.Color('#12181c'), high = new THREE.Color('#4a5963'), q = new THREE.Color();
   for (const k in b.bag) {
     const { p, c: own } = b.bag[k]; for (let i = 0; i < p.length; i += 3) {
       if (k === 'glass') q.lerpColors(low, high, Math.min(1, Math.max(0, (p[i + 1] - c.belt) / ((c.cabRoof || c.roof) - c.belt)))); else if (flat[k]) q.set(flat[k]); // glass brightens upwards, as if it caught the sky
