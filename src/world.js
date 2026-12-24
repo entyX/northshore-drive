@@ -31,12 +31,23 @@ export class World {
       want.sort((a, b) => a[0] - b[0]); for (const [, x, z, near, t] of want.slice(0, this.workers.length * 2 - busy)) near ? this.loadNear(t) : this.loadFar(x, z);
       this.pending = want.length;
     }
-    for (const [k, t] of this.tiles) { const d = Math.hypot(t.x * C + C / 2 - cam.x, t.z * C + C / 2 - cam.z); t.d = d; if (d > q.view + C * 1.4) { this.drop(t); this.tiles.delete(k); continue; } if (t.near && d > q.near + C * 1.1) this.dropNear(t); if (t.trees) { const nr = d < (q.leaf || q.near * 0.55 + C * 0.3), on = d < q.trees; for (const [n, f] of t.trees) { n.visible = on && nr; f.visible = on && !nr; const dens = q.density * (d > q.near * 2.2 ? 0.75 : 1); n.count = Math.ceil(n.total * dens); f.count = Math.ceil(f.total * dens); } } if (t.detail) { const on = !q.build || d < q.build; for (const m of t.detail) m.visible = on; if (t.b) t.b.visible = !on; } }
+    for (const [k, t] of this.tiles) { const d = Math.hypot(t.x * C + C / 2 - cam.x, t.z * C + C / 2 - cam.z); t.d = d; if (d > q.view + C * 1.4) { this.drop(t); this.tiles.delete(k); continue; } if (t.near && d > q.near + C * 1.1) this.dropNear(t); const edge = Math.hypot(Math.max(0, Math.abs(t.x * C + C / 2 - cam.x) - C / 2), Math.max(0, Math.abs(t.z * C + C / 2 - cam.z) - C / 2)); if (t.trees) this.foliage(t, cam, d, edge, q); if (t.detail) { const on = !q.build || edge < q.build; for (const m of t.detail) m.visible = on; if (t.b) t.b.visible = !on; } }
+  }
+  /** Leafy trees near the camera, plain ones further out. With `q.leaf` set, each tree is judged by its own distance. */
+  foliage(t, cam, d, edge, q) {
+    const on = d < q.trees, dens = q.density * (d > q.near * 2.2 ? 0.75 : 1), split = on && q.leaf && edge < q.leaf, nr = !q.leaf && d < q.near * 0.55 + this.C * 0.3;
+    if (split) { const s = t.split; if (s && s.q === q && Math.hypot(s.x - cam.x, s.z - cam.z) < 10) return; t.split = { x: cam.x, z: cam.z, q }; } else if (t.split) { t.split = null; for (const p of t.trees) for (const o of p) { o.instanceMatrix.array.set(o.src.m); o.instanceColor.array.set(o.src.c); o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; } }
+    for (const [n, f] of t.trees) {
+      const c = Math.ceil(n.total * dens); if (!split) { n.visible = on && nr; f.visible = on && !nr; n.count = f.count = c; continue; }
+      const { m, c: col } = n.src, x = cam.x - t.x * this.C, z = cam.z - t.z * this.C, R = q.leaf * q.leaf; let a = 0, b = 0;
+      for (let i = 0; i < c; i++) { const near = (m[i * 16 + 12] - x) ** 2 + (m[i * 16 + 14] - z) ** 2 < R, o = near ? n : f, k = near ? a++ : b++; for (let j = 0; j < 16; j++) o.instanceMatrix.array[k * 16 + j] = m[i * 16 + j]; for (let j = 0; j < 3; j++) o.instanceColor.array[k * 3 + j] = col[i * 3 + j]; }
+      n.count = a; f.count = b; n.visible = a > 0; f.visible = b > 0; n.instanceMatrix.needsUpdate = n.instanceColor.needsUpdate = f.instanceMatrix.needsUpdate = f.instanceColor.needsUpdate = true;
+    }
   }
   loadFar(x, z) {
     const t = { x, z, g: new THREE.Group(), d: 0 }; t.g.position.set(x * this.C, 0, z * this.C); this.tiles.set(x * 4096 + z, t);
     this.ask({ cx: x, cz: z, near: false }, (d) => { if (t.dead) { d.tex.close(); return; } const f = (t.far = new THREE.Mesh(geo(d.terrain), groundMaterial(this.tex(d.tex)))); f.material.map.flipY = false; this.uv(f.geometry); f.receiveShadow = true; t.g.add(f); if (d.buildings) { const b = new THREE.Mesh(geo(d.buildings), this.far.build); b.castShadow = b.receiveShadow = true; t.g.add(b); t.b = b; } if (d.decks) { const r = new THREE.Mesh(geo(d.decks), this.far.road); r.receiveShadow = true; t.g.add(r); }
-      t.trees = d.trees.map((s, i) => { if (!s.m.length) return null; const c = new THREE.InstancedBufferAttribute(s.c, 3); return [this.shapes.near[i], this.shapes.far[i]].map((g, k) => { const o = this.inst(g, k ? this.far.tree : this.far.leaf, s.m, !k); o.instanceColor = c; o.total = s.m.length / 16; o.visible = false; o.receiveShadow = !k; t.g.add(o); return o; }); }).filter(Boolean); this.freeze(t.g); this.scene.add(t.g); });
+      t.trees = d.trees.map((s, i) => { if (!s.m.length) return null; return [this.shapes.near[i], this.shapes.far[i]].map((g, k) => { const o = this.inst(g, k ? this.far.tree : this.far.leaf, s.m.slice(), !k); o.src = s; o.instanceColor = new THREE.InstancedBufferAttribute(s.c.slice(), 3); o.total = s.m.length / 16; o.visible = false; o.receiveShadow = !k; t.g.add(o); return o; }); }).filter(Boolean); this.freeze(t.g); this.scene.add(t.g); });
   }
   uv(g) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
   freeze(g) { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); }

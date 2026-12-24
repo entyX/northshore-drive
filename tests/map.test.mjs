@@ -34,3 +34,20 @@ test('main road network is connected', () => {
   for (let s = 0; s < adj.length; s++) if (!seen[s] && adj[s].length) { let c = 0; const st = [s]; seen[s] = 1; while (st.length) { const n = st.pop(); c++; for (const m of adj[n]) if (!seen[m]) { seen[m] = 1; st.push(m); } } total += c; best = Math.max(best, c); }
   console.log('largest network', best, '/', total); assert.ok(best / total > 0.93);
 });
+test('no earth banks stand on freeways, ramps or main roads', () => {
+  // The whole paved width counts, not only the ends of each segment. The outer 60 m of the map has no terrain.
+  const bad = new Map(), inside = (x, z) => x > w.x0 + 60 && z > w.z0 + 60 && x < w.x0 + (w.gx - 1) * w.cell - 60 && z < w.z0 + (H.length / w.gx - 1) * w.cell - 60;
+  for (const [i, e] of w.edges.entries()) {
+    if (e[2] > 4 || e[8] & 1) continue; const p = e[9], hw = e[6] / 10;
+    for (let k = 2; k < p.length; k += 2) {
+      const ax = p[k - 2] / 10, az = p[k - 1] / 10, dx = p[k] / 10 - ax, dz = p[k + 1] / 10 - az, l = Math.hypot(dx, dz), n = Math.floor(l / 2.5); if (n < 1) continue;
+      for (const o of [-0.8, -0.4, 0, 0.4, 0.8]) for (let j = 1; j <= n; j++) {
+        const at = (s) => [ax + dx * s - (dz / l) * o * hw, az + dz * s + (dx / l) * o * hw], a = at((j - 1) / n), b = at(j / n); if (!inside(...a) || !inside(...b)) continue;
+        const g = Math.abs(ground(...b) - ground(...a)) / (l / n); if (g > 0.35 && g > (bad.get(i)?.[0] || 0)) bad.set(i, [g, Math.round(b[0]), Math.round(b[1]), e[2]]);
+      }
+    }
+  }
+  const list = [...bad].sort((a, c) => c[1][0] - a[1][0]); console.log('steep spots on main roads:', list.length, list.slice(0, 12).map(([i, s]) => `#${i} ${(s[0] * 100).toFixed(0)}% at ${s[1]},${s[2]}`).join(' | '));
+  // One known spot: two ramps 2 m apart with 4 m between their heights, which needs a retaining wall and not ground.
+  assert.ok(list.length <= 1, `${list.length} spots`); assert.ok(!list.length || list[0][1][0] < 0.45);
+});

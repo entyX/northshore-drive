@@ -14,8 +14,8 @@ import { Room, readCode, shove, BRAKE, LIGHTS } from './net.js';
 
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const QUALITY = {
-  low: { label: 'Low', dpr: 0.8, view: 900, near: 240, build: 228, leaf: 150, trees: 520, density: 0.4, tex: 512, shadow: 0, traffic: 12 },
-  medium: { label: 'Medium', dpr: 1, view: 1600, near: 320, build: 228, leaf: 150, trees: 900, density: 0.65, tex: 1024, shadow: 1024, traffic: 22 },
+  low: { label: 'Low', dpr: 0.8, view: 900, near: 240, build: 60, leaf: 90, trees: 520, density: 0.4, tex: 512, shadow: 0, traffic: 12 },
+  medium: { label: 'Medium', dpr: 1, view: 1600, near: 320, build: 80, leaf: 110, trees: 900, density: 0.65, tex: 1024, shadow: 1024, traffic: 22 },
   high: { label: 'High', dpr: 1.5, view: 2500, near: 420, trees: 1500, density: 0.9, tex: 1024, shadow: 2048, traffic: 34 },
   ultra: { label: 'Ultra', dpr: 2, view: 3800, near: 580, trees: 2400, density: 1, tex: 2048, shadow: 4096, traffic: 50 },
 };
