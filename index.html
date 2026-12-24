@@ -6,7 +6,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2300634a'/><path d='M12 27 15 5h2l3 22z' fill='%23fff'/></svg>">
 </head>
 <body>
-<canvas id="view" aria-label="Driving view"></canvas>
+<canvas id="view" aria-label="Game view"></canvas>
 <div id="labels" aria-hidden="true"></div>
 <div id="hud" hidden>
   <div id="guide" class="sign" hidden><b id="g-arrow" aria-hidden="true">↑</b><span><em id="g-name"></em><i id="g-dist"></i></span></div>
@@ -14,16 +14,22 @@
   <div id="street" class="blade"><span></span></div>
   <div id="dash"><strong id="mph">0</strong><div><span>MPH</span><span id="gear">P</span></div><div id="limit"><small>SPEED<br>LIMIT</small><b>25</b></div><div id="rev"><i></i></div></div>
   <div id="perf"></div>
+  <ul id="hints" aria-label="Keys"></ul>
+  <div id="prompt" class="sign" hidden><kbd></kbd><span><em></em><i></i></span><b id="hold"><u></u></b></div>
 </div>
+<div id="lock" class="sign" hidden role="dialog" aria-labelledby="lock-title"><p><b id="lock-title"></b><span id="lock-pins"></span></p><div id="lock-bar"><i id="lock-gap"></i><u id="lock-mark"></u></div><small><kbd>E</kbd> when the marker is inside the yellow gap <kbd>F</kbd> leave it</small></div>
 <div id="toast" role="status"></div>
 <main id="menu">
   <section id="home">
-    <header class="sign big"><h1>Northshore Drive</h1><p>Bothell <span>all roads</span></p></header>
+    <header class="sign big"><h1>Northshore Drive</h1><p>Bothell <span>on foot and by car</span></p></header>
     <div class="cols">
-      <div><h2>Vehicle</h2><div id="cars" role="radiogroup" aria-label="Vehicle"></div><div id="paints" role="radiogroup" aria-label="Paint"></div></div>
       <div><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div></div>
-      <div><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><div class="seg" id="look" role="radiogroup" aria-label="Visual style"></div>
+      <div><h2>Mode</h2><div class="seg" id="mode" role="radiogroup" aria-label="Game mode"></div><p id="modenote"></p>
+        <h2>You</h2><div class="rows" id="outfits" role="radiogroup" aria-label="Outfit"></div><div class="dots" id="skins" role="radiogroup" aria-label="Skin tone"></div><div class="seg three" id="hairs" role="radiogroup" aria-label="Hair"></div></div>
+      <div><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
         <details><summary>Fine tuning</summary><div id="tune"></div></details>
+        <details><summary>Driving help</summary><div id="aids"></div></details>
+        <details id="savebox"><summary>Saved game</summary><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden><div id="replace" role="alertdialog" aria-labelledby="replace-text" hidden><p id="replace-text"></p><button id="replace-yes" type="button">Replace my progress</button><button id="replace-no" type="button">Keep mine</button></div></div></details>
         <div id="friends" hidden>
           <h2>Play with friends</h2>
           <div id="f-off"><input id="f-name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button id="f-host" type="button">Host a game</button><form id="f-join"><input id="f-code" placeholder="Code or link" aria-label="Game code or link" autocomplete="off" spellcheck="false"><button>Join</button></form></div>
@@ -31,13 +37,20 @@
           <p id="f-msg" role="status"></p>
         </div></div>
     </div>
-    <footer><button id="go" disabled>Loading map</button><p id="keys"><kbd>W A S D</kbd> drive <kbd>Space</kbd> handbrake <kbd>C</kbd> camera <kbd>M</kbd> map <kbd>L</kbd> lights <kbd>H</kbd> horn <kbd>R</kbd> back to road <kbd>G</kbd> graphics <kbd>Esc</kbd> menu</p></footer>
+    <footer><button id="go" disabled>Loading map</button><button id="togarage" class="side" disabled>Garage</button><button id="toaddress" class="side" disabled>Go to an address</button><p id="legal">Not affiliated with or endorsed by any vehicle maker or public agency.</p></footer>
+  </section>
+  <section id="garage" hidden aria-label="Garage">
+    <aside class="panel"><header class="sign"><h2>Garage</h2><p id="g-count"></p></header><div id="cars" role="radiogroup" aria-label="Vehicle"></div></aside>
+    <aside class="panel" id="spec"><h2 id="s-name"></h2><p id="s-note"></p><dl id="s-stats"></dl><div class="dots" id="paints" role="radiogroup" aria-label="Paint"></div><button id="takecar" class="main">Test drive</button><button id="garageback" class="side">Back</button></aside>
   </section>
 </main>
+<section id="goto" hidden role="dialog" aria-label="Go to an address"><div class="card"><header class="sign"><h2>Go to an address</h2></header>
+  <input id="addr" type="search" placeholder="18115 Campus Way NE" aria-label="Address" autocomplete="off" spellcheck="false" aria-controls="addrs"><div id="addrs" role="listbox" aria-label="Matching addresses"></div><p id="addrnote" role="status"></p>
+  <div class="acts"><button id="walkthere" class="main" disabled>Walk from there</button><button id="drivethere" class="side" disabled>Drive from there</button><button id="closegoto" class="side">Close</button></div></div></section>
 <section id="map" hidden>
   <canvas></canvas>
-  <aside><div class="find"><input id="q" type="search" placeholder="Search streets and places" aria-label="Search streets and places" autocomplete="off"></div><div id="results"></div></aside>
-  <div id="pin" class="sign" hidden><em></em><i></i><div><button data-a="route">Set route</button><button data-a="jump">Drive from here</button></div></div>
+  <aside><div class="find"><input id="q" type="search" placeholder="Search addresses, streets, places" aria-label="Search addresses, streets and places" autocomplete="off"></div><div id="results"></div></aside>
+  <div id="pin" class="sign" hidden><em></em><i></i><div><button data-a="route">Set route</button><button data-a="jump">Drive from here</button><button data-a="walk">Walk from here</button></div></div>
   <button id="closemap" aria-label="Close map">Close map</button>
 </section>
 <p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></p>

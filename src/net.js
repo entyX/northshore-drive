@@ -2,8 +2,9 @@
 // PeerJS's public service is only used to introduce players by room code. It is loaded on demand,
 // so single-player never contacts anything.
 import { CARS } from './vehicles.js';
+import { ALL_CARS } from './cars.js';
 
-export const VERSION = 1, MAX_PLAYERS = 8;
+export const VERSION = 2, MAX_PLAYERS = 8;
 const PREFIX = 'northshore-drive-v1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 const SEND_MS = 50, DELAY_MS = 110, SILENCE_MS = 12000, CONNECT_MS = 20000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -13,15 +14,18 @@ export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CO
 export function readCode(text) { const link = /join=([a-z0-9]+)/i.exec(text), c = (link ? link[1] : String(text).replace(/[\s-]/g, '')).toUpperCase(); return c.length === CODE_LENGTH && [...c].every((q) => ALPHABET.includes(q)) ? c : ''; }
 
 // Everything below arrives from another computer, so it is checked before use.
-export function cleanPlayer(m) { const name = String(m?.name ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Driver', car = CARS.some((c) => c.id === m?.car) ? m.car : CARS[0].id, paint = /^#[0-9a-f]{6}$/i.test(m?.paint) ? m.paint : CARS.find((c) => c.id === car).color; return { name, car, paint }; }
+export function cleanPlayer(m) { const name = (typeof m?.name === 'string' ? m.name.slice(0, 200) : '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Driver', car = ALL_CARS.some((c) => c.id === m?.car) ? m.car : CARS[0].id, paint = typeof m?.paint === 'string' && /^#[0-9a-f]{6}$/i.test(m.paint) ? m.paint : ALL_CARS.find((c) => c.id === car).color; return { name, car, paint }; }
 /** [time ms, x, y, z, heading, pitch, roll, forward speed, side speed, steer, flags] */
 export const cleanState = (d) => Array.isArray(d) && d.length === 11 && d.every(Number.isFinite) && Math.abs(d[1]) < 2e4 && Math.abs(d[2]) < 5e3 && Math.abs(d[3]) < 2e4 && Math.abs(d[7]) < 200 && Math.abs(d[8]) < 200 ? d : null;
-export const BRAKE = 1, LIGHTS = 2;
+export const BRAKE = 1, LIGHTS = 2, WALK = 4, JUMP = 8;
+/** On foot, the spare flag bits carry how the player looks. */
+export const packLook = (l) => ((l.outfit & 3) << 4) | ((l.skin & 7) << 6) | ((l.hair & 3) << 9);
+export const readLook = (f) => ({ outfit: (f >> 4) & 3, skin: (f >> 6) & 7, hair: (f >> 9) & 3 });
 
 /** One other player: a short history of positions, played back slightly late so motion is smooth. */
 export class Remote {
   constructor(id, info) { this.id = id; this.buf = []; this.offset = null; this.pose = null; this.ghost = true; this.hitUntil = 0; this.info(info); }
-  info(m) { Object.assign(this, cleanPlayer(m)); this.spec = CARS.find((c) => c.id === this.car); }
+  info(m) { Object.assign(this, cleanPlayer(m)); this.spec = ALL_CARS.find((c) => c.id === this.car); }
   push(raw, now) {
     const d = cleanState(raw); if (!d) return; const last = this.buf[this.buf.length - 1]; if (last && d[0] <= last[0]) return;
     const o = now - d[0]; this.offset = this.offset === null || o < this.offset || o > this.offset + 2000 ? o : this.offset + (o - this.offset) * 0.01;
@@ -104,7 +108,7 @@ export class Room {
   /** Keep the local car out of the others. Whoever notices a crash first tells the other player. */
   collide(sim) {
     const now = performance.now(), jumped = this.at && Math.hypot(sim.x - this.at[0], sim.z - this.at[1]) > 15; this.at = [sim.x, sim.z];
-    for (const p of this.players.values()) { if (jumped) p.ghost = true; const o = p.pose; if (!o) continue; const c = overlap(sim, sim.spec, o, p.spec); if (!c) { p.ghost = false; continue; } if (p.ghost) continue; // arrived on top of each other: pass through until clear
+    for (const p of this.players.values()) { if (jumped) p.ghost = true; const o = p.pose; if (!o) continue; if (o.flags & WALK) { p.ghost = true; continue; } /* people are never hit */ const c = overlap(sim, sim.spec, o, p.spec); if (!c) { p.ghost = false; continue; } if (p.ghost) continue; // arrived on top of each other: pass through until clear
       const [nx, nz, dep, arm, arm2] = c, share = p.spec.mass / (p.spec.mass + sim.spec.mass), f = Math.sin(sim.h), g = Math.cos(sim.h), F = Math.sin(o.h), C = Math.cos(o.h); sim.x += nx * dep * share; sim.z += nz * dep * share;
       const rel = (f * sim.vf + g * sim.vl - F * o.vf - C * o.vl) * nx + (g * sim.vf - f * sim.vl - C * o.vf + F * o.vl) * nz; if (rel > -0.5 || now < p.hitUntil) continue; // their screen needs a moment to show the last one
       const k = -rel * 1.15; shove(sim, nx * k * share, nz * k * share, arm); p.hitUntil = now + 350; const m = { k: 'hit', id: this.id, to: p.id, v: [-nx * k * (1 - share), -nz * k * (1 - share), arm2] }; this.post(this.links.get(this.isHost ? p.id : 0), m); }
