@@ -95,7 +95,7 @@ export const buildingMaterial = () => patch(new THREE.MeshLambertMaterial({ vert
     else if(s==33.){ c=mix(c,vec3(.9,.8,.6),.5); emit_+=uNight*vec3(1.6,1.05,.55); }
     else { float fade=exp(-dist*.03);
       if(s==24.) c*=1.-.3*smoothstep(.028,.0,fract(v/.17)*.17)*fade; else if(s==26.) c*=1.-.24*smoothstep(.03,.0,abs(fract(u/.42)-.5)*.42-.012)*fade;
-      else if(s==25.){ float r=floor(v/.075); c*=1.+(vn(vec2(u*4.6+r*3.,r))-.5)*.45*fade; c=mix(c,vec3(.4,.37,.33),max(step(fract(v/.075),.15),step(fract(u/.22+.5*mod(r,2.)),.05))*.55*fade); }
+      else if(s==25.){ fade*=1.-smoothstep(.018,.05,max(fwidth(v),fwidth(u)*.35)); float r=floor(v/.075); c*=1.+(vn(vec2(u*4.6+r*3.,r))-.5)*.45*fade; c=mix(c,vec3(.4,.37,.33),max(step(fract(v/.075),.15),step(fract(u/.22+.5*mod(r,2.)),.05))*.55*fade); }
       else if(s==27.){ float r=floor(v/.19),k=floor(u/.16+h21(vec2(r,3.))*4.); c*=.82+.36*h21(vec2(k,r)); c*=1.-.35*smoothstep(.03,.0,fract(v/.19)*.19)*fade; }
       else if(s==28.){ float r=floor(v/.17),k=floor(u/.34+h21(vec2(r,7.))*3.); vec2 q=vec2(fract(u/.34+h21(vec2(r,7.))*3.)*.34,fract(v/.17)*.17); c*=.65+.65*h21(vec2(k,r)); c=mix(c,vec3(.3,.29,.27),step(min(min(q.x,.34-q.x),min(q.y,.17-q.y)),.011)*fade); }
       else c*=.93+.13*vn(vW.xz*.7+vW.y);
