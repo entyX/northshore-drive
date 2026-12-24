@@ -81,10 +81,11 @@ export class Law {
     if (!n || e[2] > 6) { this.track = null; return; } const dir = Math.cos(p.h - n.h) >= 0 ? 1 : -1, c = this.roads.control(n.e, dir); if (!c || Math.abs(Math.cos(p.h - n.h)) < 0.6) { if (!c) this.track = null; return; }
     const q = e[9], pts = q.length / 2; let rest = 0; const a = n.k / 2; if (dir > 0) { rest = Math.hypot(q[2 * a] / 10 - n.x, q[2 * a + 1] / 10 - n.z); for (let i = a + 1; i < pts; i++) rest += Math.hypot(q[2 * i] - q[2 * i - 2], q[2 * i + 1] - q[2 * i - 1]) / 10; } else { rest = Math.hypot(q[2 * a - 2] / 10 - n.x, q[2 * a - 1] / 10 - n.z); for (let i = a - 1; i > 0; i--) rest += Math.hypot(q[2 * i] - q[2 * i - 2], q[2 * i + 1] - q[2 * i - 1]) / 10; }
     rest -= c.back; const id = n.e * 2 + (dir > 0 ? 1 : 0); // metres from the middle of the car to the stop line
-    if (!T || T.id !== id) { this.track = { id, rest, crossed: rest < 0 }; return; } if (rest > 3) T.crossed = false;
+    if (!T || T.id !== id) { this.track = { id, rest, crossed: rest < 0, legal: rest < (p.half || 2.3) }; return; } // already past the line when first seen: nobody can say how it got there
+    if (rest > 3) T.crossed = false; const nose = rest - (p.half || 2.3); if (nose > 0) T.legal = false; else if (T.rest - (p.half || 2.3) > 0) T.legal = c.kind === CTL.SIGNAL && this.roads.phase(c.j, c.phase, clock) !== 0; // entering on yellow is legal, however slowly the rest of the car follows
     if (!T.crossed && T.rest >= -0.5 && rest < -0.5 && p.speed > 0.5) { T.crossed = true; const stopped = this.stood && Math.hypot(p.x - this.stood.x, p.z - this.stood.z) < 16, place = this.w.names[e[3]] || '';
       if (c.kind === CTL.SIGNAL) { const was = this.junction; this.junction = { j: c.j, t: clock }; if (was && was.j === c.j && clock - was.t < 14) { T.rest = rest; return; } // wide junctions have inner lines that do not count twice
-        if (this.roads.phase(c.j, c.phase, clock) === 0 && this.roads.phase(c.j, c.phase, clock - 0.6) === 0) { if (stopped) this.turning = { h: p.h, x: p.x, z: p.z, t: 9, place }; else this.commit('red', place); } }
+        if (!T.legal && this.roads.phase(c.j, c.phase, clock) === 0 && this.roads.phase(c.j, c.phase, clock - 0.6) === 0) { if (stopped) this.turning = { h: p.h, x: p.x, z: p.z, t: 9, place }; else this.commit('red', place); } }
       else if ((c.kind === CTL.STOP || c.kind === CTL.ALLWAY) && !stopped) this.commit('stop', place); }
     T.rest = rest;
   }
