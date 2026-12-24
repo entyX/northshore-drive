@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { Ground } from '../src/physics.js';
+import { Ground, CarSim } from '../src/physics.js';
+import { ALL_CARS } from '../src/cars.js';
+import { CARS } from '../src/vehicles.js';
 import { Walker, RADIUS } from '../src/walker.js';
 import { AddressBook } from '../src/address.js';
 import { Save, upgrade, VERSION, KEY, LEGACY } from '../src/save.js';
@@ -44,4 +46,13 @@ test('address arrivals are clear of walls and traffic lanes, and near the addres
   const edge = (a, p) => { let d = Math.hypot(a.x - p.x, a.z - p.z); for (const i of g.near(a.x, a.z)) { const r = w.buildings[i][6]; if (!g.inside(r, a.x * 10, a.z * 10)) continue; for (let k = 0; k < r.length; k += 2) d = Math.min(d, Math.hypot(r[k] / 10 - p.x, r[k + 1] / 10 - p.z)); } return d; };
   for (let n = 0; n < 200; n++) { const a = all[Math.floor(rnd() * all.length)], p = arriveOnFoot(w, g, roads, a.x, a.z, a.street.name); if (!standable(w, g, roads, p.x, p.z)) bad.push(['foot', a.text, a.street.name]); if (edge(a, p) > 30) far++; const c = arriveByCar(w, g, roads, a.x, a.z, a.street.name); if (!c || g.hit(c.x, c.z, 0.9, c.y)) off++; }
   console.log('foot arrivals over 30 m from the building', far, '| kerb spots touching something', off); assert.deepEqual(bad, []); assert.ok(far <= 2, `${far} too far`); assert.ok(off <= 4, `${off} kerb spots blocked`);
+});
+test('rare cars have their own engine, source and published pace', () => {
+  const pad = { w: { bounds: [-1e6, -1e6, 1e6, 1e6] }, height: () => 0, onDeck: () => false, kind: () => 1, hit: () => null, decks: new Map() }, pace = { crestline: [5.5, 6.4], osprey: [2.5, 3.2], marlow: [7, 9.5] };
+  for (const c of ALL_CARS.filter((c) => !CARS.includes(c))) {
+    for (const o of CARS) for (const k of ['source', 'tq', 'ratios', 'mass']) assert.notDeepEqual(c[k], o[k], `${c.id} borrows ${k} from ${o.id}`);
+    const kw = Math.max(...c.tq.map(([n, m]) => (n * m) / 9549)); assert.ok(Math.abs(kw / c.power - 1) < 0.04, `${c.id} ${kw} kW`); assert.equal(c.ratios.length, c.gears); assert.equal(c.drivetrain, c.bias === 1 ? 'FWD' : c.bias === 0 ? 'RWD' : '4WD');
+    const s = new CarSim(pad); s.spec = c; let t = 0, roll = 0; while (s.vf < 26.82 && t < 30) { s.step(1 / 120, { throttle: 1, brake: 0, steer: 0, hand: false }); t += 1 / 120; if (!roll && s.z >= 0.3048) roll = t; }
+    const [lo, hi] = pace[c.id]; assert.ok(t - roll >= lo && t - roll <= hi, `${c.id} 0-60 ${t - roll}`);
+  }
 });
