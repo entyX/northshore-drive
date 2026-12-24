@@ -1,6 +1,7 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { loadWorld, terrain, surface } from './data.js';
 import { CELL_ID, SIGN, BLADE_H, bladeWidth, panels, signTop } from './signs.js';
+import { prepare, far, near } from './buildings.js';
 
 let w, C; const chunks = new Map();
 const lin = (h) => [16, 8, 0].map((s) => { const c = ((h >> s) & 255) / 255; return Math.round((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * 255); });
@@ -52,10 +53,11 @@ function terrainMesh(cx, cz, step) {
 
 // ------------------------------------------------------------ ground texture
 function path(g, p) { g.moveTo(p[0] / 10, p[1] / 10); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] / 10, p[i + 1] / 10); }
+const NATURAL = new Set(['residential', 'commercial', 'industrial', 'school', 'farm', 'park', 'golf', 'grass', 'scrub', 'wetland', 'wood', 'garden', 'sand', 'dirt']); // shown by the photo instead
 function paint(g, src, detail) {
-  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.lineJoin = 'round'; g.lineCap = 'round'; g.imageSmoothingQuality = 'high'; if (photo) g.drawImage(photo, w.x0, w.z0, w.w, w.h);
   for (const i of src.a) {
-    const a = w.areas[i], k = w.kinds[a[0]]; g.fillStyle = LAND[k]; g.beginPath(); for (let r = 1; r < a.length; r++) { path(g, a[r]); g.closePath(); } g.fill('evenodd');
+    const a = w.areas[i], k = w.kinds[a[0]]; if (photo && NATURAL.has(k)) continue; g.fillStyle = LAND[k]; g.beginPath(); for (let r = 1; r < a.length; r++) { path(g, a[r]); g.closePath(); } g.fill('evenodd');
     if (detail && (k === 'pitch' || k === 'court')) fieldLines(g, a[1], k);
   }
   g.strokeStyle = LAND.water; for (const i of src.w) { const s = w.streams[i]; g.lineWidth = (s[0] / 10) * 2; g.beginPath(); path(g, s[1]); g.stroke(); }
@@ -122,52 +124,9 @@ const tri = (B, a, b, c, col, style, ext) => { const ux = b[0] - a[0], uy = b[1]
 const slab = (B, a, b, c, d, col, style, ext) => { tri(B, a, b, c, col, style, ext); tri(B, a, c, d, col, style, ext); };
 const wall = (B, ax, az, bx, bz, y0, y1, base, col, style, ext) => { const l = Math.hypot(bx - ax, bz - az); if (l < 0.05) return; const n = [(bz - az) / l, 0, -(bx - ax) / l]; quad(B, [ax, y0, az], [ax, y1, az], [bx, y1, bz], [bx, y0, bz], n, col, [0, y0 - base, l, style, 0, y1 - base, l, style, l, y1 - base, l, style, l, y0 - base, l, style], ext); };
 function box(B, x, z, a, sx, sz, y0, y1, col, style, ext) { const c = Math.cos(a), s = Math.sin(a), P = [[-sx, -sz], [sx, -sz], [sx, sz], [-sx, sz]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]); for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; wall(B, p[0], p[1], q[0], q[1], y0, y1, y0, col, style, ext); } slab(B, [P[0][0], y1, P[0][1]], [P[3][0], y1, P[3][1]], [P[2][0], y1, P[2][1]], [P[1][0], y1, P[1][1]], col, style, ext); }
-const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
-
-/** Splits an L/T/U-shaped house into overlapping wings, each with its own ridge. */
-function wings(r) {
-  let L = 0, a = 0, per = 0; const n = r.length; for (let i = 0; i < n; i++) { const p = r[i], q = r[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); per += l; if (l > L) { L = l; a = Math.atan2(q[1] - p[1], q[0] - p[0]); } }
-  const c = Math.cos(a), s = Math.sin(a), R = r.map(([x, z]) => [x * c + z * s, -x * s + z * c]); let ok = 0;
-  for (let i = 0; i < n; i++) { const p = R[i], q = R[(i + 1) % n], dx = Math.abs(q[0] - p[0]), dz = Math.abs(q[1] - p[1]), l = Math.hypot(dx, dz); if (Math.min(dx, dz) < 0.16 * l) ok += l; }
-  if (ok < per * 0.85) return null;
-  const snap = (v) => { v = v.sort((x, y) => x - y); const o = [v[0]]; for (const x of v) if (x - o[o.length - 1] > 0.7) o.push(x); o[o.length - 1] = Math.max(o[o.length - 1], v[v.length - 1]); return o; };
-  const X = snap(R.map((p) => p[0])), Z = snap(R.map((p) => p[1])), nx = X.length - 1, nz = Z.length - 1; if (nx < 1 || nz < 1 || nx > 11 || nz > 11) return null;
-  const cell = [], cov = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { cell.push(inside(R, (X[i] + X[i + 1]) / 2, (Z[j] + Z[j + 1]) / 2)); cov.push(false); }
-  const out = []; for (let it = 0; it < 6; it++) { let best = null, ba = 5;
-    for (let i0 = 0; i0 < nx; i0++) for (let j0 = 0; j0 < nz; j0++) { let lim = nz; for (let i1 = i0; i1 < nx; i1++) { let fresh = 0; for (let j = j0; j < lim; j++) if (!cell[j * nx + i1]) { lim = j; break; } if (lim <= j0) break; for (let i = i0; i <= i1; i++) for (let j = j0; j < lim; j++) if (!cov[j * nx + i]) fresh += (X[i + 1] - X[i]) * (Z[j + 1] - Z[j]); const A = (X[i1 + 1] - X[i0]) * (Z[lim] - Z[j0]); if (fresh > 3 && Math.min(X[i1 + 1] - X[i0], Z[lim] - Z[j0]) > 1.5 && A > ba) { ba = A; best = [i0, i1, j0, lim]; } } }
-    if (!best) break; for (let i = best[0]; i <= best[1]; i++) for (let j = best[2]; j < best[3]; j++) cov[j * nx + i] = true; out.push([X[best[0]], X[best[1] + 1], Z[best[2]], Z[best[3]]]); }
-  return { out, back: (x, z) => [x * c - z * s, x * s + z * c] };
-}
-function buildings(cx, cz, src) {
-  const B = new Geo(['color', 'bd', 'be']), ox = cx * C, oz = cz * C;
-  for (const id of src.b) {
-    const b = w.buildings[id], S = b[0], ht = b[1] / 10, min = b[2] / 10, seed = b[4] / 255, pick = (a) => a[(b[4] * 7 + id) % a.length], rings = []; for (let k = 6; k < b.length; k++) { const r = []; for (let i = 0; i < b[k].length; i += 2) r.push([b[k][i] / 10 - ox, b[k][i + 1] / 10 - oz]); rings.push(r); }
-    let lo = 1e9, hi = -1e9; for (const p of rings[0]) { const h = terrain(w, p[0] + ox, p[1] + oz); lo = Math.min(lo, h); hi = Math.max(hi, h); } const base = S <= 1 || S === 11 ? (lo + hi) / 2 : lo * 0.35 + hi * 0.65, top = base + ht, y0 = min ? base + min : lo - 0.6;
-    const col = S === 0 || S === 6 || S === 11 ? pick(PAL.house) : S === 1 ? pick(PAL.apartment) : S === 2 ? pick(PAL.campus) : S === 3 || S === 7 ? pick(PAL.retail) : S === 4 ? pick(PAL.office) : S === 5 ? pick(PAL.industrial) : S === 8 ? CONCRETE : S === 10 ? lin(0xbfd4d0) : lin(0xd8d6cf), rc = pick(PAL.roof), ext = [ht, seed];
-    if (S === 9) { const t0 = top - 0.5, r = rings[0]; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; wall(B, p[0], p[1], q[0], q[1], t0, top, t0, col, 22, ext); if (r.length < 9) box(B, p[0] * 0.88 + (r[0][0] + r[2][0]) * 0.06, p[1] * 0.88 + (r[0][1] + r[2][1]) * 0.06, 0, 0.14, 0.14, lo - 0.3, t0, CONCRETE, 22, ext); } cap(B, rings, top, FLAT[0], 21, ext); cap(B, rings, t0, col, 22, ext, true); continue; }
-    rings.forEach((r) => { for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; wall(B, p[0], p[1], q[0], q[1], y0, top, base, col, S + (r === rings[0] && i === b[5] ? 0.5 : 0), ext); } });
-    if (min) cap(B, rings, y0, col, 22, ext, true);
-    const W = (S === 0 || S === 1 || S === 6 || S === 7 || S === 11) && rings.length === 1 ? wings(rings[0]) : null;
-    cap(B, rings, top, W ? rc : pick(FLAT), W ? 20 : S === 10 ? 10 : 21, ext);
-    if (W) for (const [x0, x1, z0, z1] of W.out) {
-      const lx = x1 - x0, lz = z1 - z0, along = lx >= lz, sh = Math.min(lx, lz), rise = Math.min(sh * (S === 7 ? 0.42 : S === 11 ? 0.1 : S === 1 ? 0.2 : 0.27), 5), o = S === 11 ? 0.15 : 0.45, ye = top - (o * rise) / (sh / 2), yr = top + rise, hip = S !== 7 && seed > 0.62 ? sh * 0.42 : 0;
-      const P = (u, v, y) => { const [x, z] = along ? W.back(u, v) : W.back(v, u); return [x, y, z]; }, [a0, a1, c0, c1] = along ? [x0, x1, z0, z1] : [z0, z1, x0, x1], m = (c0 + c1) / 2, e0 = a0 - o, e1 = a1 + o, f0 = c0 - o, f1 = c1 + o, r0 = P(hip ? a0 + hip : e0, m, yr), r1 = P(hip ? a1 - hip : e1, m, yr);
-      const up = (a, b2, c, d) => { const flip = along ? 1 : 0; flip ? (d ? slab(B, a, d, c, b2, rc, 20, ext) : tri(B, a, c, b2, rc, 20, ext)) : d ? slab(B, a, b2, c, d, rc, 20, ext) : tri(B, a, b2, c, rc, 20, ext); };
-      up(P(e0, f0, ye), P(e1, f0, ye), r1, r0); up(P(e1, f1, ye), P(e0, f1, ye), r0, r1);
-      if (hip) { up(P(e1, f0, ye), P(e1, f1, ye), r1); up(P(e0, f1, ye), P(e0, f0, ye), r0); }
-      else for (const [u, sgn] of [[a0, 1], [a1, -1]]) { const a = P(u, c0, top - 0.02), c = P(u, c1, top - 0.02), t = P(u, m, yr - 0.03); (sgn > 0) === along ? tri(B, a, t, c, col, 23, ext) : tri(B, a, c, t, col, 23, ext); tri(B, ...((sgn > 0) === along ? [a, c, t] : [a, t, c]), col, 23, ext); }
-    } else if (S >= 2 && S <= 5 && ht > 4) { // rooftop plant
-      const r = rings[0]; let mx = 0, mz = 0; for (const p of r) { mx += p[0] / r.length; mz += p[1] / r.length; } let rad = 1e9; for (const p of r) rad = Math.min(rad, Math.hypot(p[0] - mx, p[1] - mz));
-      const a = Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]); if (rad > 7 && inside(r, mx, mz)) for (let k = 0; k < Math.min(4, rad / 6); k++) { const u = (((seed * 97 + k * 0.37) % 1) - 0.5) * rad, v = (((seed * 53 + k * 0.61) % 1) - 0.5) * rad, x = mx + u, z = mz + v; if (inside(r, x, z) && rings.slice(1).every((q) => !inside(q, x, z))) box(B, x, z, a, 1.3 + seed, 1 + (k % 2) * 0.8, top, top + 1.1 + (k % 3) * 0.3, FLAT[2], 22, ext); }
-    }
-  }
-  bridges(B, cx, cz, src);
-  return B.count ? B.out({ color: 3, bd: 4, be: 2 }) : null;
-}
-function cap(B, rings, y, col, style, ext, down) {
-  const v = rings.map((r) => r.map((p) => new Vector2(p[0], p[1]))); let f; try { f = ShapeUtils.triangulateShape(v[0].slice(), v.slice(1)); } catch { return; } const all = v.flat(), q = B.count;
-  for (const p of all) { B.p.push(p.x, y, p.y); B.n.push(0, down ? -1 : 1, 0); B.x.color.push(...col); B.x.bd.push(p.x, p.y, 1, style); B.x.be.push(...ext); }
-  for (const [a, b, c] of f) { const s = (all[b].x - all[a].x) * (all[c].y - all[a].y) - (all[b].y - all[a].y) * (all[c].x - all[a].x); (s > 0) !== !!down ? B.i.push(q + a, q + c, q + b) : B.i.push(q + a, q + b, q + c); }
+function buildings(cx, cz, src, detail) {
+  const B = new Geo(['color', 'bd', 'be']), T = new Geo(['color', 'bd', 'be']), size = { color: 3, bd: 4, be: 2 }; if (detail) near(B, T, src.b, cx * C, cz * C); else far(B, src.b, cx * C, cz * C);
+  bridges(B, cx, cz, src); return [B, T].map((g) => g.count ? g.out(size) : null);
 }
 function bridges(B, cx, cz, src) {
   const ox = cx * C, oz = cz * C, own = (x, z) => x >= ox && z >= oz && x < ox + C && z < oz + C, ext = [1, 0.5], all = src.e.filter((i) => w.edges[i][8] & 1), D = new Map(all.map((i) => [i, dense(w.edges[i])]));
@@ -191,8 +150,8 @@ function decks(cx, cz, src) { const G = new Geo(['rd', 'rm']), ox = cx * C, oz =
 const hash = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 const mat = (o, k, x, y, z, a, sx, sy, sz) => { const c = Math.cos(a), s = Math.sin(a); o.set([c * sx, 0, -s * sx, 0, 0, sy, 0, 0, s * sz, 0, c * sz, 0, x, y, z, 1], k * 16); };
 function trees(cx, cz, src) {
-  const by = [[], [], [], []], ox = cx * C, oz = cz * C; for (let i = 0; i < src.t.length; i += 3) { const x = src.t[i], z = src.t[i + 1]; by[src.t[i + 2] & 3].push([hash(x, z), x, z, (src.t[i + 2] >> 2) / 2]); }
-  return by.map((l) => { l.sort((a, b) => a[0] - b[0]); const m = new Float32Array(l.length * 16), c = new Float32Array(l.length * 3); l.forEach(([r, x, z, s], i) => { mat(m, i, x - ox, terrain(w, x, z) - 0.15, z - oz, r * 50, s * (0.85 + r * 0.3), s, s * (0.85 + r * 0.3)); const v = 0.78 + hash(z, x) * 0.44; c.set([v * (0.92 + r * 0.16), v, v * (0.9 + 0.2 * hash(x, 3))], i * 3); }); return { m, c }; });
+  const by = [[], [], [], []], ox = cx * C, oz = cz * C; for (let i = 0; i < src.t.length; i += 3) { const x = src.t[i], z = src.t[i + 1]; by[src.t[i + 2] & 3].push([hash(x, z), x, z, (src.t[i + 2] >> 2) * 0.75]); }
+  return by.map((l) => { l.sort((a, b) => a[0] - b[0]); const m = new Float32Array(l.length * 16), c = new Float32Array(l.length * 3); l.forEach(([r, x, z, s], i) => { mat(m, i, x - ox, terrain(w, x, z) - 0.15, z - oz, r * 50, ...((k) => [s * k, s, s * k])((s > 22 ? 0.8 : 1) * (0.85 + r * 0.3))); const v = 0.78 + hash(z, x) * 0.44; c.set([v * (0.92 + r * 0.16), v, v * (0.9 + 0.2 * hash(x, 3))], i * 3); }); return { m, c }; });
 }
 /** A growing list of instance matrices with the owner of each instance and an optional atlas cell. */
 class Inst { constructor(ox, oz) { this.ox = ox; this.oz = oz; this.l = []; } add(owner, x, y, z, a, sx, sy, sz, cell = 0) { this.l.push([owner, x, y, z, a, sx, sy, sz, cell]); } out() { const n = this.l.length, m = new Float32Array(n * 16), id = new Int32Array(n), cell = new Float32Array(n); this.l.forEach(([o, x, y, z, a, sx, sy, sz, c], i) => { mat(m, i, x - this.ox, y, z - this.oz, a, sx, sy, sz); id[i] = o; cell[i] = c; }); return { m, id, cell }; } }
@@ -212,18 +171,21 @@ function props(cx, cz, src) {
   return { lamps: lamps.out(), bus: bus.out(), posts: posts.out(), faces: faces.out(), blades: blades.out(), cars: [0, 1, 2].map((k) => { const l = cars.filter((c) => c[3] % 3 === k); return { m: put(l, 0.02), id: Uint8Array.from(l, (c) => c[3]) }; }) };
 }
 
-const ready = loadWorld(import.meta.env.BASE_URL).then((d) => { w = d; buildIndex(); postMessage({ ready: true }); });
+let photo = null; const ground = fetch(`${import.meta.env.BASE_URL}data/ground.jpg`).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => { photo = b; }).catch(() => {}); // flat colours if it is missing
+let give; const files = new Promise((r) => { give = r; }); // the main thread hands over its download
+const ready = Promise.all([files.then((f) => loadWorld(import.meta.env.BASE_URL, undefined, f)), ground]).then(([d]) => { w = d; buildIndex(); prepare(w); w.raw = null; postMessage({ ready: true }); });
 self.onmessage = async ({ data: q }) => {
+  if (q.files) { give(q.files); return; }
   await ready;
   if (q.type === 'overview') {
     const s = q.res / w.w, c = new OffscreenCanvas(q.res, Math.round(w.h * s)), g = c.getContext('2d', { alpha: false }); g.fillStyle = '#62783d'; g.fillRect(0, 0, c.width, c.height); g.setTransform(s, 0, 0, s, -w.x0 * s, -w.z0 * s);
     paint(g, { a: w.areas.keys(), e: [...w.edges.keys()].filter((i) => w.edges[i][2] <= 5), w: [], st: [] }, false);
-    g.fillStyle = '#9a958b'; g.beginPath(); for (const b of w.buildings) { path(g, b[6]); g.closePath(); } g.fill();
+    g.fillStyle = '#9a958b'; let n = 0; g.beginPath(); for (const b of w.buildings) { path(g, b[6]); g.closePath(); if (++n % 300 === 0) { g.fill(); g.beginPath(); } } g.fill(); // small batches: one huge path takes seconds
     const t = c.transferToImageBitmap(); postMessage({ id: q.id, tex: t }, [t]); return;
   }
   const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [] }, out = { id: q.id };
-  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(q.cx, q.cz, src); out.props = props(q.cx, q.cz, src); }
-  else { out.terrain = terrainMesh(q.cx, q.cz, 4); out.tex = texture(q.cx, q.cz, src, 256, false); out.buildings = buildings(q.cx, q.cz, src); out.decks = decks(q.cx, q.cz, src); out.trees = trees(q.cx, q.cz, src); }
-  const tr = [out.tex]; const grab = (g) => { if (!g) return; for (const k in g.attrs) tr.push(g.attrs[k][0].buffer); tr.push(g.index.buffer); }; grab(out.terrain); grab(out.roads); grab(out.buildings); grab(out.decks);
+  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(q.cx, q.cz, src); out.props = props(q.cx, q.cz, src); [out.shells, out.parts] = buildings(q.cx, q.cz, src, true); }
+  else { out.terrain = terrainMesh(q.cx, q.cz, 4); out.tex = texture(q.cx, q.cz, src, 256, false); [out.buildings] = buildings(q.cx, q.cz, src); out.decks = decks(q.cx, q.cz, src); out.trees = trees(q.cx, q.cz, src); }
+  const tr = [out.tex]; const grab = (g) => { if (!g) return; for (const k in g.attrs) tr.push(g.attrs[k][0].buffer); tr.push(g.index.buffer); }; grab(out.terrain); grab(out.roads); grab(out.buildings); grab(out.shells); grab(out.parts); grab(out.decks);
   postMessage(out, tr);
 };
