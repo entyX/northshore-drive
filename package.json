@@ -13,6 +13,7 @@
     "map:build": "node scripts/build-map.mjs",
     "photo:fetch": "node scripts/fetch-aerial.mjs && node scripts/fetch-lidar.mjs",
     "measure": "node scripts/measure.mjs && node scripts/build-nature.mjs",
+    "addresses:build": "node scripts/build-addresses.mjs",
     "test": "node --test \"tests/*.test.mjs\""
   },
   "dependencies": {

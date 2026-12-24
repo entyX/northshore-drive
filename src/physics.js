@@ -202,11 +202,11 @@ export class CarSim {
   /** Lamps, signs and signals: light ones snap off and take some speed with them, sturdy ones stop the car. */
   knock(x, z, rad, o) {
     const f = this.g.furniture?.hit(x, z, rad, this.y); if (!f) return; const s = Math.sin(this.h), c = Math.cos(this.h), k = this.g.furniture.strike(f[3], s * this.vf + c * this.vl, c * this.vf - s * this.vl, this.spec.mass);
-    if (k) { this.impact = Math.max(this.impact, this.speed * (1 - k), 2); this.vf *= k; this.vl *= k; } else this.bump(f[0], f[1], f[2], o, 0.2);
+    if (k) { this.impact = Math.max(this.impact, this.speed * (1 - k), 2); this.blow = Math.max(this.blow || 0, this.speed * (1 - k)); this.vf *= k; this.vl *= k; } else this.bump(f[0], f[1], f[2], o, 0.2);
   }
   bump(nx, nz, depth, arm, rest) {
     this.x += nx * depth; this.z += nz * depth; const fx = Math.sin(this.h), fz = Math.cos(this.h); let vx = fx * this.vf + fz * this.vl, vz = fz * this.vf - fx * this.vl; const n = vx * nx + vz * nz; if (n >= 0) return 0;
-    vx -= nx * n * (1 + rest); vz -= nz * n * (1 + rest); const f = 0.97; vx *= f; vz *= f; this.vf = vx * fx + vz * fz; this.vl = vx * fz - vz * fx; this.r += clamp((-n * arm * (fz * nx - fx * nz)) / (this.spec.wb * 5), -1.6, 1.6); this.impact = Math.max(this.impact, -n); return -n;
+    vx -= nx * n * (1 + rest); vz -= nz * n * (1 + rest); const f = 0.97; vx *= f; vz *= f; this.vf = vx * fx + vz * fz; this.vl = vx * fz - vz * fx; this.r += clamp((-n * arm * (fz * nx - fx * nz)) / (this.spec.wb * 5), -1.6, 1.6); this.impact = Math.max(this.impact, -n); this.blow = Math.max(this.blow || 0, -n); return -n; // blow: what the car drove into by itself
   }
   /** Ground slope under the wheels, and a body on four springs above it. */
   pose(dt) {
