@@ -1,22 +1,23 @@
 // World data shared by the main thread and the chunk workers.
 export const CLS = { ROAD_MAX: 10, FOOT: 10, PATH: 11, CYCLE: 12, STEPS: 13, CROSS: 14, RAIL: 15 };
 
-async function gunzip(url, type) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`Missing map file ${url}. Run "npm run map:build".`);
-  let buf = await r.arrayBuffer();
+async function gunzip(url, type, keep, given) {
+  let buf = given; if (!buf) { const r = await fetch(url); if (!r.ok) throw new Error(`Missing map file ${url}. Run "npm run map:build".`); buf = await r.arrayBuffer(); }
+  keep(buf);
   const b = new Uint8Array(buf, 0, 2);
   // Some servers already decompress .gz for the browser.
   if (b[0] === 0x1f && b[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return type === 'json' ? JSON.parse(new TextDecoder().decode(buf)) : buf;
 }
 
-export async function loadWorld(base, onProgress = () => {}) {
-  let done = 0; const tick = (v) => { onProgress(++done / 6); return v; };
-  const get = (n, t) => gunzip(`${base}data/${n}.gz`, t).then(tick);
+/** `files` holds already downloaded files by name, so workers do not fetch the map again. */
+export async function loadWorld(base, onProgress = () => {}, files = {}) {
+  let done = 0; const raw = {}; const tick = (v) => { onProgress(++done / 6); return v; };
+  const get = (n, t) => gunzip(`${base}data/${n}.gz`, t, (b) => { raw[n] = b; }, files[n]).then(tick);
   const [w, buildings, height, surface, trees, measured] = await Promise.all([get('world.json', 'json'), get('buildings.json', 'json'), get('height.bin'), get('surface.bin'), get('trees.bin'), get('measured.json', 'json')]);
   // Measured wall heights replace the estimates, so collisions match what is drawn.
   measured.forEach((m, i) => { if (m && m[1] && buildings[i]) buildings[i][1] = m[1]; });
-  return Object.assign(w, { buildings, measured, H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) });
+  return Object.assign(w, { raw, buildings, measured, H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) });
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

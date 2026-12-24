@@ -25,10 +25,11 @@ const edgeDist = (r, x, z) => { let d = 1e9; for (let i = 0; i < r.length; i++) 
 function fit(pts, k, mid) { let use = pts, c = 0, s = 0; for (let it = 0; it < 3; it++) { const n = use.length; let a = 0, b = 0, aa = 0, ab = 0; for (const p of use) { const d = Math.abs(p[k] - mid); a += d; b += p[2]; aa += d * d; ab += d * p[2]; } const D = n * aa - a * a; s = D > 1e-6 ? Math.max(0, -(n * ab - a * b) / D) : 0; c = (b + s * a) / n; const e = (p) => Math.abs(p[2] - c + s * Math.abs(p[k] - mid)), lim = Math.max(0.35, 3 * med(use.map(e))), next = pts.filter((p) => e(p) < lim); if (next.length < Math.max(5, pts.length * 0.5)) break; use = next; } let cost = 0; for (const p of pts) cost += Math.min(1.5, Math.abs(p[2] - c + s * Math.abs(p[k] - mid))); return { c, s, cost: cost / pts.length }; }
 /** Best simple roof over one rectangle. */
 function roofOf(P, [x0, x1, z0, z1]) {
-  if (P.length < 6) return null; const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, alongX = fit(P, 1, mz), alongZ = fit(P, 0, mx), level = med(P.map((p) => p[2]), 0.55); let flat = 0; for (const p of P) flat += Math.min(1.5, Math.abs(p[2] - level)); flat /= P.length;
+  if (P.length < 6) return null; const seen = P.map((p) => p[2]).sort((a, b) => a - b), peak = seen[Math.floor((P.length - 1) * 0.98)], foot = seen[0]; const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, alongX = fit(P, 1, mz), alongZ = fit(P, 0, mx), level = med(P.map((p) => p[2]), 0.55); let flat = 0; for (const p of P) flat += Math.min(1.5, Math.abs(p[2] - level)); flat /= P.length;
+  if (Math.min(x1 - x0, z1 - z0) < 3 || P.length < 14) return { cost: flat, eave: level, ridge: level, shape: 0 }; // too little to tell a slope
   const x = alongX.cost <= alongZ.cost * (x1 - x0 >= z1 - z0 ? 1.1 : 0.9), g = x ? alongX : alongZ, half = (x ? z1 - z0 : x1 - x0) / 2, rise = Math.min(g.s, 1.15) * half; if (rise < 0.4 || g.cost > flat * 0.85) return { cost: flat, eave: level, ridge: level, shape: 0 };
   let shape = x ? 1 : 2; const ha = (x ? x1 - x0 : z1 - z0) / 2, u = (p) => Math.abs(x ? p[0] - mx : p[1] - mz), v = (p) => Math.abs(x ? p[1] - mz : p[0] - mx), near = P.filter((p) => v(p) < half * 0.4), end = near.filter((p) => u(p) > ha * 0.72).map((p) => p[2]), core = near.filter((p) => u(p) < ha * 0.4).map((p) => p[2]); if (end.length > 2 && core.length > 2 && med(core) - med(end) > rise * 0.3) shape += 2;
-  return { cost: g.cost, eave: g.c - rise, ridge: g.c, shape };
+  const ridge = Math.min(g.c, peak + 0.2); return { cost: g.cost, eave: Math.min(ridge - 0.3, Math.max(g.c - rise, foot - 0.6)), ridge, shape }; // never past what was seen
 }
 /** Splits a rectangle where the roof clearly changes level, such as a two-storey part beside a garage. */
 function roofParts(P, R, depth = 2) {

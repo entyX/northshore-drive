@@ -143,8 +143,10 @@ function props(cx, cz, src) {
 }
 
 let photo = null; const ground = fetch(`${import.meta.env.BASE_URL}data/ground.jpg`).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => { photo = b; }).catch(() => {}); // flat colours if it is missing
-const ready = Promise.all([loadWorld(import.meta.env.BASE_URL), ground]).then(([d]) => { w = d; buildIndex(); prepare(w); postMessage({ ready: true }); });
+let give; const files = new Promise((r) => { give = r; }); // the main thread hands over its download
+const ready = Promise.all([files.then((f) => loadWorld(import.meta.env.BASE_URL, undefined, f)), ground]).then(([d]) => { w = d; buildIndex(); prepare(w); w.raw = null; postMessage({ ready: true }); });
 self.onmessage = async ({ data: q }) => {
+  if (q.files) { give(q.files); return; }
   await ready;
   if (q.type === 'overview') {
     const s = q.res / w.w, c = new OffscreenCanvas(q.res, Math.round(w.h * s)), g = c.getContext('2d', { alpha: false }); g.fillStyle = '#62783d'; g.fillRect(0, 0, c.width, c.height); g.setTransform(s, 0, 0, s, -w.x0 * s, -w.z0 * s);
