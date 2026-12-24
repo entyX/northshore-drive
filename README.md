@@ -40,6 +40,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 
 ## Cars, garage and saves
 
+- There are 23 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
 - Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
 - Garage figures are measured from the driving model. Freeplay and Driving each have their own progress, saved in your browser. **Saved game** in the menu exports it to a file and imports it again.
@@ -90,6 +91,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/world.js` streams map tiles; `src/materials.js` shaders, sky and visual styles
 - `src/physics.js`, `src/vehicles.js`, `src/traffic.js` driving, cars, traffic, signals, routing
 - `src/player.js`, `src/walker.js`, `src/character.js`, `src/camera.js` walking, getting in and out, the figure, cameras
+- `src/bodies.js`, `src/fleet.js`, `src/damage.js`, `src/crowd.js` car shapes, the larger fleet, dents, drawing many cars at once
 - `src/cars.js`, `src/garage.js`, `src/theft.js`, `src/interact.js` which cars exist, the garage, opening parked cars
 - `src/address.js`, `src/arrive.js`, `src/travel.js` address search, safe places to arrive, when travel is allowed
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
