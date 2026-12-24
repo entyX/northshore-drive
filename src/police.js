@@ -3,6 +3,7 @@
 import { CarSim } from './physics.js';
 import { CARS } from './vehicles.js';
 import { overlap, shove } from './net.js';
+import { terrain } from './data.js';
 
 const G = 9.81, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), base = (id) => CARS.find((c) => c.id === id), punch = (c, k) => c.tq.map(([r, t]) => [r, Math.round(t * k)]);
 /** Patrol vehicles. Real names in plain text on our own body shapes; figures marked in `source`. */
@@ -10,7 +11,7 @@ export const FLEET = [
   { ...base('cascade'), id: 'police-suv', name: 'Ford Police Interceptor Utility', maker: 'Ford', model: 'Police Interceptor Utility', year: 2021, mass: 2230, tq: punch(base('cascade'), 1.6), top: 61, mu: 1.0, roof: 1.77, L: 5.05, W: 2.0, sill: 0.34, cg: 0.62, police: true, source: 'All-wheel-drive utility with the 400 hp V6. Weight, torque curve, grip and top speed are estimates.' },
   { ...base('alder'), id: 'police-sedan', name: 'Dodge Charger Pursuit', maker: 'Dodge', model: 'Charger Pursuit', year: 2021, drivetrain: 'AWD', bias: 0.45, mass: 2000, tq: punch(base('alder'), 2.15), top: 64, mu: 1.03, L: 5.04, W: 1.9, police: true, source: 'All-wheel-drive sedan with the 370 hp V8. Weight, torque curve, grip and top speed are estimates.' },
 ];
-const WANT = [0, 1, 2, 4, 6, 8], PATROLS = 2, SKILL = [0.8, 0.85, 0.92, 1, 1.06, 1.12];
+const WANT = [0, 1, 2, 4, 6, 8], MOST = 8, PATROLS = 2, SKILL = [0.8, 0.85, 0.92, 1, 1.06, 1.12];
 const SLOTS = [[-5.6, 0], [0.5, 2.5], [6.4, 0.4], [0.5, -2.5], [-11, 1.2], [-11, -1.4], [-16.5, 0], [-22, 0.8]]; // behind, left, ahead, right, then a queue
 
 const AROUND = [[-6.4, 0], [6.8, 0], [0.6, 3.2], [0.6, -3.2], [-7, 3.6], [7.4, -3.6], [-13, 0.4], [13.4, 0]]; // places around a stopped car
@@ -53,7 +54,7 @@ export class Police {
   get chasing() { return this.units.filter((u) => u.mode !== 'return'); }
   say(text) { this.events?.emit('radio', { text }); }
 
-  add(x, z, h, mode, spec, v = 0) { const u = new Driver(this.ground, spec || FLEET[this.id % 3 === 2 ? 1 : 0]); u.sim.place(x, z, h); u.sim.vf = v; u.id = ++this.id; u.mode = mode; u.age = 0; u.lost = 0; this.units.push(u); return u; }
+  add(x, z, h, mode, spec, v = 0, y = undefined) { const u = new Driver(this.ground, spec || FLEET[this.id % 3 === 2 ? 1 : 0]); u.sim.place(x, z, h, y); u.sim.vf = v; u.id = ++this.id; u.mode = mode; u.age = 0; u.lost = 0; this.units.push(u); return u; }
   /** Out of the player's sight, and never straight ahead of them. */
   hidden(x, z, p) { const d = Math.hypot(x - p.x, z - p.z), a = Math.abs(wrap(Math.atan2(x - p.x, z - p.z) - (p.speed > 2 ? p.h : p.look ?? p.h))); return d > 150 && (a > 0.9 || d > 330) && (d > 400 || !this.law.sight(p.x, p.z, x, z)); }
   spawn(p, at = p) {
@@ -62,8 +63,10 @@ export class Police {
       const e = this.w.edges[n.e]; let h = n.h; if (this.ground.hit(n.x, n.z, 1.3, this.ground.height(n.x, n.z, 1e4))) continue; tries++; const way = this.roads.route(n, at); if (!way) continue; const q = way.pts; if (!e[5] && Math.cos(Math.atan2(q[4] - n.x, q[5] - n.z) - h) < 0) h += Math.PI;
       const cost = way.len; if (!best || cost < best.cost) best = { n, h, cost }; if (cost < 550) break; // close by road, not only as the crow flies
     }
-    return best && this.add(best.n.x - Math.cos(best.h) * 1.7, best.n.z + Math.sin(best.h) * 1.7, best.h, 'pursue');
+    return best && this.add(best.n.x - Math.cos(best.h) * 1.7, best.n.z + Math.sin(best.h) * 1.7, best.h, 'pursue', undefined, 0, this.level(best.n));
   }
+  /** Height of the road itself, so a car is never put on the bridge above it. */
+  level(n) { const h = this.w.edges[n.e][10]; return (h ? h[Math.min(h.length - 1, n.k / 2)] / 100 : terrain(this.w, n.x, n.z)) + 0.6; }
   /** Turns a patrol car in traffic into a pursuit car where it stands. */
   dispatch(c) { const L = this.traffic.list, i = L.indexOf(c); if (i >= 0) L.splice(i, 1); const u = this.add(c.x, c.z, c.h, 'pursue', c.police, c.v); u.sim.y = c.y; c.police = null; return u; }
 
@@ -71,7 +74,7 @@ export class Police {
     this.clock += dt; const law = this.law, stars = law.stars, last = this.trail[this.trail.length - 1]; if (!law.on) { if (this.units.length || this.spikes) this.clear(); return; }
     if (!last || Math.hypot(p.x - last[0], p.z - last[1]) > 4) { this.trail.push([p.x, p.z]); if (this.trail.length > 110) this.trail.shift(); this.tracks = smoothPath(this.trail.flat(), 0, 1); }
     this.patrols(p); const active = this.chasing;
-    if (stars) { if (active.length < WANT[stars] && this.clock > (this.next || 0)) { this.next = this.clock + (active.length ? 2.5 : 0.5); const spot = law.last || p, near = (this.traffic?.list || []).filter((c) => c.police && Math.hypot(c.x - spot.x, c.z - spot.z) < 260).sort((a, b) => Math.hypot(a.x - spot.x, a.z - spot.z) - Math.hypot(b.x - spot.x, b.z - spot.z))[0]; const u = near ? this.dispatch(near) : this.units.find((v) => v.mode === 'return') || this.spawn(p, spot); if (u) { u.mode = 'pursue'; u.age = 0; if (active.length === 0) this.say('Unit responding'); } } if (stars >= 3 && law.seen && !p.onFoot && this.clock > this.blockAt) this.roadblock(p, stars); }
+    if (stars) { if (active.length < WANT[stars] && (this.units.length < MOST || this.units.some((v) => v.mode === 'return')) && this.clock > (this.next || 0)) { this.next = this.clock + (active.length ? 2.5 : 0.5); const spot = law.last || p, near = (this.traffic?.list || []).filter((c) => c.police && Math.hypot(c.x - spot.x, c.z - spot.z) < 260).sort((a, b) => Math.hypot(a.x - spot.x, a.z - spot.z) - Math.hypot(b.x - spot.x, b.z - spot.z))[0]; const u = this.units.find((v) => v.mode === 'return' && (this.units.length >= MOST || !near)) || (near ? this.dispatch(near) : this.spawn(p, spot)); if (u) { u.mode = 'pursue'; u.age = 0; if (active.length === 0) this.say('Unit responding'); } } if (stars >= 3 && law.seen && !p.onFoot && this.clock > this.blockAt) this.roadblock(p, stars); }
     else for (const u of active) { u.mode = 'return'; u.path = []; }
     const chase = this.units.filter((u) => u.mode === 'pursue').sort((a, b) => Math.hypot(a.sim.x - p.x, a.sim.z - p.z) - Math.hypot(b.sim.x - p.x, b.sim.z - p.z)); chase.forEach((u, i) => { if (u.slot === undefined || u.slot >= chase.length || chase.some((o) => o !== u && o.slot === u.slot)) u.slot = i; });
     for (const u of this.units) { u.age += dt; if (u.mode !== 'pursue') u.place = undefined; this.steer(u, dt, p, stars, wet); } this.contact(p, dt); this.strip(p); if (this.traffic?.collide) for (const u of this.units) this.traffic.collide(u.sim);
@@ -89,7 +92,7 @@ export class Police {
     const top = (s.spec.top - 2) * skill, seen = law.seen, T = this.tracks, goal = seen ? p : law.last || p;
     if (seen && d < 32 && (d < 14 || law.sight(s.x, s.z, p.x, p.z))) { // close: take a place around the car
       const fx = Math.sin(p.h), fz = Math.cos(p.h), slow = p.speed < 4 && stars > 1, q = stars <= 1 ? [-9 - 6.5 * u.slot, 0] : stars === 2 ? [-5.6 - 7 * u.slot, 0] : SLOTS[u.slot] || [-24, 0];
-      if (p.onFoot) { u.aim(dt, p.x, p.z, d < 8 + 2 * u.slot ? 0 : Math.min(9, d * 0.6), wet); return; }
+      if (p.onFoot) { const gap = d - 6.5 - 2.5 * u.slot; u.aim(dt, p.x, p.z, gap < 0 ? 0 : Math.min(11, p.speed + gap * 0.5, Math.sqrt(8 * gap)), wet); return; }
       if (slow) { // stopped: take the nearest free place around the car
         const free = AROUND.map(([f, l], i) => ({ i, x: p.x + fx * f + fz * l, z: p.z + fz * f - fx * l })).filter((o) => !this.units.some((v) => v !== u && v.place === o.i)).map((o) => ({ ...o, d: Math.hypot(o.x - s.x, o.z - s.z) + (o.i === u.place ? -2 : 0) + (o.i > 3 ? 12 : 0) })).sort((m, n) => m.d - n.d)[0];
         u.place = free?.i; const e = free ? Math.hypot(free.x - s.x, free.z - s.z) : 0; if (!free || e < 1.6 || d < 5.2 && s.speed < 2) u.aim(dt, s.x + Math.sin(s.h) * 9, s.z + Math.cos(s.h) * 9, 0, wet); else u.aim(dt, free.x, free.z, Math.min(clamp(e * 0.6, 1.8, 9), Math.max(0, block - 0)), wet); u.path = []; return;
@@ -106,8 +109,8 @@ export class Police {
 
   /** Cars push each other. Only a player who drives into a patrol car is blamed. */
   contact(p, dt) {
-    for (const u of this.units) u.cool = Math.max(0, (u.cool || 0) - dt); const hit = (a, A, b, B, blame) => { const o = overlap(a, A, b, B); if (!o) return; const [nx, nz, dep, arm, arm2] = o, ma = A.mass, mb = B.mass, k = mb / (ma + mb); a.x += nx * dep * k; a.z += nz * dep * k; b.x -= nx * dep * (1 - k); b.z -= nz * dep * (1 - k); const va = [Math.sin(a.h) * a.vf + Math.cos(a.h) * a.vl, Math.cos(a.h) * a.vf - Math.sin(a.h) * a.vl], vb = [Math.sin(b.h) * b.vf + Math.cos(b.h) * b.vl, Math.cos(b.h) * b.vf - Math.sin(b.h) * b.vl], rel = (va[0] - vb[0]) * nx + (va[1] - vb[1]) * nz; if (rel >= 0) return; const j = -rel * 1.15; shove(a, nx * j * k, nz * j * k, arm); shove(b, -nx * j * (1 - k), -nz * j * (1 - k), arm2); blame?.(-(va[0] * nx + va[1] * nz), vb[0] * nx + vb[1] * nz, -rel); };
-    if (p.sim && !p.onFoot) for (const u of this.units) hit(p.sim, p.sim.spec, u.sim, u.sim.spec, (mine, theirs, rel) => { const cut = u.sim.vf < p.speed && Math.cos(u.sim.h - p.h) > 0.5; if (mine > 3 && mine > theirs + 1 && rel > (cut ? 7 : 4) && !u.cool) { u.cool = 3; this.events?.emit('collision', { speed: rel, police: true, car: p.car }); } });
+    for (const u of this.units) { u.cool = Math.max(0, (u.cool || 0) - dt); const dx = p.x - u.sim.x, dz = p.z - u.sim.z, l = Math.hypot(dx, dz) || 1, f = Math.sin(u.sim.h), g = Math.cos(u.sim.h), came = ((f * u.sim.vf + g * u.sim.vl) * dx + (g * u.sim.vf - f * u.sim.vl) * dz) / l; u.came = Math.max(came, (u.came || 0) - 12 * dt); } const hit = (a, A, b, B, blame) => { const o = overlap(a, A, b, B); if (!o) return; const [nx, nz, dep, arm, arm2] = o, ma = A.mass, mb = B.mass, k = mb / (ma + mb); a.x += nx * dep * k; a.z += nz * dep * k; b.x -= nx * dep * (1 - k); b.z -= nz * dep * (1 - k); const va = [Math.sin(a.h) * a.vf + Math.cos(a.h) * a.vl, Math.cos(a.h) * a.vf - Math.sin(a.h) * a.vl], vb = [Math.sin(b.h) * b.vf + Math.cos(b.h) * b.vl, Math.cos(b.h) * b.vf - Math.sin(b.h) * b.vl], rel = (va[0] - vb[0]) * nx + (va[1] - vb[1]) * nz; if (rel >= 0) return; const j = -rel * 1.15; shove(a, nx * j * k, nz * j * k, arm); shove(b, -nx * j * (1 - k), -nz * j * (1 - k), arm2); blame?.(-(va[0] * nx + va[1] * nz), vb[0] * nx + vb[1] * nz, -rel); };
+    if (p.sim && !p.onFoot) for (const u of this.units) hit(p.sim, p.sim.spec, u.sim, u.sim.spec, (mine, theirs, rel) => { const cut = u.sim.vf < p.speed && Math.cos(u.sim.h - p.h) > 0.5; if (mine > 3 && mine > theirs + 1 && mine > u.came * 1.5 && rel > (cut ? 7 : 4) && !u.cool) { u.cool = 3; this.events?.emit('collision', { speed: rel, police: true, car: p.car }); } });
     for (let i = 0; i < this.units.length; i++) for (let j = i + 1; j < this.units.length; j++) hit(this.units[i].sim, this.units[i].sim.spec, this.units[j].sim, this.units[j].sim.spec);
   }
 
@@ -116,7 +119,8 @@ export class Police {
     this.blockAt = this.clock + 9; const n = this.roads.nearest(p.x, p.z, 4, 1, p.y); if (!n || p.speed < 6 || this.units.some((u) => u.mode === 'block')) return false; let e = n.e, dir = Math.cos(p.h - n.h) >= 0 ? 1 : -1, len = 0; const w = this.w;
     for (let k = 0; k < 40 && len < 330; k++) { const E = w.edges[e], node = dir > 0 ? E[1] : E[0], q = E[9], m = q.length, h = dir > 0 ? Math.atan2(q[m - 2] - q[m - 4], q[m - 1] - q[m - 3]) : Math.atan2(q[0] - q[2], q[1] - q[3]); let best = null, ba = 0.7; for (const [i, d] of this.roads.out[node]) { if (i === e || w.edges[i][2] > 4) continue; const r = w.edges[i][9], z = r.length, g = d > 0 ? Math.atan2(r[2] - r[0], r[3] - r[1]) : Math.atan2(r[z - 4] - r[z - 2], r[z - 3] - r[z - 1]), t = Math.abs(wrap(g - h)); if (t < ba) { ba = t; best = [i, d]; } } if (!best) return false; [e, dir] = best; len += this.roads.len[e]; }
     const E = w.edges[e]; if (len < 230 || E[8] & 1 || E[6] < 30) return false; const q = E[9], a = Math.floor(q.length / 4) * 2, b = Math.min(q.length - 2, a + 2), i0 = b === a ? a - 2 : a, x = (q[i0] + q[b]) / 20, z = (q[i0 + 1] + q[b + 1]) / 20, h = Math.atan2(q[b] - q[i0], q[b + 1] - q[i0 + 1]) + (dir > 0 ? 0 : Math.PI), d = Math.hypot(x - p.x, z - p.z); if (d < 170 || d < 300 && this.law.sight(p.x, p.z, x, z)) return false;
-    const hw = E[6] / 10, rx = -Math.cos(h), rz = Math.sin(h); for (const s of [-1, 1]) { const o = s * Math.max(1.6, hw * 0.55), u = this.units.filter((v) => v.mode === 'pursue' && Math.hypot(v.sim.x - p.x, v.sim.z - p.z) > 220)[0]; if (u) this.units.splice(this.units.indexOf(u), 1); this.add(x + rx * o, z + rz * o, h + Math.PI / 2 + s * 0.25, 'block'); }
+    const spare = this.units.filter((v) => v.mode !== 'block' && Math.hypot(v.sim.x - p.x, v.sim.z - p.z) > 220 && this.hidden(v.sim.x, v.sim.z, p)).slice(0, 2); if (this.units.length - spare.length + 2 > MOST) return false; this.units = this.units.filter((v) => !spare.includes(v));
+    const hw = E[6] / 10, rx = -Math.cos(h), rz = Math.sin(h); for (const s of [-1, 1]) { const o = s * Math.max(1.6, hw * 0.55); this.add(x + rx * o, z + rz * o, h + Math.PI / 2 + s * 0.25, 'block', undefined, 0, terrain(w, x, z) + 0.6); }
     if (stars >= 4) this.spikes = { x: x - Math.sin(h) * 16, z: z - Math.cos(h) * 16, h, half: hw * 0.8, t: 45, y: this.ground.height(x, z, 1e4) }; this.blockAt = this.clock + 40; this.say(stars >= 4 ? 'Roadblock and spike strip in place' : 'Roadblock in place'); return true;
   }
   strip(p) { const k = this.spikes; if (!k) return; if (!this.units.some((u) => u.mode === 'block')) { this.spikes = null; return; } if (p.onFoot) return; const dx = p.x - k.x, dz = p.z - k.z, along = dx * Math.sin(k.h) + dz * Math.cos(k.h), across = Math.abs(dx * Math.cos(k.h) - dz * Math.sin(k.h)); if (Math.abs(along) < 1.2 && across < k.half && Math.abs(p.y - k.y) < 3 && !p.car?.flat) this.events?.emit('spiked', { car: p.car }); }

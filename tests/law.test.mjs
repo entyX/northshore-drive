@@ -35,3 +35,16 @@ test('ten minutes of careful driving earns nothing', () => { // traffic cars obe
   const traffic = new Traffic(w, roads, ground, { add() {} }); traffic.max = 24; const body = { x: 0, z: 0, y: 0, h: 0 }, laws = new Map(); let time = 0, watched = 0; const bad = [];
   for (const [x, z] of [[-1000, 0], [-2000, 900], [1900, 700]]) { body.x = x; body.z = z; for (let t = 0; t < 120; t += DT) { time += DT; traffic.update(DT, null, body); for (const c of traffic.list) { if (c.kind && c.hl > 4) continue; let L = laws.get(c); if (!L) laws.set(c, (L = make())); const p = { x: c.x, y: c.y, z: c.z, h: c.h, speed: c.v, onFoot: false }; L.law.tick(DT, p, [{ x: c.x + 3, z: c.z }], traffic.t); watched += DT; } } }
   for (const [c, L] of laws) for (const o of L.events.of('offence')) bad.push(`${o.text} (${o.type}) ${o.why || ''}`); console.log((watched / 60).toFixed(0), 'minutes watched,', bad.length, 'false reports', bad.slice(0, 12)); assert.ok(watched > 600); assert.equal(bad.length, 0); });
+test('being hit, or landing hard, is not the player\'s crash; driving into something and leaving is', () => {
+  const go = (hit) => { const L = make(), lim = w.edges[street][7] / MPH * 0.9; run(L, street, 1, 30, 60, () => lim); L.events.emit('collision', hit); run(L, street, 1, 60, 220, () => lim); return L.types(); };
+  assert.deepEqual(go({ speed: 6, own: 0 }), []); assert.deepEqual(go({ speed: 6, own: 1.5 }), []); assert.deepEqual(go({ speed: 6, own: 6 }), ['hitRun']); assert.deepEqual(go({ speed: 6 }), ['hitRun']);
+  const L = make(), v = w.edges[street][7] / MPH * 0.9; run(L, street, 1, 30, 60, () => v); L.events.emit('collision', { speed: 6, own: 0 }); L.events.emit('collision', { speed: 5, own: 5 }); run(L, street, 1, 60, 220, () => v); assert.deepEqual(L.types(), [], 'pushed into a wall');
+});
+test('walking or running beside a patrol car ends in arrest, running clear does not', () => {
+  const go = (v, gap, secs) => { const L = make(), q = at(street, 1, 40, 0), p = person(q, v, { onFoot: true }); L.law.tick(DT, p, [{ x: p.x + 9, z: p.z }], 0); L.law.commit('theft'); for (let t = 0; t < secs && !L.events.of('busted').length; t += DT) L.law.tick(DT, p, [{ x: p.x + gap, z: p.z }], t); return L.events.of('busted').length; };
+  assert.equal(go(2.1, 8, 8), 1); assert.equal(go(5.8, 12, 14), 1); assert.equal(go(5.8, 12, 5), 0); assert.equal(go(5.8, 30, 40), 0);
+});
+test('a theft nobody saw is reported even if the player got out or changed cars', () => {
+  const L = make(), p = person(at(street, 1, 40, 0), 0, { onFoot: true }); L.law.tick(DT, p, [], 0); L.events.emit('theft', { x: p.x, z: p.z }); const far = { ...p, x: p.x + 90 }; for (let t = 0; t < 24; t += DT) L.law.tick(DT, far, [], t); assert.equal(L.law.stars, 0); for (let t = 0; t < 2; t += DT) L.law.tick(DT, far, [], t); assert.ok(L.law.stars >= 2); assert.ok(Math.abs(L.law.last.x - p.x) < 1, 'police look where it was taken');
+  const K = make(); K.law.tick(DT, p, [], 0); K.events.emit('theft', { x: p.x, z: p.z }); K.events.emit('keepCar'); for (let t = 0; t < 30; t += DT) K.law.tick(DT, far, [], t); assert.equal(K.law.stars, 0);
+});

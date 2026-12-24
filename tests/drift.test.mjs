@@ -7,3 +7,4 @@ test('a held slide scores, more for angle and speed', () => { const go = (s) => 
 test('normal driving and tiny slides score nothing', () => { const { d, log } = make(); run(d, slide(1), 10); run(d, { ...slide(8), slipR: 0 }, 5); assert.equal(log.length, 0); assert.equal(d.points, 0); });
 test('linked slides raise the multiplier, a pause banks the score', () => { const { d, log } = make(); run(d, slide(7), 1); run(d, slide(0), 0.5); run(d, slide(-7), 1); assert.ok(d.mult > 1); run(d, slide(0), 2); assert.equal(log.length, 1); assert.equal(log[0][1].best, true); assert.equal(d.mult, 1); });
 test('a crash loses the chain', () => { const { d, log } = make(); run(d, slide(7), 2); d.update(dt, slide(7), 6); assert.equal(log[0][0], 'driftLost'); assert.equal(d.best, 0); });
+test('flicking the wheel does not raise the multiplier', () => { const { d } = make(); for (let i = 0; i < 12; i++) run(d, slide(i % 2 ? 7 : -7), 0.4); assert.ok(d.mult <= 3, `${d.mult}`); });

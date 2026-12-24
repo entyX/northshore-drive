@@ -5,17 +5,20 @@ import { PatrolView, Siren } from './patrol.js';
 const $ = (s) => document.querySelector(s);
 
 export class Chase {
-  /** g: { game, w, ground, roads, traffic, scene, sound, events, toast, night, view, release } ; release(stolen) puts an arrested player back on foot. */
+  /** g: { game, w, ground, roads, traffic, scene, sound, events, toast, night, view, release } ; release() puts an arrested player back on foot, takes stolen cars away and says whether there were any. */
   constructor(g) {
     Object.assign(this, g); const { w: world, roads, ground, events, traffic } = g; this.law = new Law({ world, roads, ground, events }); this.police = new Police({ world, roads, ground, law: this.law, events, traffic }); this.view3d = new PatrolView(g.scene); this.siren = new Siren(g.sound); this.flat = []; this.clock = 0; this.until = 0; this.stars = -1;
     const on = (n, f) => events.on(n, f); on('step', ({ dt, player }) => this.step(dt, player)); on('mode', () => this.reset()); on('start', () => this.reset()); on('teleport', () => { if (!this.law.stars) this.police.clear(); });
-    on('offence', (e) => this.sign(e.text, 'New offence')); on('signal', () => this.sign('Pull over and stop', 'Bothell Police', 9)); on('ticket', ({ list }) => this.sign(`Ticket: ${list.join(', ') || 'traffic stop'}`, 'You can go', 6)); on('radio', ({ text }) => this.sign(text, 'Police radio', 3)); on('escaped', () => { this.repair(); this.sign('They lost you', 'No longer wanted'); });
-    on('busted', ({ stolen }) => { this.repair(); this.police.clear(); g.release(stolen); this.sign(stolen ? 'The car went back to its owner' : 'Your car is where you left it', 'Arrested', 7); }); on('spiked', ({ car }) => { if (!car || car.flat) return; car.flat = true; this.flat.push([car, car.sim.spec]); car.sim.spec = { ...car.sim.spec, mu: car.sim.spec.mu * 0.62, top: 14 }; this.sign('Your tyres are flat', 'Spike strip'); g.sound.thud(6); });
+    on('offence', (e) => this.sign(e.text, 'New offence')); on('signal', () => this.sign('Pull over and stop', 'Bothell Police', 9)); on('ticket', ({ list }) => { this.repair(); this.sign(`Ticket: ${list.join(', ') || 'traffic stop'}`, 'You can go', 6); }); on('radio', ({ text }) => this.sign(text, 'Police radio', 3)); on('escaped', () => { this.repair(); this.sign('They lost you', 'No longer wanted'); });
+    on('busted', () => { this.repair(); this.police.clear(); const stolen = g.release(); // any taken car is lost, also one left at the kerb
+      this.sign(stolen ? 'The car went back to its owner' : 'Your car is where you left it', 'Arrested', 7); }); on('spiked', ({ car }) => { if (!car || car.flat) return; car.flat = true; this.flat.push([car, car.sim.spec]); car.sim.spec = { ...car.sim.spec, mu: car.sim.spec.mu * 0.62, top: 14 }; this.sign('Your tyres are flat', 'Spike strip'); g.sound.thud(6); });
     g.game.guards.teleport.push(() => (this.law.stars ? 'You cannot do that while police are looking for you' : ''));
   }
   reset() { this.repair(); this.law.clear(); this.police.clear(); this.law.on = this.game.mode === 'driving'; this.hide(); }
   repair() { for (const [v, spec] of this.flat) { v.sim.spec = spec; v.flat = false; } this.flat = []; }
   sign(text, head, secs = 4) { const e = $('#police-note'); e.querySelector('i').textContent = head; e.querySelector('em').textContent = text; e.hidden = false; this.until = this.clock + secs; }
+  /** Menus that stop the game also stop the sirens. */
+  quiet(dt) { this.siren.update(dt, [], this.p || this.game.you, 0, false); }
   hide() { $('#police-note').hidden = true; this.until = 0; }
 
   step(dt, p) {
