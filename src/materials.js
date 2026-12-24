@@ -15,6 +15,7 @@ function patch(m, key, { vHead = '', vBody = '', fHead = '', fColor = '', fEmit 
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${vHead}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vBody}\nvec4 wp_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwp_=instanceMatrix*wp_;\n#endif\nvW=(modelMatrix*wp_).xyz;`);
+    if (key === 'leafy') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}${fHead}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nvec3 emit_=vec3(0.);\n${fColor}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=emit_;\n${fEmit}`);
@@ -82,13 +83,34 @@ export const buildingMaterial = () => patch(new THREE.MeshLambertMaterial({ vert
       c*=.72+.28*smoothstep(0.,2.2,v);
     } else if(s==20.){ float a=fwidth(vW.y)+.001; c*=.82+.36*vn(vW.xz*2.6); c*=1.-.2*smoothstep(.03,0.,abs(fract(vW.y/.14)*.14-.015))*smoothstep(.1,.02,a); c=mix(c,c*vec3(.75,1.05,.6),smoothstep(.55,.9,vn(vW.xz*.3+sd*9.))*.4); }
     else if(s==21.){ c*=.85+.25*vn(vW.xz*.5); }
-    else { c*=.92+.14*vn(vW.xz*.7+vW.y); }
+    else if(s==30.){ // glass with a simple room behind it; L is the pane width, H the opening height
+      vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),V=normalize(cameraPosition-vW); if(dot(n,V)<0.) n=-n; vec3 t=vec3(-n.z,0.,n.x); float P=max(L,.2),k=floor(u/P),x=(fract(u/P)-.5)*P,room=floor(k*.5),r=h21(vec2(room+sd*413.,sd*97.)),r2=fract(r*17.3),r3=fract(r*43.7);
+      vec2 aa=vec2(fwidth(u),fwidth(v))+1e-3; float fr=max(smoothstep(.04+aa.x,.04-aa.x*.3,P*.5-abs(x)),max(smoothstep(.05+aa.y,.05-aa.y*.3,min(v,H-v)),H>1.05&&H<2.&&sd>.4?band(v,H*.52,.022):0.));
+      vec3 d=vec3(-dot(V,t),-V.y,max(dot(V,n),.05)); float hx=1.9,D=3.4+r2; vec3 o=vec3(x*.9+(r-.5)*1.2,v,0.); vec3 m=vec3(((d.x>0.?hx:-hx)-o.x)/(abs(d.x)<1e-3?1e-3:d.x),((d.y>0.?H+.4:-.85)-o.y)/(abs(d.y)<1e-3?1e-3:d.y),D/d.z); float q=min(m.x,min(m.y,m.z)); vec3 p=o+d*q;
+      vec3 paint=mix(vec3(.62,.56,.45),vec3(.42,.48,.5),r2); vec3 rm=q==m.y?(d.y>0.?vec3(.75):mix(vec3(.24,.15,.08),vec3(.34,.32,.29),r3)):paint*(q==m.x?.8:1.); if(q==m.z){ vec2 a=abs(vec2(p.x-(r3-.5)*1.6,p.y-.9))-vec2(.45,.32); rm=mix(rm,mix(vec3(.12,.16,.2),vec3(.4,.22,.12),r2),step(max(a.x,a.y),0.)); } if(q!=m.y&&p.y<-.05&&p.z>1.) rm*=.55; rm*=exp(-p.z*.22);
+      float cu=0.; if(r>.3) cu=step(P*.5-(.12+.24*r3)*P,abs(x))*step(1.,H); else if(r<.18) cu=step(H*(.25+.6*r2),v); vec3 cl=mix(vec3(.62,.6,.55),vec3(.5,.53,.55),r3)*(r<.18?.75+.25*step(.3,fract(v/.06)):.8+.2*sin(x*70.)); rm=mix(rm,cl,cu*.9);
+      vec3 R=reflect(-V,n); float f=.1+.75*pow(1.-clamp(dot(n,V),0.,1.),3.); vec3 sky=R.y>0.?uSky*(.55+.5*vn(R.xz*3./(R.y+.35)+7.)):mix(vec3(.05,.065,.045),uSky*.4,exp(R.y*6.)); float on=step(.52,fract(r*91.7)); vec3 warm=mix(vec3(1.,.66,.34),vec3(.85,.93,1.),r3*.3);
+      c=mix(mix(rm*.17,sky,f),base,fr); emit_+=(1.-fr)*(uNight*on*rm*warm*1.5+sky*f*.12*(1.-uNight)); win=1.-fr; trim=fr; }
+    else if(s==32.){ if(front>.5){ vec2 q=abs(vec2(abs(u-L*.5)-L*.25,fract(v/1.02)*1.02-.5))-vec2(L*.17,.36); c*=1.-.3*smoothstep(.03,.0,abs(max(q.x,q.y))); if(v>1.45&&sd>.5) c=mix(c,vec3(.05,.07,.08),step(max(q.x,q.y),-.03)); } else { float pw=L>3.7?L/6.:L/4.; vec2 q=abs(vec2((fract(u/pw)-.5)*pw,(fract(v/(H/4.))-.5)*H/4.))-vec2(pw*.36,H*.085); c*=1.-.22*smoothstep(.03,.0,abs(max(q.x,q.y)))*exp(-dist*.02); c*=1.-.35*smoothstep(.02,.0,abs(fract(v/(H/4.)+.5)-.5)*H/4.); if(sd>.55&&v>H*.77) c=mix(c,vec3(.05,.06,.07),step(max(q.x,q.y),0.)); } }
+    else if(s==33.){ c=mix(c,vec3(.9,.8,.6),.5); emit_+=uNight*vec3(1.6,1.05,.55); }
+    else { float fade=exp(-dist*.03);
+      if(s==24.) c*=1.-.3*smoothstep(.028,.0,fract(v/.17)*.17)*fade; else if(s==26.) c*=1.-.24*smoothstep(.03,.0,abs(fract(u/.42)-.5)*.42-.012)*fade;
+      else if(s==25.){ float r=floor(v/.075); c*=1.+(vn(vec2(u*4.6+r*3.,r))-.5)*.45*fade; c=mix(c,vec3(.4,.37,.33),max(step(fract(v/.075),.15),step(fract(u/.22+.5*mod(r,2.)),.05))*.55*fade); }
+      else if(s==27.){ float r=floor(v/.19),k=floor(u/.16+h21(vec2(r,3.))*4.); c*=.82+.36*h21(vec2(k,r)); c*=1.-.35*smoothstep(.03,.0,fract(v/.19)*.19)*fade; }
+      else if(s==28.){ float r=floor(v/.17),k=floor(u/.34+h21(vec2(r,7.))*3.); vec2 q=vec2(fract(u/.34+h21(vec2(r,7.))*3.)*.34,fract(v/.17)*.17); c*=.65+.65*h21(vec2(k,r)); c=mix(c,vec3(.3,.29,.27),step(min(min(q.x,.34-q.x),min(q.y,.17-q.y)),.011)*fade); }
+      else c*=.93+.13*vn(vW.xz*.7+vW.y);
+      if(s!=31.){ c*=.93+.12*vn(vec2(u*.35+vW.x*.1,v*.5)); c*=.78+.22*smoothstep(-.1,1.1,v); c*=1.-.3*smoothstep(H-.75,H-.05,v)*step(v,H+.05); } }
     diffuseColor.rgb=look(c*(1.-uWet*.1),s>=20.&&s<22.?vec3(.8,.79,.76):mix(vec3(.88,.87,.84),vec3(.5),win*.5),vec3(.006,.03,.075)); if(uLook>1.5) emit_=vec3(.12,.5,.7)*(s<12.?max(trim+win*.12,max(band(v,H,.07),max(band(u,0.,.06),band(u,L,.06))))*.8:.0)+vec3(.0,.012,.02); else if(uLook>.5) emit_*=.6;` });
 
 export const propMaterial = ({ key = '' } = {}) => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `prop${key}`, { fColor: 'vec3 c=diffuseColor.rgb; diffuseColor.rgb=look(c,mix(vec3(.75,.74,.71),c,.2),vec3(.02,.1,.17)); if(uLook>1.5) emit_=vec3(.01,.05,.08);' });
-export const treeMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'tree', {
-  vBody: '#ifdef USE_INSTANCING\nfloat ph_=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.x+=sin(uTime*1.3+ph_)*.012*position.y*position.y;\n#endif', vHead: 'uniform float uTime;',
-  fColor: 'vec3 c=diffuseColor.rgb*(.8+.4*vn(vW.xz*1.7+vW.y*2.1)); diffuseColor.rgb=look(c,vec3(.55,.6,.52),vec3(.0,.045,.05)); if(uLook>1.5) emit_=vec3(.0,.05,.045);' });
+/** `leafy` breaks up the outline of nearby crowns so they do not look like solid shapes. */
+export const treeMaterial = (leafy) => patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: leafy ? THREE.DoubleSide : THREE.FrontSide }), leafy ? 'leafy' : 'tree', {
+  vBody: `${leafy ? 'vLeaf=leaf;' : ''}vTop=step(.02,color.g-color.r);\n#ifdef USE_INSTANCING\nfloat ph_=instanceMatrix[3].x*.3+instanceMatrix[3].z*.2;transformed.x+=sin(uTime*1.3+ph_)*.012*position.y*position.y;\n#endif`,
+  vHead: `uniform float uTime;varying float vTop;${leafy ? 'attribute vec3 leaf;varying vec3 vLeaf;' : ''}`, fHead: `varying float vTop;${leafy ? 'varying vec3 vLeaf;' : ''}`,
+  fColor: `float sh_=1.; ${leafy ? `float dc_=length(vW-cameraPosition); if(vTop>.5&&dc_<5.) discard;
+    if(vLeaf.z>.5){ vec2 q=vLeaf.xy; float n=vn(q*3.1+vLeaf.z*7.3)*.42+vn(q*8.5+vLeaf.z*3.1)*.33+vn(q*23.+vLeaf.z)*.25; if(n<.2+.62*dot(q,q)) discard; sh_=.6+.8*n; }
+    else if(vTop>.5){ float ed_=abs(dot(normalize(vNormal),normalize(vViewPosition))),lf_=vn(vW.xz*3.1+vW.y*2.3)*.45+vn(vW.zy*8.3+vW.x*5.)*.33+vn(vW.xy*21.+vW.z*17.)*.22; if(lf_>.3+ed_*1.05) discard; sh_=.35+1.25*lf_; }` : ''}
+    vec3 c=diffuseColor.rgb*(.8+.4*vn(vW.xz*1.7+vW.y*2.1))*sh_; diffuseColor.rgb=look(c,vec3(.55,.6,.52),vec3(.0,.045,.05)); if(uLook>1.5) emit_=vec3(.0,.05,.045);` });
 
 // ------------------------------------------------------------ sky
 export const TIMES = {

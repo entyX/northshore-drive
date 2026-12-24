@@ -507,7 +507,7 @@ save('height.bin.gz', Buffer.from(h16.buffer));
 const surf = new Uint8Array((RW / 2) * (RH / 2));
 for (let j = 0; j < RH / 2; j++) for (let i = 0; i < RW / 2; i++) { let w = 0, r = 0, p = 0; for (const o of [0, 1, RW, RW + 1]) { const k = zone[j * 2 * RW + i * 2 + o]; if (k === K.water) w++; else if (k === 251) r++; else if (k === 252 || k === K.parking || k === K.paved || k === K.court) p++; } surf[j * (RW / 2) + i] = r ? 1 : w >= 3 ? 3 : p ? 2 : 0; }
 save('surface.bin.gz', Buffer.from(surf.buffer));
-const tb = Buffer.alloc(trees.length * 5); trees.forEach(([x, z, t, s], i) => { tb.writeUInt16LE(clamp(Math.round((x - X0) * 4), 0, 65535), i * 5); tb.writeUInt16LE(clamp(Math.round((z - Z0) * 4), 0, 65535), i * 5 + 2); tb[i * 5 + 4] = t | (clamp(Math.round(s * 2), 1, 63) << 2); });
+const tb = Buffer.alloc(trees.length * 5); trees.forEach(([x, z, t, s], i) => { tb.writeUInt16LE(clamp(Math.round((x - X0) * 4), 0, 65535), i * 5); tb.writeUInt16LE(clamp(Math.round((z - Z0) * 4), 0, 65535), i * 5 + 2); tb[i * 5 + 4] = t | (clamp(Math.round(s / 0.75), 1, 63) << 2); });
 save('trees.bin.gz', tb);
 const flat = (r) => r.flatMap((p) => [dm(p[0]), dm(p[1])]);
 const world = {

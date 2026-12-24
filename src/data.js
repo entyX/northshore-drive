@@ -11,10 +11,12 @@ async function gunzip(url, type) {
 }
 
 export async function loadWorld(base, onProgress = () => {}) {
-  let done = 0; const tick = (v) => { onProgress(++done / 5); return v; };
+  let done = 0; const tick = (v) => { onProgress(++done / 6); return v; };
   const get = (n, t) => gunzip(`${base}data/${n}.gz`, t).then(tick);
-  const [w, buildings, height, surface, trees] = await Promise.all([get('world.json', 'json'), get('buildings.json', 'json'), get('height.bin'), get('surface.bin'), get('trees.bin')]);
-  return Object.assign(w, { buildings, H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) });
+  const [w, buildings, height, surface, trees, measured] = await Promise.all([get('world.json', 'json'), get('buildings.json', 'json'), get('height.bin'), get('surface.bin'), get('trees.bin'), get('measured.json', 'json')]);
+  // Measured wall heights replace the estimates, so collisions match what is drawn.
+  measured.forEach((m, i) => { if (m && m[1] && buildings[i]) buildings[i][1] = m[1]; });
+  return Object.assign(w, { buildings, measured, H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) });
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
