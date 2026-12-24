@@ -1,6 +1,7 @@
 /** Safe places to arrive: on foot by the front of a building, or in a car at the kerb. */
 import { terrain, surface } from './data.js';
 import { streetTokens } from './address.js';
+import { touch } from './walker.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const EDGE = 6, CAR_EDGE = 27;
@@ -25,7 +26,7 @@ export function frontStreet(w, roads, x, z, name) {
   const named = want && nearest(w, roads, x, z, same, 2); return named && named.d < 160 ? named : nearest(w, roads, x, z, (e) => e[2] >= 2 && e[2] <= 6, 2) || nearest(w, roads, x, z, (e) => e[2] >= 2 && e[2] <= 7);
 }
 /** Is this a spot a person can stand: on the map, clear of walls, cars and water, and out of the traffic lanes? */
-export function standable(w, ground, roads, x, z) { if (!within(w, x, z)) return false; const y = ground.height(x, z, terrain(w, x, z)); if (ground.hit(x, z, 0.45, y) || surface(w, x, z) === 3) return false; const n = roads.nearest(x, z, 6, 1); return !n || w.edges[n.e][8] & 1 || n.d > w.edges[n.e][6] / 10 + 0.3; }
+export function standable(w, ground, roads, x, z) { if (!within(w, x, z)) return false; const y = ground.height(x, z, terrain(w, x, z)); if (touch(ground, x, z, 0.45, y) || surface(w, x, z) === 3) return false; const n = roads.nearest(x, z, 6, 1); return !n || w.edges[n.e][8] & 1 || n.d > w.edges[n.e][6] / 10 + 0.3; }
 
 export function arriveOnFoot(w, ground, roads, x, z, name) {
   [x, z] = pull(w, x, z); const s = frontStreet(w, roads, x, z, name), a0 = s ? Math.atan2(s.x - x, s.z - z) : 0; let far = null;
@@ -44,10 +45,10 @@ export function arriveOnFoot(w, ground, roads, x, z, name) {
 export function arriveByCar(w, ground, roads, x, z, name, width = 1.9, y0) {
   [x, z] = pull(w, x, z, CAR_EDGE); const at = nearest(w, roads, x, z, (e) => e[2] <= 1, 1), here = at && at.d < w.edges[at.e][6] / 10 + 1 && (y0 === undefined || Math.abs(at.y - y0) < 3), n = here ? at : frontStreet(w, roads, x, z, name); if (!n) return null;
   const e = w.edges[n.e], hw = e[6] / 10, y = n.y; let h = n.h; const right = (q) => (x - n.x) * -Math.cos(q) + (z - n.z) * Math.sin(q); if (!e[5] && right(h) < 0) h += Math.PI;
-  for (const off of here ? [hw * 0.45, 0] : [hw - width / 2 - 0.35, hw * 0.45, 0]) { const o = Math.max(0, off), px = n.x - Math.cos(h) * o, pz = n.z + Math.sin(h) * o; if (within(w, px, pz, 25) && ![-1.5, 0, 1.5].some((d) => ground.hit(px + Math.sin(h) * d, pz + Math.cos(h) * d, width / 2, y))) return { x: px, z: pz, h, y }; } return { x: n.x, z: n.z, h, y };
+  for (const off of here ? [hw * 0.45, 0] : [hw - width / 2 - 0.35, hw * 0.45, 0]) { const o = Math.max(0, off), px = n.x - Math.cos(h) * o, pz = n.z + Math.sin(h) * o; if (within(w, px, pz, 25) && ![-1.5, 0, 1.5].some((d) => touch(ground, px + Math.sin(h) * d, pz + Math.cos(h) * d, width / 2, y))) return { x: px, z: pz, h, y }; } return { x: n.x, z: n.z, h, y };
 }
 /** Where to put a player whose saved position may be off the map or inside something built since. */
-export function resume(w, ground, roads, l) { const y = ground.height(l.x, l.z, l.y); return within(w, l.x, l.z) && !ground.hit(l.x, l.z, 0.2, y) ? { x: l.x, y: l.y, z: l.z, h: l.h } : arriveOnFoot(w, ground, roads, l.x, l.z); }
+export function resume(w, ground, roads, l) { const y = ground.height(l.x, l.z, l.y); return within(w, l.x, l.z) && !touch(ground, l.x, l.z, 0.2, y) ? { x: l.x, y: l.y, z: l.z, h: l.h } : arriveOnFoot(w, ground, roads, l.x, l.z); }
 /** An open stretch of footpath near a point, facing along it: where a new game begins. */
 export function onPath(w, ground, roads, x, z, reach = 160) {
   let best = null, bs = 1e9; for (const e of w.edges) { if (e[2] !== 10 || e[8] & 1) continue; const p = e[9]; if (Math.hypot(p[0] / 10 - x, p[1] / 10 - z) > reach * 2) continue; for (let k = 2; k < p.length; k += 2) { const ax = p[k - 2] / 10, az = p[k - 1] / 10, bx = p[k] / 10, bz = p[k + 1] / 10, l = Math.hypot(bx - ax, bz - az), px = (ax + bx) / 2, pz = (az + bz) / 2, d = Math.hypot(px - x, pz - z); if (l < 5 || d > reach || !standable(w, ground, roads, px, pz)) continue; const y = terrain(w, px, pz); let room = 0; for (const r of [2, 3.5, 5, 7]) { if (ground.hit(px, pz, r, y)) break; room = r; } const s = d + (7 - room) * 22; if (s < bs) { bs = s; let h = Math.atan2(bx - ax, bz - az); if (Math.sin(h) * (x - px) + Math.cos(h) * (z - pz) < 0) h += Math.PI; best = { x: px, z: pz, h }; } } }

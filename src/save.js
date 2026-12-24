@@ -37,6 +37,9 @@ export function upgrade(data) {
   return { version: VERSION, mode: known(d.mode) ? d.mode : 'freeplay', slots: { freeplay: cleanSlot(d.slots?.freeplay), driving: cleanSlot(d.slots?.driving) } };
 }
 
+/** Where the player is and the car they last used, `v`, as kept in a slot. */
+export function snapshot(player, v) { const b = player.body, s = v?.sim; return { x: b.x, y: b.y, z: b.z, h: b.h, driving: player.driving, car: v ? { id: v.spec.id, color: v.color, x: s.x, y: s.y, z: s.z, h: s.h, stolen: v.stolen, stall: v.stall } : null }; }
+
 export class Save {
   constructor(store = globalThis.localStorage) {
     this.store = store; this.data = upgrade({ version: VERSION });

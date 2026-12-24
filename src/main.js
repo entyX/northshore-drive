@@ -10,7 +10,7 @@ import { MapDraw, BigMap } from './maps.js';
 import { Sound } from './audio.js';
 import { project } from './geo.js';
 import { Events } from './events.js';
-import { Save } from './save.js';
+import { Save, snapshot } from './save.js';
 import { S, keep, QUALITY, LOOKS, STARTS, driving as aids } from './settings.js';
 import * as pads from './pad.js';
 import { Fleet, makeBays, specOf, isFree, title } from './cars.js';
@@ -92,12 +92,12 @@ function jump(p, walk = !player.driving) {
 }
 /** Begin at a menu choice: a place on foot, the freeway in a car, or where this slot left off. */
 function begin(which) {
-  player.set('walking'); player.car = null; fleet.reset(save.slot.taken); act.cancel(); game.route = null; const l = save.slot.last, usable = (c) => c.stolen || isFree(specOf(c.id)) || save.slot.owned.includes(c.id);
+  player.set('walking'); player.car = null; fleet.reset(save.slot.taken); act.cancel(); ground.furniture?.reset(); game.route = null; const l = save.slot.last, usable = (c) => c.stolen || isFree(specOf(c.id)) || save.slot.owned.includes(c.id);
   if (which === 'last' && l) { let v = null; if (l.car && usable(l.car)) { if (l.car.stall) fleet.hide(l.car.stall); const at = within(w, l.car.x, l.car.z, 25) ? l.car : arriveByCar(w, ground, roads, l.car.x, l.car.z, ''); v = newCar(l.car.id, l.car.color, at, { stolen: l.car.stolen, stall: l.car.stall }); v.keepsake = true; } if (l.driving && v) player.sit(v); else { const p = resume(w, ground, roads, l); player.walk(p.x, p.z, p.h, p.y); } cams.reset(player.body, player.driving); return; }
   const s = STARTS[which] || STARTS[0], [x, z] = project(w.origin, ...s.at); if (!s.freeway) { const p = onPath(w, ground, roads, x, z); player.walk(p.x, p.z, p.h); cams.reset(player.walker, false); return; }
   let best = null, bd = 1e9; w.edges.forEach((e, i) => { const p = e[9]; if (e[2] !== 0 || roads.len[i] < 60 || p[p.length - 1] - p[1] > -300) return; const d = Math.hypot(p[0] / 10 - x, p[1] / 10 - z); if (d < bd) { bd = d; best = p; } }); placeOnRoad((best[0] + best[2]) / 20, (best[1] + best[3]) / 20, 0);
 }
-function remember() { const b = player.body, v = player.driving ? player.car : game.lastCar(), s = v?.sim; save.slot.last = { x: b.x, y: b.y, z: b.z, h: b.h, driving: player.driving, car: v ? { id: v.spec.id, color: v.color, x: s.x, y: s.y, z: s.z, h: s.h, stolen: v.stolen, stall: v.stall } : null }; save.write(); }
+function remember() { const v = player.driving ? player.car : game.lastCar(); save.slot.last = snapshot(player, v); save.write(); }
 function setRoute(p) { const r = roads.route(player.body, p); if (!r) { toast('No drivable route to that spot'); game.route = null; return; } game.route = { ...r, name: p.name, to: p, i: 0 }; }
 
 // ------------------------------------------------------------ screens
