@@ -6,6 +6,9 @@ import { MORE_CARS } from '../src/fleet.js';
 import { plateOf } from '../src/bodies.js';
 import { Damage, dent, repair } from '../src/damage.js';
 import { CarSim } from '../src/physics.js';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { levelStalls, terrain } from '../src/data.js';
 
 const pad = (hit = () => null) => ({ w: { bounds: [-1e6, -1e6, 1e6, 1e6] }, height: () => 0, onDeck: () => false, kind: () => 1, hit, decks: new Map() });
 const ALL = [...CARS, ...MORE_CARS];
@@ -103,4 +106,10 @@ test('driving into a wall dents the front, and scraping the left side dents the 
   for (let i = 0; i < 400 && !hit; i++) { s.impact = 0; s.step(1 / 60, { throttle: 0, brake: 0, steer: 0, hand: false }, false); hit = D.update(vis, s); } assert.ok(hit > 0.2, `strength ${hit}`); assert.ok(D.level > 0);
   const m = vis.body.children.find((q) => q.name === 'paint'), P = m.geometry.attributes.position.array, O = m.userData.stock.attributes.position.array; let z = 0, n = 0; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 2] - O[i + 2]) > 0.01) { z += O[i + 2]; n++; } assert.ok(n > 20 && z / n > CARS[1].L * 0.3, `dented at ${z / n}`); D.reset(vis); assert.equal(D.level, 0); assert.ok(!m.userData.own);
   const f = { spec: CARS[1], h: 0.7, vf: 5, vl: 0, r: 0, impact: 0 }; D.update(vis, f); f.vl = -6; f.impact = 6; assert.ok(D.update(vis, f) > 0); const Q = m.geometry.attributes.position.array; let x = 0; n = 0; for (let i = 0; i < Q.length; i += 3) if (Math.abs(Q[i] - O[i]) > 0.005) { x += O[i]; n++; } assert.ok(n > 20 && x / n > 0.5, `dented at x ${x / n}`);
+});
+
+test('no parked car stands on a steep bank, and most lots stay as full as before', () => {
+  const raw = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), w = JSON.parse(raw('world.json')), H = raw('height.bin'); w.H = new Uint16Array(H.buffer.slice(H.byteOffset, H.byteOffset + H.length));
+  const cars = () => w.stalls.filter((s) => s[3]), tilt = (s) => { const x = s[0] / 10, z = s[1] / 10, d = 1.2; return (Math.atan(Math.hypot(terrain(w, x + d, z) - terrain(w, x - d, z), terrain(w, x, z + d) - terrain(w, x, z - d)) / (2 * d)) * 180) / Math.PI; };
+  const before = cars().length; levelStalls(w); const after = cars(); assert.ok(after.length > before * 0.97, `${after.length} of ${before} cars left`); const worst = Math.max(...after.map(tilt)); assert.ok(worst < 12, `a car leans ${worst.toFixed(0)} degrees`);
 });
