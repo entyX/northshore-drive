@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Northshore Drive: a local, single-player driving game set in Bothell, WA",
+  "description": "Northshore Drive: a driving game set in Bothell, WA",
   "scripts": {
     "dev": "vite",
     "start": "vite --open",
@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource/overpass": "^5.3.1",
     "@fontsource/overpass-mono": "^5.3.1",
+    "peerjs": "^1.5.5",
     "three": "^0.188.0"
   },
   "devDependencies": {

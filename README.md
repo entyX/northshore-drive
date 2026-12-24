@@ -1,6 +1,6 @@
 # Northshore Drive
 
-A local, single-player driving game set in the real Bothell, Washington: the shared UW Bothell / Cascadia College campus, the whole city, and Bothell, Inglemoor, Innovation Lab, North Creek and Woodinville high schools.
+A driving game set in the real Bothell, Washington: the shared UW Bothell / Cascadia College campus, the whole city, and Bothell, Inglemoor, Innovation Lab, North Creek and Woodinville high schools.
 
 ## Play
 
@@ -25,6 +25,14 @@ It opens in your browser. Once installed it works offline.
 
 Drag the mouse to look around. Standard gamepads work too.
 
+## Play with friends
+
+In the menu, choose **Host a game** and send the invite link or the 6-character code. Friends open the link, or type the code and choose **Join**. Up to 8 players.
+
+- There is no game server. Browsers connect directly to the host's browser, so the game ends when the host leaves. Players' browsers can see each other's IP address, as with any direct connection.
+- The free PeerJS service introduces the players, and may relay the connection if a network blocks direct ones. It is only contacted when you host or join.
+- AI traffic is off during shared games. The host sets the time and weather.
+
 ## What is real and what is estimated
 
 - Real, from OpenStreetMap: building footprints, roads, lanes, speed limits, signals, paths, parking, water, parks and place names.
@@ -47,8 +55,9 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/chunk-worker.js` builds terrain, roads and buildings off the main thread
 - `src/world.js` streams map tiles; `src/materials.js` shaders, sky and visual styles
 - `src/physics.js`, `src/vehicles.js`, `src/traffic.js` driving, cars, traffic, signals, routing
+- `src/net.js` playing with friends
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Typeface: Overpass (OFL). Vehicles are fictional. This project is not affiliated with UW Bothell, Cascadia College or any school shown.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Typeface: Overpass (OFL). Multiplayer connections: PeerJS (MIT). Vehicles are fictional. This project is not affiliated with UW Bothell, Cascadia College or any school shown.
