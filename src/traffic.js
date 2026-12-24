@@ -163,9 +163,9 @@ export class Traffic {
     if (per < 2 || g.len - c.s < 15 + c.v * 2.5 || c.v < 3 || this.t < (c.moved || 0) + 2.5) return; const li = n ? g.li - n.far : g.li + Math.sign(Math.min(c.like, per - 1, this.taper(g.e, g.dir)) - g.li); if (li === g.li || li < 0 || li >= per || !this.open(c, li)) return;
     if (!n) { if (c.legs[1] && Math.abs(c.legs[1].side) > 0.5) return; } this.shift(c, li);
   }
-  /** Metres before a merge at which the ramp's lane runs into the lane beside it. */
+  /** Metres before a merge at which the ramp's lane runs into the lane beside it. Roads that simply join at a junction share only its last few metres. */
   zone(n) {
-    let z = this.zoneAt.get(n); if (z !== undefined) return z; const [, , A, B, sg] = this.flows.get(n), D = (i) => (this.w.edges[i][1] === n ? 1 : -1), a = this.lane(A, D(A), sg > 0 ? 0 : this.per(A) - 1), b = this.lane(B, D(B), sg > 0 ? this.per(B) - 1 : 0), la = a[a.length - 1][2], lb = b[b.length - 1][2];
+    let z = this.zoneAt.get(n); if (z !== undefined) return z; if (!this.flows.has(n)) return 8; const [, , A, B, sg] = this.flows.get(n), D = (i) => (this.w.edges[i][1] === n ? 1 : -1), a = this.lane(A, D(A), sg > 0 ? 0 : this.per(A) - 1), b = this.lane(B, D(B), sg > 0 ? this.per(B) - 1 : 0), la = a[a.length - 1][2], lb = b[b.length - 1][2];
     for (z = 0; z < 150 && z < lb; z += 3) { const q = this.at(b, lb - z); let near = 9; for (let y = Math.max(0, z - 12); y <= z + 12 && y < la; y += 2) { const p = this.at(a, la - y); near = Math.min(near, Math.hypot(p[0] - q[0], p[1] - q[1])); } if (near > 2.8) break; } this.zoneAt.set(n, z); return z;
   }
   /** Puts the cars that will share one lane after a merge into a single order, by when each would arrive. Everyone then follows the car ahead of it, whichever road that is on. */
