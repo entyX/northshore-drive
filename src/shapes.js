@@ -36,6 +36,13 @@ const cyl = (r, h, x, y, z, c, s = 8) => tint(at(new THREE.CylinderGeometry(r, r
 export const lampShape = () => merge([cyl(0.09, 7.4, 0, 3.7, 0, '#6e7678', 6), box(0.09, 0.09, 2, 0, 7.3, 0.95, '#6e7678'), box(0.28, 0.12, 0.7, 0, 7.28, 2, '#4d5456')]);
 export const lampBulb = () => tint(at(new THREE.BoxGeometry(0.22, 0.05, 0.55), 0, 7.19, 2), '#fff');
 export const lampPool = () => { const g = new THREE.CircleGeometry(9, 20); g.rotateX(-Math.PI / 2); g.translate(0, 0.16, 2.6); return g; };
-export const stopShape = () => { const f = new THREE.CylinderGeometry(0.4, 0.4, 0.03, 8); f.rotateY(Math.PI / 8); f.rotateX(Math.PI / 2); const r = f.clone().scale(1.1, 1.1, 0.6); return merge([cyl(0.035, 2.6, 0, 1.3, 0, '#8a8f8f', 5), tint(r.translate(0, 2.45, -0.05), '#f2f2ee'), tint(f.translate(0, 2.45, -0.07), '#b3161b'), box(0.42, 0.09, 0.01, 0, 2.45, -0.092, '#f4f4f0')]); };
 export const busShape = () => merge([cyl(0.04, 2.9, 0, 1.45, 0, '#7f8788', 5), box(0.5, 0.75, 0.05, 0, 2.55, 0, '#1f5f8a'), box(0.38, 0.1, 0.06, 0, 2.7, 0, '#f2f2ee'), box(1.5, 0.06, 0.4, 1.4, 0.45, -0.5, '#7a5a3a'), box(0.06, 0.45, 0.35, 0.8, 0.22, -0.5, '#555'), box(0.06, 0.45, 0.35, 2, 0.22, -0.5, '#555')]);
-export const signalShape = () => merge([cyl(0.12, 6.4, 0, 3.2, 0, '#575d5c', 6), box(4.6, 0.11, 0.11, -2.3, 6.1, 0, '#575d5c'), box(0.38, 1.1, 0.24, -4.1, 5.75, 0, '#1f2322'), box(0.38, 1.1, 0.24, -0.35, 3.2, 0, '#1f2322')]);
+// signals: a pole, an arm of unit length (scaled per mast) and one head per lane, each instanced on its own
+export const signalPole = () => merge([tint(at(new THREE.CylinderGeometry(0.1, 0.17, 6.5, 8), 0, 3.25, 0), '#6d7472'), cyl(0.24, 0.22, 0, 0.11, 0, '#8b8f8c', 8), cyl(0.12, 0.08, 0, 6.52, 0, '#5b6160', 8)]);
+export const signalArm = () => { const g = new THREE.CylinderGeometry(0.055, 0.1, 1, 6); g.rotateZ(Math.PI / 2); return tint(at(g, 0.5, 6.15, 0), '#6d7472'); };
+export const signalHead = () => merge([box(0.62, 1.32, 0.03, 0, 0, 0.05, '#15181a'), box(0.36, 1.08, 0.2, 0, 0, -0.03, '#20241f'), ...[0.34, 0, -0.34].flatMap((y) => [box(0.31, 0.025, 0.2, 0, y + 0.155, -0.22, '#101310'), box(0.025, 0.16, 0.18, 0.15, y + 0.07, -0.21, '#101310'), box(0.025, 0.16, 0.18, -0.15, y + 0.07, -0.21, '#101310')])]);
+// signs: the reader looks along +z, so the face points to -z and reads from +x to -x
+export const postShape = () => tint(at(new THREE.CylinderGeometry(0.032, 0.032, 1, 5, 1, true), 0, 0.5, 0), '#8f9594');
+export const panelShape = () => { const g = new THREE.PlaneGeometry(1, 1); g.rotateY(Math.PI); return g; };
+/** Two-sided street name plate, one metre long in x. */
+export const bladeShape = () => { const a = new THREE.PlaneGeometry(1, 1), b = a.clone(); a.rotateY(Math.PI); a.translate(0, 0, -0.012); b.translate(0, 0, 0.012); return mergeGeometries([a, b]); };

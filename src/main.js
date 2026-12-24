@@ -89,7 +89,7 @@ function jump(p, walk = !player.driving) {
 }
 /** Begin at a menu choice: a place on foot, the freeway in a car, or where this slot left off. */
 function begin(which) {
-  player.set('walking'); player.car = null; fleet.reset(save.slot.taken); act.cancel(); game.route = null; const l = save.slot.last, usable = (c) => c.stolen || isFree(specOf(c.id)) || save.slot.owned.includes(c.id);
+  player.set('walking'); player.car = null; fleet.reset(save.slot.taken); act.cancel(); ground.furniture?.reset(); game.route = null; const l = save.slot.last, usable = (c) => c.stolen || isFree(specOf(c.id)) || save.slot.owned.includes(c.id);
   if (which === 'last' && l) { let v = null; if (l.car && usable(l.car)) { if (l.car.stall) fleet.hide(l.car.stall); const at = within(w, l.car.x, l.car.z, 25) ? l.car : arriveByCar(w, ground, roads, l.car.x, l.car.z, ''); v = newCar(l.car.id, l.car.color, at, { stolen: l.car.stolen, stall: l.car.stall }); v.keepsake = true; } if (l.driving && v) player.sit(v); else { const p = resume(w, ground, roads, l); player.walk(p.x, p.z, p.h, p.y); } cams.reset(player.body, player.driving); return; }
   const s = STARTS[which] || STARTS[0], [x, z] = project(w.origin, ...s.at); if (!s.freeway) { const p = onPath(w, ground, roads, x, z); player.walk(p.x, p.z, p.h); cams.reset(player.walker, false); return; }
   let best = null, bd = 1e9; w.edges.forEach((e, i) => { const p = e[9]; if (e[2] !== 0 || roads.len[i] < 60 || p[p.length - 1] - p[1] > -300) return; const d = Math.hypot(p[0] / 10 - x, p[1] / 10 - z); if (d < bd) { bd = d; best = p; } }); placeOnRoad((best[0] + best[2]) / 20, (best[1] + best[3]) / 20, 0);

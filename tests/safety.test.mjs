@@ -41,6 +41,11 @@ test('M3: a saved position off the map or inside a wall is moved to where the pl
   const ok = arriveOnFoot(w, g, roads, 0, 0), y = g.height(ok.x, ok.z, 1e4), same = resume(w, g, roads, { ...ok, y }); assert.equal(same.x, ok.x); assert.equal(same.z, ok.z);
 });
 test('M3: nowhere beyond the edge counts as a place to stand', () => { const [x0, z0, x1, z1] = w.bounds; for (let t = 0.05; t < 1; t += 0.05) { const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; for (const [a, b] of [[x0 + 2, z], [x1 - 2, z], [x, z0 + 2], [x, z1 - 2], [x0 - 50, z], [x, z1 + 50]]) assert.equal(standable(w, g, roads, a, b), false, `${a}, ${b}`); } });
+test('a walker goes around lamps, signs and signals, not through them', () => {
+  const F = g.furniture, seen = {}; for (const o of F.items.values()) { if ((seen[o.kind] ||= 0) >= 5) continue; const y = g.height(o.x, o.z, 1e4); let clear = true; for (let d = -3; d < 3; d += 0.5) if (g.hit(o.x, o.z + d, 0.4, y) || Math.abs(g.height(o.x, o.z + d, y) - y) > 0.4 || (F.hit(o.x, o.z + d, 0.4, y)?.[3] ?? o) !== o) clear = false; if (!clear || !inside(o, 20)) continue;
+    seen[o.kind]++; const W = new Walker(g); W.place(o.x, o.z - 2.5, 0, y); let near = 9; for (let i = 0; i < 120; i++) { W.step(1 / 60, { mx: 0, mz: 1 }); near = Math.min(near, Math.hypot(W.x - o.x, W.z - o.z)); } assert.ok(near > 0.3 && near < 0.6, `${o.kind} ${o.id}: came within ${near}`); }
+  for (const k of ['lamp', 'stop', 'pole']) assert.ok(seen[k] >= 5, `${k} ${seen[k]}`);
+});
 test('M3: a walker can never be put outside the map', () => { const W = new Walker(g); for (const x of [1e300, -1e300, 20000]) { W.place(x, 0); assert.ok(inside(W, 5)); const z = W.z; for (let i = 0; i < 60; i++) W.step(1 / 60, { mx: 0, mz: 1 }); assert.notEqual(W.z, z); } });
 
 const stallKeyOf = (s) => `${s[0]},${s[1]}`, plain = (F) => w.stalls.find((s) => s[3] && F.parked(stallKeyOf(s)) && !F.rare.has(stallKeyOf(s)) && Math.hypot(s[0] / 10, s[1] / 10) < 1500), solidAt = (F, s) => F.ground.hit(s[0] / 10, s[1] / 10, 0.1, F.ground.height(s[0] / 10, s[1] / 10, 1e4));

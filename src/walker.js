@@ -3,6 +3,9 @@ import { deckHeight, terrain } from './data.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const WALK = 2.1, RUN = 5.8, RADIUS = 0.32;
 
+/** Walls, trees and parked cars, then lamps, signs and signals: [nx, nz, depth] or null. */
+export const touch = (g, x, z, r, y) => g.hit(x, z, r, y) || g.furniture?.hit(x, z, r, y) || null;
+
 export class Walker {
   constructor(ground) { this.g = ground; this.spec = { L: 0.6, W: 0.6, mass: 80 }; this.x = this.y = this.z = this.h = 0; this.stop(); }
   stop() { this.vx = this.vz = this.vy = 0; this.air = false; this.wade = 0; this.landed = 0; }
@@ -30,11 +33,11 @@ export class Walker {
   move(dt) {
     let x = this.x + this.vx * dt, z = this.z + this.vz * dt;
     if (!this.open(x, z)) { if (this.open(x, this.z)) { z = this.z; this.vz = 0; } else if (this.open(this.x, z)) { x = this.x; this.vx = 0; } else { x = this.x; z = this.z; this.vx = this.vz = 0; } }
-    let blocked = null; for (let i = 0; i < 4; i++) { const k = this.g.hit(x, z, RADIUS, this.y); blocked = k; if (!k) break; x += k[0] * (k[2] + 0.001); z += k[1] * (k[2] + 0.001); const v = this.vx * k[0] + this.vz * k[1]; if (v < 0) { this.vx -= k[0] * v; this.vz -= k[1] * v; } }
+    let blocked = null; for (let i = 0; i < 4; i++) { const k = touch(this.g, x, z, RADIUS, this.y); blocked = k; if (!k) break; x += k[0] * (k[2] + 0.001); z += k[1] * (k[2] + 0.001); const v = this.vx * k[0] + this.vz * k[1]; if (v < 0) { this.vx -= k[0] * v; this.vz -= k[1] * v; } }
     if (blocked || !this.open(x, z)) { x = this.x; z = this.z; this.vx = this.vz = 0; } this.x = x; this.z = z;
     const t = this.g.height(x, z, this.y); if (this.air) { this.vy -= 9.81 * dt; this.y += this.vy * dt; if (this.y <= t && this.vy <= 0) { this.landed = -this.vy; this.y = t; this.vy = 0; this.air = false; } }
     else if (this.y > t + 0.45) { this.air = true; this.vy = 0; } else this.y += clamp(t - this.y, -5 * dt, 5 * dt);
   }
   /** Traffic calls this on contact. The walker is moved aside and never hurt. */
-  bump(nx, nz, depth) { const x = this.x + nx * depth, z = this.z + nz * depth; if (!this.g.hit(x, z, RADIUS, this.y)) { this.x = x; this.z = z; } return 0; }
+  bump(nx, nz, depth) { const x = this.x + nx * depth, z = this.z + nz * depth; if (!touch(this.g, x, z, RADIUS, this.y)) { this.x = x; this.z = z; } return 0; }
 }

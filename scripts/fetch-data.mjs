@@ -10,6 +10,7 @@ const head = `[out:json][timeout:120][bbox:${BBOX.join(',')}];`;
 const QUERIES = {
   buildings: `${head}(way["building"];way["building:part"];);out tags geom qt;`,
   features: `${head}(way["highway"];way["railway"~"rail|light_rail"];node["highway"~"traffic_signals|stop|street_lamp|bus_stop|crossing"];way["waterway"];nw["natural"];nw["landuse"];nw["leisure"];nw["amenity"];nw["shop"];nw["tourism"];node["place"];way["barrier"];);out tags geom qt;`,
+  signs: `${head}(node["highway"~"^(stop|give_way|traffic_signals|mini_roundabout|turning_circle|motorway_junction|speed_camera)$"];node["traffic_sign"];nw["traffic_calming"];node["crossing"];relation["type"="restriction"];);out body geom qt;`,
   relations: `${head}(relation["building"]["type"="multipolygon"];relation["natural"]["type"="multipolygon"];relation["landuse"]["type"="multipolygon"];relation["leisure"]["type"="multipolygon"];relation["amenity"]["type"="multipolygon"];relation(237656););out body geom qt;`,
 };
 
@@ -48,4 +49,4 @@ async function dem() {
 await mkdir(new URL('dem/', RAW), { recursive: true });
 const only = process.argv[2];
 if (only) await overpass(only);
-else await Promise.all([dem(), overpass('buildings'), overpass('features').then(() => overpass('relations'))]);
+else await Promise.all([dem(), overpass('buildings'), overpass('features').then(() => overpass('relations')).then(() => overpass('signs'))]);
