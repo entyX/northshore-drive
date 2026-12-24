@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import jpeg from 'jpeg-js';
-import { unproject } from './area.mjs';
+import { unproject } from './area.mjs'; import { LANDMARKS } from '../src/landmarks.js';
 const RAW = new URL('../data/raw/', import.meta.url), PUB = new URL('../public/data/', import.meta.url), X0 = -5440, Z0 = -8000, W = 8960, H = 11840, N = W * H;
 const map = (n) => { const b = readFileSync(new URL(`lidar/${n}.bin`, RAW)); return new Uint16Array(b.buffer, b.byteOffset, b.length / 2); };
 const hi = map('hi'), gr = map('ground'), json = (n) => JSON.parse(gunzipSync(readFileSync(new URL(`${n}.gz`, PUB)))), world = json('world.json'), buildings = json('buildings.json');
@@ -20,6 +20,7 @@ const GW = W / 4, GH = H / 4, g4 = new Float32Array(GW * GH), cover = new Uint8A
 const no = new Uint8Array(N), poly = (r, v, grow = 0) => { let z0 = 1e9, z1 = -1e9; for (let i = 1; i < r.length; i += 2) { z0 = Math.min(z0, r[i]); z1 = Math.max(z1, r[i]); } for (let j = Math.max(0, Math.floor(z0 / 10 - Z0)); j <= Math.min(H - 1, Math.ceil(z1 / 10 - Z0)); j++) { const z = (j + Z0 + 0.5) * 10, xs = []; for (let i = 0, k = r.length - 2; i < r.length; k = i, i += 2) if ((r[i + 1] > z) !== (r[k + 1] > z)) xs.push(r[i] + ((r[k] - r[i]) * (z - r[i + 1])) / (r[k + 1] - r[i + 1])); xs.sort((a, b) => a - b); for (let q = 0; q + 1 < xs.length; q += 2) for (let i = Math.max(0, Math.ceil(xs[q] / 10 - X0 - grow - 0.5)); i <= Math.min(W - 1, xs[q + 1] / 10 - X0 + grow - 0.5); i++) no[j * W + i] = v; } };
 const line = (p, hw, v) => { for (let k = 2; k < p.length; k += 2) { const ax = p[k - 2] / 10 - X0, az = p[k - 1] / 10 - Z0, dx = p[k] / 10 - X0 - ax, dz = p[k + 1] / 10 - Z0 - az, l2 = dx * dx + dz * dz || 1; for (let j = Math.max(0, Math.floor(Math.min(az, az + dz) - hw)); j <= Math.min(H - 1, Math.max(az, az + dz) + hw); j++) for (let i = Math.max(0, Math.floor(Math.min(ax, ax + dx) - hw)); i <= Math.min(W - 1, Math.max(ax, ax + dx) + hw); i++) { const t = Math.min(1, Math.max(0, ((i + 0.5 - ax) * dx + (j + 0.5 - az) * dz) / l2)); if ((i + 0.5 - ax - dx * t) ** 2 + (j + 0.5 - az - dz * t) ** 2 < hw * hw) no[j * W + i] = v; } } };
 for (const e of world.edges) if (e[2] !== 11) line(e[9], e[6] / 10 + (e[2] <= 5 ? 1.6 : 0.7), 2); for (const s of world.stalls) line([s[0], s[1], s[0] + 1, s[1]], 2.8, 2); for (const b of buildings) poly(b[6], 1, 1);
+for (const [, m] of LANDMARKS) if (m.gate) { const [ax, az, bx, bz] = m.gate, l = Math.hypot(bx - ax, bz - az), u = ((bz - az) / l) * 7, v = (-(bx - ax) / l) * 7; poly([ax, az, bx, bz, bx + u, bz + v, ax + u, az + v].map((q) => q * 10), 1, 4); } // entrance towers look like trees from above
 const wet = new Set(['water', 'pool', 'pitch', 'court', 'baseball', 'track', 'parking'].map((k) => world.kinds.indexOf(k))); for (const a of world.areas) if (wet.has(a[0])) poly(a[1], 2);
 
 // tree tops: highest point within a radius that grows with height

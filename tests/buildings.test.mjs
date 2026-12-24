@@ -52,3 +52,7 @@ test('Main Street shops open onto the pedestrian street, and never into a neighb
   for (const id of row) { const doors = quads(nearT(id).T, (s) => s === 30).filter((q) => q.y[1] - q.y[0] > 1.9 && q.y[1] - q.y[0] < 2.6); if (doors.length) open++; for (const q of doors) { const x = (q.P[0][0] + q.P[2][0]) / 2 + q.n[0], z = (q.P[0][2] + q.P[2][2]) / 2 + q.n[2]; if (rings.some(([o, R]) => o !== id && has(R, x, z))) inside++; } }
   assert.ok(open >= row.length * 0.75, `${open} of ${row.length} have a door`); assert.equal(inside, 0, `${inside} doors open into the next building`);
 });
+test('no tree stands in front of a building\'s main entrance', () => {
+  const T = gunzipSync(readFileSync(process.env.TREES || new URL('../public/data/trees.bin.gz', import.meta.url))); assert.ok(T.length > 1e6); for (const [, m] of LANDMARKS) if (m.gate) { const [ax, az, bx, bz] = m.gate, l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l;
+    for (let i = 0; i < T.length; i += 5) { const x = w.x0 + (T[i] | (T[i + 1] << 8)) / 4 - ax, z = w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4 - az, u = x * dx + z * dz, o = x * dz - z * dx; assert.ok(!(u > -2 && u < l + 2 && o > -1 && o < 6), `a tree ${o.toFixed(1)} m in front of the entrance at ${bx}, ${bz}`); } }
+});
