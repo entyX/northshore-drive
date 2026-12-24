@@ -50,10 +50,10 @@ export function nearCar(c) {
 const FORMS = { near: nearCar, mid: simpleCar, tiny: tinyCar };
 /** Every geometry of one car at one level, by name. Levels 0 and 1 are for buildCar; near, mid and tiny are for crowds. */
 export function shapeOf(c, level) {
-  c = styled(c); if (FORMS[level]) return { geo: { all: FORMS[level](c) } }; const b = buildBody(c, level), geo = {}; for (const k of DRAWN) if (b.bag[k]) geo[k] = toGeometry(b.bag[k]);
+  c = styled(c); if (FORMS[level]) return { geo: { all: FORMS[level](c) } }; const b = buildBody(c, level), geo = {}; for (const k of DRAWN) if (b.bag[k]) geo[k] = toGeometry(b.bag[k]); if (b.bag.helm) geo.helm = toGeometry(b.bag.helm);
   const heavy = b.dual, w = buildWheel(c.r, b.wd, b.rim, level, false, heavy); geo.left = toGeometry(w); geo.right = toGeometry(w, 0.62, true); if (heavy) { const d = buildWheel(c.r, b.wd, b.rim, level, true, true); geo.left2 = toGeometry(d); geo.right2 = toGeometry(d, 0.62, true); }
-  return { geo, axles: b.axles };
+  return { geo, axles: b.axles, cabin: b.cabin };
 }
 /** For the trip between a worker and the page. */
-export function pack(s) { const move = [], geo = {}; for (const k in s.geo) { const g = s.geo[k], a = (geo[k] = { solid: g.userData.solid, at: {} }); for (const n in g.attributes) { const { array, itemSize } = g.attributes[n]; a.at[n] = [array, itemSize]; move.push(array.buffer); } } return [{ geo, axles: s.axles }, move]; }
-export function unpack(m) { const geo = {}; for (const k in m.geo) { const g = (geo[k] = new THREE.BufferGeometry()); if (m.geo[k].solid) g.userData.solid = m.geo[k].solid; for (const n in m.geo[k].at) g.setAttribute(n, new THREE.BufferAttribute(...m.geo[k].at[n])); } return { geo, axles: m.axles }; }
+export function pack(s) { const move = [], geo = {}; for (const k in s.geo) { const g = s.geo[k], a = (geo[k] = { solid: g.userData.solid, at: {} }); for (const n in g.attributes) { const { array, itemSize } = g.attributes[n]; a.at[n] = [array, itemSize]; move.push(array.buffer); } } return [{ geo, axles: s.axles, cabin: s.cabin }, move]; }
+export function unpack(m) { const geo = {}; for (const k in m.geo) { const g = (geo[k] = new THREE.BufferGeometry()); if (m.geo[k].solid) g.userData.solid = m.geo[k].solid; for (const n in m.geo[k].at) g.setAttribute(n, new THREE.BufferAttribute(...m.geo[k].at[n])); } return { geo, axles: m.axles, cabin: m.cabin }; }

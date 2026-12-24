@@ -69,5 +69,5 @@ export function buildCar(c, env, level = c.level ?? (c.police ? 1 : 0)) {
   const wm = std({ vertexColors: true, roughness: 0.48, metalness: 0.35 }), wheels = [];
   for (const [i, z] of [1, -1].entries()) for (const s of [1, -1]) { const steer = new THREE.Group(), side = s > 0 ? 'left' : 'right', m = new THREE.Mesh((i && S.geo[`${side}2`]) || S.geo[side], wm); m.castShadow = !level; steer.position.set(s * S.axles[i].x, c.r, (z * c.wb) / 2); steer.add(m); root.add(steer); wheels.push({ steer, spin: m, front: z > 0 }); }
   // Shared shapes stay; only what this car changed or owns goes, such as dented copies.
-  return { root, body, wheels, mats, spec: c, dispose() { body.traverse((o) => { if (o.userData.own) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); wm.dispose(); } };
+  return { root, body, wheels, cabin: S.cabin, helm: S.geo.helm, mats, spec: c, dispose() { body.traverse((o) => { if (o.userData.own) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); wm.dispose(); } };
 }

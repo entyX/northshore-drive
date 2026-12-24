@@ -88,6 +88,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 
 - `scripts/` map download and compiler
 - `src/chunk-worker.js` builds terrain, roads and buildings off the main thread
+- `src/cockpit.js` the view from the driver's seat: dials, turning wheel, map on the dash
 - `src/audio.js` all sound, made in code; `src/engine-sound.js` engines, one exhaust pulse per cylinder
 - `src/world.js` streams map tiles; `src/materials.js` shaders, sky and visual styles; `src/ground-detail.js` grass blades, gravel and concrete grain up close; `src/foliage.js` fir branches and leaves
 - `src/physics.js`, `src/vehicles.js`, `src/traffic.js` driving, cars, traffic, signals, routing

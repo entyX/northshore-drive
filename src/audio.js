@@ -11,7 +11,7 @@ export class Sound {
   /** s is the CarSim: pitch follows real engine speed, so gear changes are heard, and each axle squeals on its own slip. */
   update(s, inp, wet, on) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k), load = s.load, v = s.speed, soft = s.kind === 0 || s.kind > 2, ground = on && !s.air;
-    if (on) this.engine.fit(s.spec); if (this.engine.car) this.engine.run(on ? s.rpm : 0, on ? load : 0, on ? (0.2 + load * 0.16 + s.rpm * 0.12) * (s.shifting ? 0.5 : 1) : 0); set(this.lp.frequency, 2600 + load * 3400 + s.rpm * 3000, 0.05);
+    if (on) this.engine.fit(s.spec); if (this.engine.car) this.engine.run(on ? s.rpm : 0, on ? load : 0, on ? (0.2 + load * 0.16 + s.rpm * 0.12) * (s.shifting ? 0.5 : 1) : 0); set(this.lp.frequency, (2600 + load * 3400 + s.rpm * 3000) * (this.inside ? 0.2 : 1), 0.05); // from the seat the engine is muffled
     const pops = on && ENGINES[this.engine.kind]?.pops; if (pops) { this.pulled = load > 0.6 && s.rpm > 0.55 ? 1 : Math.max(0, this.pulled - 0.03); if (load < 0.05 && this.pulled > 0) { this.lift = 40; this.pulled = 0; } if (this.lift > 0 && s.rpm > 0.4) { this.lift--; if (Math.random() < 0.13 * pops) this.crack(0.1 + 0.16 * Math.random()); } if (load > 0.1) this.lift = 0; }
     set(this.wind[0].gain, on ? Math.min(0.32, v * v * 0.00022 + (soft && v > 1 ? 0.07 : 0)) : 0); set(this.wind[1].frequency, 260 + v * 16);
     [[s.slipF, s.skidF, 1150], [s.slipR, s.skidR, 950]].forEach(([slip, skid, hz], i) => { set(this.skid[i][0].gain, ground && !soft ? slip * (wet ? 0.08 : 0.3) : 0, 0.04); set(this.skid[i][1].frequency, hz + Math.min(skid, 14) * 28); });

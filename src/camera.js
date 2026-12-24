@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { terrain } from './data.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export const CAR_VIEWS = ['Chase camera', 'Bumper camera', 'High camera', 'Overhead camera'], FOOT_VIEWS = ['Third person', 'First person'];
+export const CAR_VIEWS = ['Chase camera', 'Bumper camera', 'High camera', 'Overhead camera', 'Driver\'s seat'], ORDER = [0, 4, 1, 2, 3], FOOT_VIEWS = ['Third person', 'First person'];
 
 /** Ways to see past something close behind, best first: [turn aside, look down more]. */
 const PAST = [[0, 0], [0, 0.16], [0.35, 0], [-0.35, 0], [0.35, 0.16], [-0.35, 0.16], [0, 0.32], [0.7, 0.05], [-0.7, 0.05], [0.7, 0.25], [-0.7, 0.25], [1.1, 0.15], [-1.1, 0.15], [0, 0.45]];
@@ -11,7 +11,7 @@ export class Cameras {
   constructor(cam, ground) { this.cam = cam; this.ground = ground; this.car = 0; this.foot = 0; this.a = 0; this.p = 0; this.hold = 0; this.yaw = 0; this.tilt = 0.12; this.rest = 0; this.dist = 3.4; this.pos = new THREE.Vector3(); this.want = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.pivot = new THREE.Vector3(); this.menu = 0.6; this.sway = 0; this.lift = 0; this.swing = 0; this.past = PAST[0]; }
   /** Where the walking camera looks: the wanted direction plus any turn to see past an obstacle. */
   get view() { return wrap(this.yaw + this.swing); }
-  next(driving) { if (driving) { this.car = (this.car + 1) % CAR_VIEWS.length; return CAR_VIEWS[this.car]; } this.foot = (this.foot + 1) % FOOT_VIEWS.length; return FOOT_VIEWS[this.foot]; }
+  next(driving) { if (driving) { this.car = ORDER[(ORDER.indexOf(this.car) + 1) % ORDER.length]; return CAR_VIEWS[this.car]; } this.foot = (this.foot + 1) % FOOT_VIEWS.length; return FOOT_VIEWS[this.foot]; }
   /** Mouse or stick movement in pixels. */
   turn(dx, dy, driving) { if (driving) { this.a -= dx * 0.006; this.p = clamp(this.p + dy * 0.004, -0.25, 1); this.hold = 1.6; } else { this.yaw = wrap(this.yaw - dx * 0.0032); this.tilt = clamp(this.tilt + dy * 0.0026, -1.1, 1.25); this.rest = 2.5; } }
   /** Jump straight behind whoever was just moved. */
@@ -27,9 +27,12 @@ export class Cameras {
     } this.sway = 0;
   }
   orbitMenu(dt, b, r) { this.sway += dt; const c = this.cam, a = this.menu + Math.sin(this.sway * 0.25) * 0.07, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r; c.position.set(x, Math.max(b.y + 1.2 + r * 0.12, this.ground.height(x, z, b.y + 2) + 0.9), z); c.lookAt(b.x, b.y + 0.95, b.z); this.pos.copy(c.position); c.fov = 40; c.updateProjectionMatrix(); }
-  drive(dt, sim, dragging) {
+  drive(dt, sim, dragging, vis) {
+    const seat = this.car === 4 && !!vis?.cabin, near = seat ? 0.07 : 0.25; if (this.cam.near !== near) { this.cam.near = near; this.cam.updateProjectionMatrix(); }
     const cam = this.cam, c = sim.spec, h = sim.h, fx = Math.sin(h), fz = Math.cos(h), big = c.L / 4.4, sp = Math.min(1, sim.speed / 45); let fov = 62 + sp * 13; if ((this.hold -= dt) < 0 && !dragging) { const k = Math.min(1, dt * 4); this.a += wrap(-this.a) * k; this.p -= this.p * k; }
-    if (this.car === 1) { const y = sim.y + c.belt + (c.bus ? 0.9 : 0.18), o = c.bus ? c.L / 2 + 0.1 : c.g[3] + 0.45, a = h + this.a; cam.position.set(sim.x + fx * o, y + Math.sin(sim.pitch) * o, sim.z + fz * o); cam.lookAt(cam.position.x + Math.sin(a) * 10, cam.position.y + Math.sin(sim.pitch) * 9 - this.p * 6, cam.position.z + Math.cos(a) * 10); cam.rotateZ(sim.roll * 0.7); fov += 6; }
+    if (seat) { // eyes in the driver's head, looking a little into the turn
+      vis.root.updateWorldMatrix(true, true); this.lookIn = (this.lookIn || 0) + (clamp(sim.steer * 0.35, -0.16, 0.16) - (this.lookIn || 0)) * Math.min(1, dt * 5); cam.position.set(...vis.cabin.eye).applyMatrix4(vis.body.matrixWorld); vis.body.getWorldQuaternion(cam.quaternion); cam.rotateY(Math.PI + this.a + this.lookIn); cam.rotateX(-0.05 - this.p * 0.6); fov = 68 + sp * 6; }
+    else if (this.car === 1) { const y = sim.y + c.belt + (c.bus ? 0.9 : 0.18), o = c.bus ? c.L / 2 + 0.1 : c.g[3] + 0.45, a = h + this.a; cam.position.set(sim.x + fx * o, y + Math.sin(sim.pitch) * o, sim.z + fz * o); cam.lookAt(cam.position.x + Math.sin(a) * 10, cam.position.y + Math.sin(sim.pitch) * 9 - this.p * 6, cam.position.z + Math.cos(a) * 10); cam.rotateZ(sim.roll * 0.7); fov += 6; }
     else if (this.car === 3) { cam.position.set(sim.x, sim.y + 95 + sp * 60, sim.z + 0.1); cam.up.set(0, 0, -1); cam.lookAt(sim.x + fx * 12, sim.y, sim.z + fz * 12); cam.up.set(0, 1, 0); fov = 50; }
     else {
       const hi = this.car === 2, dist = (hi ? 14 : 6.1) * Math.max(0.95, big) + sp * 1.8, H = (hi ? 7 : 2.3) * (c.bus ? 1.75 : Math.max(1, c.roof / 1.45)), vd = Math.atan2(fx * sim.vf + fz * sim.vl, fz * sim.vf - fx * sim.vl), a = h + (sim.vf > 6 ? wrap(vd - h) * 0.45 : 0) + this.a, P = this.pos, W = this.want.set(sim.x - Math.sin(a) * dist, sim.y + H + this.p * dist * 0.8 - Math.sin(sim.pitch) * dist * 0.7, sim.z - Math.cos(a) * dist), k = 1 - Math.exp(-dt * (6 + sim.speed * 0.9));
