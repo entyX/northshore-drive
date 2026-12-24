@@ -1,10 +1,11 @@
 import { terrain, surface, buildDecks, deckHeight } from './data.js';
+import { furnitureOf } from './furniture.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const G = 9.81;
 
 export class Ground {
   constructor(w) {
-    this.w = w; this.decks = buildDecks(w); this.cells = new Map(); this.solid = new Map();
+    this.w = w; this.furniture = w.poles ? furnitureOf(w) : null; this.decks = buildDecks(w); this.cells = new Map(); this.solid = new Map();
     w.buildings.forEach((b, i) => { if (b[0] === 9 || b[2] > 35) return; const r = b[6]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); } for (let x = Math.floor(x0 / 400); x <= Math.floor(x1 / 400); x++) for (let z = Math.floor(z0 / 400); z <= Math.floor(z1 / 400); z++) { const k = `${x},${z}`; (this.cells.get(k) || this.cells.set(k, []).get(k)).push(i); } });
     const add = (x, z, r, h) => { const k = `${Math.floor(x / 20)},${Math.floor(z / 20)}`; (this.solid.get(k) || this.solid.set(k, []).get(k)).push([x, z, r, h]); };
     for (const s of w.stalls) if (s[3]) { const a = s[2] / 100; for (const d of [-1.35, 0, 1.35]) add(s[0] / 10 + Math.sin(a) * d, s[1] / 10 + Math.cos(a) * d, 0.92, 1.5); }
@@ -194,10 +195,15 @@ export class CarSim {
     const q = this.r * dt, cq = Math.cos(q), sq = Math.sin(q), f = this.vf; this.h += q; this.vf = f * cq + this.vl * sq; this.vl = this.vl * cq - f * sq;
     const t = this.g.height(this.x, this.z, this.y); this.vy -= G * dt; this.y += this.vy * dt; const was = this.air;
     if (this.y <= t + (was ? 0 : 0.1 + sp * 0.002)) { if (was && this.vy < -3) this.impact = Math.max(this.impact, -this.vy * 0.7); const v = clamp((t - oy) / dt, -30, 14); this.vy = was ? Math.max(0, -this.vy * 0.08) : v * 0.35 + this.vy * 0.65; if (!was) this.vy = clamp(this.vy, v - 3, v + 0.3); this.y = t; this.air = false; } else this.air = true;
-    const rad = c.W * 0.5, reach = c.L / 2 - rad, m = Math.max(2, Math.ceil((reach * 2) / (rad * 1.7)) + 1); for (let i = 0; i < m; i++) { const o = -reach + (2 * reach * i) / (m - 1), hx = this.x + Math.sin(this.h) * o, hz = this.z + Math.cos(this.h) * o, k = this.g.hit(hx, hz, rad, this.y); if (k) this.bump(k[0], k[1], k[2], o, 0.22); }
+    const rad = c.W * 0.5, reach = c.L / 2 - rad, m = Math.max(2, Math.ceil((reach * 2) / (rad * 1.7)) + 1); for (let i = 0; i < m; i++) { const o = -reach + (2 * reach * i) / (m - 1), hx = this.x + Math.sin(this.h) * o, hz = this.z + Math.cos(this.h) * o, k = this.g.hit(hx, hz, rad, this.y); if (k) this.bump(k[0], k[1], k[2], o, 0.22); this.knock(hx, hz, rad, o); }
     this.spin += (this.wf / c.r) * dt; this.spinR += (this.wr / c.r) * dt; this.lastVf = this.vf;
   }
   rail(x, z, y) { let b = null, bd = 1e9; for (const s of this.g.decks.get(`${Math.floor(x / 40)},${Math.floor(z / 40)}`) || []) { const t = clamp(((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2, 0, 1), px = x - s.ax - s.dx * t, pz = z - s.az - s.dz * t, d = Math.hypot(px, pz); if (Math.abs(s.ha + (s.hb - s.ha) * t - y) < 2 && d < bd) { const l = Math.sqrt(s.l2); bd = d; b = [s.dx / l, s.dz / l, px / (d || 1), pz / (d || 1)]; } } return b; }
+  /** Lamps, signs and signals: light ones snap off and take some speed with them, sturdy ones stop the car. */
+  knock(x, z, rad, o) {
+    const f = this.g.furniture?.hit(x, z, rad, this.y); if (!f) return; const s = Math.sin(this.h), c = Math.cos(this.h), k = this.g.furniture.strike(f[3], s * this.vf + c * this.vl, c * this.vf - s * this.vl, this.spec.mass);
+    if (k) { this.impact = Math.max(this.impact, this.speed * (1 - k), 2); this.vf *= k; this.vl *= k; } else this.bump(f[0], f[1], f[2], o, 0.2);
+  }
   bump(nx, nz, depth, arm, rest) {
     this.x += nx * depth; this.z += nz * depth; const fx = Math.sin(this.h), fz = Math.cos(this.h); let vx = fx * this.vf + fz * this.vl, vz = fz * this.vf - fx * this.vl; const n = vx * nx + vz * nz; if (n >= 0) return 0;
     vx -= nx * n * (1 + rest); vz -= nz * n * (1 + rest); const f = 0.97; vx *= f; vz *= f; this.vf = vx * fx + vz * fz; this.vl = vx * fz - vz * fx; this.r += clamp((-n * arm * (fz * nx - fx * nz)) / (this.spec.wb * 5), -1.6, 1.6); this.impact = Math.max(this.impact, -n); return -n;
