@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { detailTexture } from './ground-detail.js';
 
 // Uniforms shared by every world material, so one write restyles the city.
-export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uLook: { value: 0 }, uSky: { value: new THREE.Color('#9fc0d8') }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uDetail: { value: 1 } };
+export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uLook: { value: 0 }, uSky: { value: new THREE.Color('#9fc0d8') }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uDetail: { value: 1 }, uGrain: { value: detailTexture() } };
 
 const COMMON = /* glsl */`
 uniform float uTime,uNight,uWet,uLook,uDetail; uniform vec3 uSky,uSun; varying vec3 vW;
@@ -24,11 +25,13 @@ function patch(m, key, { vHead = '', vBody = '', fHead = '', fColor = '', fEmit 
 }
 
 export function groundMaterial(map) {
-  return patch(new THREE.MeshLambertMaterial({ map }), 'ground', { fColor: /* glsl */`
+  return patch(new THREE.MeshLambertMaterial({ map }), 'ground', { fHead: 'uniform sampler2D uGrain;', fColor: /* glsl */`
     vec3 g=diffuseColor.rgb; float dist=length(vW-cameraPosition);
     float water=smoothstep(.03,.09,g.b-g.r)*smoothstep(.0,.03,g.b-g.g); float grass=smoothstep(.01,.05,g.g-g.b)*(1.-water);
     g=mix(g,vec3(dot(g,vec3(.3,.6,.1)))*vec3(1.02,1.,.86),grass*.38); float n1=vn(vW.xz*.045), n2=vn(vW.xz*.6), n3=uDetail>.5?mix(.5,vn(vW.xz*5.),exp(-dist*.025)):.5, near=exp(-dist*.02);
-    g*=mix(vec3(1.),vec3(.72+.5*n1,.8+.34*n1,.72+.4*n1),grass); g*=1.+(n2-.5)*.22*grass+(n3-.5)*mix(.12,.5,grass)*near;
+    g*=mix(vec3(1.),vec3(.72+.5*n1,.8+.34*n1,.72+.4*n1),grass); float hi_=max(g.r,max(g.g,g.b)),sat_=(hi_-min(g.r,min(g.g,g.b)))/max(hi_,.01),lawn=grass*smoothstep(.24,.42,sat_),soil=smoothstep(.2,.4,sat_)*(1.-lawn);
+    vec3 d1=texture2D(uGrain,vW.xz*.55).rgb-.5,d2=texture2D(uGrain,mat2(.8,.6,-.6,.8)*vW.xz*.21+.37).rgb-.5; float f1=uDetail*(1.-smoothstep(25.,90.,dist)),bl=d1.r*1.15+d2.r*.75;
+    g*=1.+(n2-.5)*.22*grass+(n3-.5)*.12*near; g*=1.+f1*(1.-water)*(lawn*bl+soil*(d1.g*.8+d2.g*.7)+(1.-lawn)*(1.-soil)*(d1.b*.55+d2.b*.3)); g=mix(g,g*vec3(1.14,1.05,.72),f1*lawn*smoothstep(.05,.5,bl));
     vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-clamp(V.y,0.,1.),4.);
     vec2 rp=vec2(vn(vW.xz*.35+uTime*.35)-.5,vn(vW.zx*.35-uTime*.3)-.5)*.16; vec3 N=normalize(vec3(rp.x,1.,rp.y)); float sp=pow(max(dot(reflect(-V,N),uSun),0.),160.);
     vec3 wc=mix(vec3(.012,.045,.05),uSky*.75,.12+.75*fr); g=mix(g,vec3(0.),water); emit_+=water*(wc*(1.-uNight*.4)+sp*(1.-uNight)*1.2);
