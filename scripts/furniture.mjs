@@ -17,10 +17,10 @@ const segment = (x, z, s) => { const dx = s.bx - s.ax, dz = s.bz - s.az, l = dx 
 
 export function furnish({ edges, nodes, features, extra, relations, project, inWorld, heightAt, isWater, buildings, stalls, trees, log }) {
   // ------------------------------------------------------------ obstacles
-  const lanes = new Grid(30), feet = new Grid(30), solid = new Grid(30), points = new Grid(10);
+  const lanes = new Grid(30), rails = new Grid(30), feet = new Grid(30), solid = new Grid(30), points = new Grid(10);
   edges.forEach((e, i) => {
-    if (e.cls === 15 && !e.bridge) return; const road = e.cls < 10, m = e.hw + (road ? 16 : 3);
-    for (let k = 1; k < e.d.length; k++) { const a = e.d[k - 1], b = e.d[k], s = { e: i, k, ax: a[0], az: a[1], bx: b[0], bz: b[1], ha: a[2], hb: b[2], hw: e.hw, deck: e.bridge }; (road ? lanes : feet).add(Math.min(s.ax, s.bx) - m, Math.min(s.az, s.bz) - m, Math.max(s.ax, s.bx) + m, Math.max(s.az, s.bz) + m, s); }
+    const road = e.cls < 10, m = e.hw + (road ? 16 : 3); if (e.cls === 15 && e.bridge) return;
+    for (let k = 1; k < e.d.length; k++) { const a = e.d[k - 1], b = e.d[k], s = { e: i, k, ax: a[0], az: a[1], bx: b[0], bz: b[1], ha: a[2], hb: b[2], hw: e.hw, deck: e.bridge }; (road ? lanes : e.cls === 15 ? rails : feet).add(Math.min(s.ax, s.bx) - m, Math.min(s.az, s.bz) - m, Math.max(s.ax, s.bx) + m, Math.max(s.az, s.bz) + m, s); }
   });
   for (const b of buildings) { if (b[2] > 35) continue; const r = b[6]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); } solid.add(x0 / 10 - 2, z0 / 10 - 2, x1 / 10 + 2, z1 / 10 + 2, r); }
   const addPoint = (x, z, r, kind) => points.add(x - 6, z - 6, x + 6, z + 6, { x, z, r, kind });
@@ -40,12 +40,19 @@ export function furnish({ edges, nodes, features, extra, relations, project, inW
   let towed = 0;
   for (const s of stalls) if (s[3]) { const x = s[0] / 10, z = s[1] / 10, a = s[2] / 100; if ([[0, 0.7], [1.9, 0.1], [-1.9, 0.1]].some(([d, g]) => { const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; return laneGap(px, pz, heightAt(px, pz), 1.5)[0] < g; })) { s[3] = 0; towed++; } else for (const d of [-1.5, 0, 1.5]) addPoint(x + Math.sin(a) * d, z + Math.cos(a) * d, 1.1, 'car'); }
 
+  /** Would legal traffic drive past a sign at (x, z) whose readers head along `h`? It counts only if the street carries on beyond the sign. */
+  function facesLegal(x, z, h) {
+    const ux = Math.sin(h), uz = Math.cos(h), beyond = (e, dir, k) => { for (let q = k, far = 0; q >= 0 && q < e.d.length && far < 70; q += dir) { if ((e.d[q][0] - x) * ux + (e.d[q][1] - z) * uz > 0) return true; const n = e.d[q + dir]; if (n) far += Math.hypot(n[0] - e.d[q][0], n[1] - e.d[q][1]); } return false; };
+    for (let b = 2; b < 32; b += 2) { const X = x - ux * b, Z = z - uz * b; for (const s of lanes.at(X, Z)) { const e = edges[s.e]; if (e.cls > 5 || segment(X, Z, s)[0] > s.hw + 2.2) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, c = (dx * ux + dz * uz) / (Math.hypot(dx, dz) || 1); if (c > 0.88 && beyond(e, 1, s.k) || !e.oneway && c < -0.88 && beyond(e, -1, s.k - 1)) return true; } }
+    return false;
+  }
   /** Can an object of radius r and height h stand here? */
   function spot(x, z, o, strict = true) {
     if (!inWorld(x, z)) return false; const y = heightAt(x, z), r = o.r ?? 0.1;
     if (laneGap(x, z, y, o.h ?? 3)[0] < KERB + r + 0.08 || isWater(x, z)) return false; // 8 cm covers rounding to decimetres
     for (const p of points.at(x, z)) { const sep = p.kind === 'tree' || p.kind === 'car' ? 0.35 : p.kind === o.kind ? o.same ?? 1.2 : 1.2; if (Math.hypot(p.x - x, p.z - z) < p.r + r + sep) return false; }
-    if (inBuilding(x, z, r + 0.4)) return false;
+    if (inBuilding(x, z, r + 0.4) || rails.at(x, z).some((s) => segment(x, z, s)[0] < 2.35 + r)) return false;
+    if (o.fits && !o.fits(x, z, y)) return false;
     if (strict) { if (o.y !== undefined && Math.abs(y - o.y) > 1.6) return false; for (const s of feet.at(x, z)) if (!s.deck && segment(x, z, s)[0] < s.hw + r - 0.15) return false; }
     return true;
   }
@@ -95,7 +102,7 @@ export function furnish({ edges, nodes, features, extra, relations, project, inW
   const tagOf = new Map(); for (const f of [...features, ...extra]) if (f.type === 'node' && f.tags?.highway === 'traffic_signals') tagOf.set(`${f.lat},${f.lon}`, f.tags);
   const sig = nodes.map((n, i) => i).filter((i) => nodes[i].sig && drive[i].length > 1), meter = new Set(sig.filter((i) => tagOf.get(nodes[i].key)?.traffic_signals === 'ramp_meter' || drive[i].length === 2 && drive[i].every((j) => edges[j].cls === 1)));
   const root = new Map(sig.map((i) => [i, i])), find = (i) => { while (root.get(i) !== i) i = root.get(i); return i; };
-  const near = (n, lim) => { const dist = new Map([[n, 0]]), q = [n]; while (q.length) { const m = q.pop(); for (const j of drive[m]) { const e = edges[j]; if (e.cls > 5) continue; const o = e.a === m ? e.b : e.a, v = dist.get(m) + e.len; if (v < lim && v < (dist.get(o) ?? 1e9)) { dist.set(o, v); q.push(o); } } } return dist; };
+  const near = (n, lim) => { const dist = new Map([[n, 0]]), q = [n]; while (q.length) { const m = q.pop(); for (const j of drive[m]) { const e = edges[j]; if (e.cls > 6 || e.cls === 6 && e.len > 30) continue; const o = e.a === m ? e.b : e.a, v = dist.get(m) + e.len; if (v < lim && v < (dist.get(o) ?? 1e9)) { dist.set(o, v); q.push(o); } } } return dist; };
   for (const i of sig) if (!meter.has(i)) for (const [j] of near(i, 48)) if (root.has(j) && !meter.has(j)) root.set(find(i), find(j));
   const groups = new Map(); for (const i of sig) { const r = find(i); if (!groups.has(r)) groups.set(r, new Set()); groups.get(r).add(i); }
   const junctionOf = new Map(), junctions = [], masts = [];
@@ -103,19 +110,23 @@ export function furnish({ edges, nodes, features, extra, relations, project, inW
     const isMeter = meter.has([...N][0]);
     // the other corners of a divided junction are often untagged
     if (!isMeter) for (let grew = true; grew;) { grew = false; for (const n of [...N]) for (const j of drive[n]) { const e = edges[j], o = e.a === n ? e.b : e.a; if (e.cls > 5 || e.len > 26 || N.has(o) || drive[o].filter((k) => edges[k].cls <= 5).length < 3) continue; const h = outHead(j, e.a === n ? 1 : -1), split = [n, o].every((q) => drive[q].some((k) => edges[k].oneway && !edges[k].round)); if (split && drive[o].some((k) => k !== j && edges[k].cls <= 5 && edges[k].oneway && Math.abs(Math.sin(outHead(k, edges[k].a === o ? 1 : -1) - h)) > 0.75)) { N.add(o); grew = true; } } }
+    // where the lights are tagged at the stop lines, the crossing itself lies between them
+    if (!isMeter) for (let grew = true; grew;) { grew = false; const sides = new Map(); for (const n of N) for (const j of drive[n]) { const e = edges[j], o = e.a === n ? e.b : e.a; if (e.cls > 5 || e.len > 30 || N.has(o) || sig.includes(o)) continue; (sides.get(o) || sides.set(o, new Set()).get(o)).add(n); } for (const [o, s] of sides) if (s.size > 1 && drive[o].filter((k) => edges[k].cls <= 5).length > 2) { N.add(o); grew = true; } }
+    // a side street just before the lights is held by them too: there is no room to wait in between
+    if (!isMeter) for (const n of [...N]) for (const [j, d] of arrivals(n, 5)) { const o = startOf(j, d); if (edges[j].len < 12 && !N.has(o) && !junctionOf.has(o) && !sig.includes(o)) N.add(o); }
     const app = []; for (const n of N) for (const [j, d] of arrivals(n)) if (!N.has(startOf(j, d))) app.push({ i: j, dir: d, n, h: inHead(j, d), e: edges[j] });
     if (!app.length) continue; app.sort((a, b) => a.e.cls - b.e.cls || b.e.lanes - a.e.lanes || a.i - b.i || a.dir - b.dir);
     const ph = []; for (const a of app) { let g = ph.find((p) => Math.abs(Math.cos(a.h - p.h)) > (p.name === a.e.name && a.e.name >= 0 ? 0.5 : 0.75)); if (!g && ph.length === 3) g = [...ph].sort((p, q) => Math.abs(Math.cos(a.h - q.h)) - Math.abs(Math.cos(a.h - p.h)))[0]; if (!g) ph.push((g = { h: a.h, name: a.e.name, cls: a.e.cls })); a.phase = ph.indexOf(g); }
     let cx = 0, cz = 0; for (const n of N) { cx += nodes[n].x / N.size; cz += nodes[n].z / N.size; }
     const id = junctions.length, mid = ph.length === 1 && [...N].every((n) => drive[n].length === 2), fast = Math.max(...app.map((a) => a.e.mph));
-    const green = ph.map((p, k) => (k ? (p.cls <= 3 ? 170 : 130) : p.cls <= 2 ? 330 : 260)); if (green.length === 1) { green.push(mid ? 100 : 120); ph.push({ h: ph[0].h + Math.PI / 2 }); }
+    const green = ph.map((p, k) => (k ? (p.cls <= 3 ? 190 : 150) + (N.size > 2 ? 40 : 0) : p.cls <= 2 ? 330 : 260)); if (green.length === 1) { green.push(mid ? 100 : 120); ph.push({ h: ph[0].h + Math.PI / 2 }); }
     junctions.push({ x: cx, z: cz, kind: isMeter ? 1 : mid ? 2 : 0, green, yellow: fast >= 40 ? 45 : 36, red: N.size > 1 ? 25 : 15, offset: Math.round((id * 137.5) % 500), axes: ph.map((p) => h100(p.h)), nodes: [...N] });
     for (const n of N) junctionOf.set(n, id); for (const a of app) { a.back = setback(a.i, a.dir); ctl.set(key(a.i, a.dir), { kind: CTL.SIGNAL, back: a.back, j: id, phase: a.phase }); }
     // one mast per approach direction; parallel ramps and slip lanes share it
     const used = []; for (const a of app) if (a.e.cls <= 6) { const p = at(a.i, a.dir, a.e.len); if (used.some((b) => Math.abs(wrap(a.h - b.h)) < 0.45 && Math.hypot(p.x - b.p.x, p.z - b.p.z) < 16)) continue; a.p = p; used.push(a); masts.push({ ...a, j: id, N: [...N], used }); }
   }
   // clears the ends of short links inside a junction, where turning cars must give way
-  junctions.forEach((J) => { for (const n of J.nodes) for (const [i, d] of arrivals(n, 5)) if (J.nodes.includes(startOf(i, d)) && !ctl.has(key(i, d))) ctl.set(key(i, d), { kind: CTL.GIVE, back: Math.min(setback(i, d), edges[i].len * 0.35), j: junctions.indexOf(J), phase: 9 }); });
+  junctions.forEach((J) => { for (const n of J.nodes) for (const [i, d] of arrivals(n)) if (J.nodes.includes(startOf(i, d)) && !ctl.has(key(i, d))) ctl.set(key(i, d), { kind: CTL.GIVE, back: Math.min(setback(i, d), edges[i].len * 0.35), j: junctions.indexOf(J), phase: 9 }); });
 
   const poles = [], lostPoles = [];
   const hull = (N, x, z) => { if (N.length < 3) return false; const P = N.map((n) => nodes[n]).sort((a, b) => Math.atan2(a.x - x, a.z - z) - Math.atan2(b.x - x, b.z - z)); let gap = 0; for (let i = 0; i < P.length; i++) { const a = Math.atan2(P[i].x - x, P[i].z - z), b = Math.atan2(P[(i + 1) % P.length].x - x, P[(i + 1) % P.length].z - z); gap = Math.max(gap, (b - a + TAU) % TAU); } return gap < Math.PI; };
@@ -179,7 +190,9 @@ export function furnish({ edges, nodes, features, extra, relations, project, inW
   const settle = (x, z, o, max) => { if (spot(x, z, o, false)) return claim(x, z, o); const f = frame(x, z, 7); return f && beside(f.i, f.dir, f.s, o); };
   const face = (x, z, max) => { const f = frame(x, z, max); return f ? { a: Math.atan2(f.x - x, f.z - z), gap: Math.hypot(f.x - x, f.z - z) - f.hw, cls: edges[f.i].cls } : null; };
   const bus = [], lamps = []; let lampsMoved = 0;
-  for (const f of features) if (f.type === 'node' && f.tags?.highway === 'bus_stop') { const [x, z] = project(f.lat, f.lon); if (!inWorld(x, z)) continue; const p = settle(x, z, { r: 0.25, h: 3, kind: 'bus', out: 1.3, slide: 12, reach: 4 }); if (!p) { miss('bus stop'); continue; } const q = face(...p, 6); bus.push([dm(p[0]), dm(p[1]), q ? h100(q.a) : 0]); }
+  // the bench stands beside the post (see busShape), so its corners must be clear as well
+  const bench = (x, z, y) => { const q = face(x, z, 6), a = q ? q.a : 0, c = Math.cos(a), n = Math.sin(a); for (const lx of [0.6, 1.4, 2.2]) for (const lz of [-0.25, -0.75]) { const X = x + c * lx + n * lz, Z = z - n * lx + c * lz; if (laneGap(X, Z, y, 1)[0] < 0.3 || inBuilding(X, Z, 0.15) || rails.at(X, Z).some((s) => segment(X, Z, s)[0] < 2.2) || points.at(X, Z).some((p) => p.kind === 'tree' && Math.hypot(p.x - X, p.z - Z) < p.r + 0.1)) return false; } return true; };
+  for (const f of features) if (f.type === 'node' && f.tags?.highway === 'bus_stop') { const [x, z] = project(f.lat, f.lon); if (!inWorld(x, z)) continue; const p = settle(x, z, { r: 0.25, h: 3, kind: 'bus', out: 1.3, slide: 12, reach: 4, fits: bench }); if (!p) { miss('bus stop'); continue; } const q = face(...p, 6); bus.push([dm(p[0]), dm(p[1]), q ? h100(q.a) : 0]); }
   const lamp = (p) => {
     const q = face(...p, 7); if (q && q.gap < 9) { const tall = q.cls <= 1 ? 14 : q.cls <= 4 ? 12 : 10; lamps.push([dm(p[0]), dm(p[1]), h100(q.a), dm(clamp(q.gap + (q.cls <= 4 ? 1.4 : 0.9), 1.2, 4.2)), tall]); return; }
     let b = 1e9, a = 0; for (const s of feet.at(...p)) { const [d, t] = segment(...p, s); if (d < b) { b = d; a = Math.atan2(s.ax + (s.bx - s.ax) * t - p[0], s.az + (s.bz - s.az) * t - p[1]); } } lamps.push([dm(p[0]), dm(p[1]), h100(a), 12, 7]); // path light
@@ -217,7 +230,7 @@ export function furnish({ edges, nodes, features, extra, relations, project, inW
   for (const [k, c] of ctl) if (c.kind <= 2) { const i = k >> 1, dir = k & 1 ? 1 : -1, e = edges[i]; if (e.cls > 5 || c.kind === 0 && (junctions[c.j].kind === 1 || e.mph < 35) || c.kind > 0 && e.mph < 30) continue; const u = upstream(i, dir, c.back + (e.mph >= 45 ? 150 : e.mph >= 35 ? 105 : 70), 60); if (u && !edges[u[0]].bridge) put(c.kind ? SIGN.STOP_AHEAD : SIGN.SIGNAL_AHEAD, 0, ...u, { slide: 20 }); }
   for (const [n, ri] of merges) { const m = arrivals(n, 0).sort((a, b) => Math.abs(wrap(inHead(...a) - inHead(ri, 1))) - Math.abs(wrap(inHead(...b) - inHead(ri, 1))))[0]; if (!m) continue; const u = upstream(...m, 170, 80); if (u) put(SIGN.MERGE, 0, ...u, { slide: 50, reach: 6 }); }
   // wrong-way protection on exit ramps that end at a street
-  edges.forEach((e, i) => { if (e.cls !== 1 || !e.oneway || e.len < 25 || !drive[e.b].some((j) => edges[j].cls >= 2 && edges[j].cls <= 5 && Math.abs(Math.sin(inHead(i, 1) - outHead(j, edges[j].a === e.b ? 1 : -1))) > 0.6)) return; const b = ctl.get(key(i, 1))?.back ?? setback(i, 1); for (const side of [1, -1]) put(SIGN.NO_ENTRY, 0, i, -1, b + 5, { side, slide: 9 }); const w = Math.min(e.len - 6, b + 45); if (w > b + 20) put(SIGN.WRONG_WAY, 0, i, -1, w, { slide: 12 }); });
+  edges.forEach((e, i) => { if (e.cls !== 1 || !e.oneway || e.len < 25 || !drive[e.b].some((j) => edges[j].cls >= 2 && edges[j].cls <= 5 && Math.abs(Math.sin(inHead(i, 1) - outHead(j, edges[j].a === e.b ? 1 : -1))) > 0.6)) return; const b = ctl.get(key(i, 1))?.back ?? setback(i, 1); const o = (s) => { const h = headAt(i, -1, clamp(s, 0, e.len)); return { slide: 12, fits: (x, z) => !facesLegal(x, z, h) }; }; for (const side of [1, -1]) put(SIGN.NO_ENTRY, 0, i, -1, b + 5, { ...o(b + 5), side, slide: 9 }); const w = Math.min(e.len - 6, b + 45); if (w > b + 20) put(SIGN.WRONG_WAY, 0, i, -1, w, o(w)) || put(SIGN.WRONG_WAY, 0, i, -1, w, { ...o(w), side: -1 }); });
   // ONE WAY, facing drivers who reach a one-way street
   const across = (i, dir, type) => { const e = edges[i], h = inHead(i, dir), p = at(i, dir, e.len), n = endOf(i, dir), ux = Math.sin(h), uz = Math.cos(h); let hw = 2; for (const j of drive[n]) if (Math.abs(Math.sin(h - outHead(j, edges[j].a === n ? 1 : -1))) > 0.6) hw = Math.max(hw, edges[j].hw); const c = []; for (let a = 0; a <= 5; a += 1) for (const q of [e.hw * 0.4, -e.hw * 0.4, e.hw + 1, -e.hw - 1, e.hw + 3, -e.hw - 3]) c.push([p.x + ux * (hw + 1.2 + a) - uz * q, p.z + uz * (hw + 1.2 + a) + ux * q]); const s = search(c, { ...post, same: 3, y: heightAt(p.x, p.z) }); if (!s) { miss(type); return; } signs.push([dm(s[0]), dm(s[1]), h100(h), type, 0]); };
   nodes.forEach((_, n) => { const O = exits(n, 5).filter(([j]) => edges[j].oneway && edges[j].cls >= 2 && !edges[j].round); if (!O.length || drive[n].some((j) => edges[j].round)) return; for (const [i, d] of arrivals(n, 5)) { if (edges[i].round || edges[i].cls === 1) continue; const h = inHead(i, d), o = O.find(([j, q]) => j !== i && edges[j].name !== edges[i].name && Math.abs(Math.sin(outHead(j, q) - h)) > 0.75); if (o) across(i, d, wrap(outHead(...o) - h) > 0 ? SIGN.ONEWAY_L : SIGN.ONEWAY_R); } });
