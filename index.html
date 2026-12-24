@@ -23,7 +23,13 @@
       <div><h2>Vehicle</h2><div id="cars" role="radiogroup" aria-label="Vehicle"></div><div id="paints" role="radiogroup" aria-label="Paint"></div></div>
       <div><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div></div>
       <div><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><div class="seg" id="look" role="radiogroup" aria-label="Visual style"></div>
-        <details><summary>Fine tuning</summary><div id="tune"></div></details></div>
+        <details><summary>Fine tuning</summary><div id="tune"></div></details>
+        <div id="friends" hidden>
+          <h2>Play with friends</h2>
+          <div id="f-off"><input id="f-name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button id="f-host" type="button">Host a game</button><form id="f-join"><input id="f-code" placeholder="Code or link" aria-label="Game code or link" autocomplete="off" spellcheck="false"><button>Join</button></form></div>
+          <div id="f-on"><span id="f-room" class="sign"><small>Game code</small><b id="f-show"></b></span><button id="f-copy" type="button">Copy invite link</button><ul id="f-list"></ul><button id="f-leave" type="button">Leave game</button></div>
+          <p id="f-msg" role="status"></p>
+        </div></div>
     </div>
     <footer><button id="go" disabled>Loading map</button><p id="keys"><kbd>W A S D</kbd> drive <kbd>Space</kbd> handbrake <kbd>C</kbd> camera <kbd>M</kbd> map <kbd>L</kbd> lights <kbd>H</kbd> horn <kbd>R</kbd> back to road <kbd>G</kbd> graphics <kbd>Esc</kbd> menu</p></footer>
   </section>
