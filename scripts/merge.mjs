@@ -50,10 +50,11 @@ export function alignMerges(edges, nodes) {
       move(a, n, (p, s) => { if (s > fade) return null; const c = at(C0, s), v = shift * (1 - ease(s / fade)) - leanAt(s), u = -sg * (s < 1 ? shift : v > 4 ? v : softMax(v, 0, 0.8) - 0.4 * (1 - clamp(v / 4, 0, 1))); return [p[0] - c[3] * u, p[1] + c[2] * u]; });
     }
     const C = chain(a, n), want = Math.max(0, S.hw * 2 - M.hw - R.hw - (shift > 0 ? 0 : S.hw - M.hw));
+    const loose = chain(b, n).find((p) => { if (p[2] < 15) return false; const f = foot(C, p[0], p[1]); return f.side * sg > want + 1.5; })?.[2] ?? REACH; // from here on the ramp is on its own, even if the road crosses it later
     move(b, n, (p, s) => {
       if (s > REACH - 20) return null; const f = foot(C, p[0], p[1]), d = f.side * sg; if (f.end || s > 40 && f.s < s * 0.5) return null; // the ramp has turned away
-      const top = want + 0.2 + grow * s + 0.0015 * s * s, side = softMax(d, want, 1.2), out = Math.max(0, side - d) * (1 - ease((f.s - C.at(-1)[2] + 60) / 60)) * (1 - ease((s - REACH + 80) / 60)), back = Math.max(0, side - Math.max(top, want)) * (1 - ease((s - 30) / 70)), t = d + out - back;
-      return [f.x - f.uz * t * sg, f.z + f.ux * t * sg];
+      const top = want + 0.2 + grow * s + 0.0015 * s * s, side = softMax(d, want, 1.2), out = s > loose ? 0 : Math.max(0, side - d) * (1 - ease((f.s - C.at(-1)[2] + 60) / 60)) * (1 - ease((s - REACH + 80) / 60)), far = Math.max(0, side - Math.max(top, want)), back = ((far * 3) / (far + 3)) * (1 - ease((s - 30) / 70)), by = (out - back) * sg;
+      return [p[0] - f.uz * by, p[1] + f.ux * by];
     });
     role(l[k], n, 'S'); role(a, n, 'M'); role(b, n, 'R'); done.merges++;
   });
