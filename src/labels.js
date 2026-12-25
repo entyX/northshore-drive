@@ -13,14 +13,17 @@ export function seen(w, ground, eye, x, y, z) {
 /** Keeps the most relevant boxes that do not touch each other. items: [score, x, y, width], best first. */
 export function spread(items, most = MOST) { const kept = []; for (const q of items) { if (kept.length >= most) break; if (kept.every((k) => Math.abs(k[1] - q[1]) > (k[3] + q[3]) / 2 + 14 || Math.abs(k[2] - q[2]) > 44)) kept.push(q); } return kept; }
 
+/** Can the place's own signboard be read from `eye`, within `far` metres and not from the side? Then it needs no label. */
+export const readable = (signs, p, eye, far) => signs.some((s) => { if (s.name !== p[0] || Math.hypot(s.x - p[2], s.z - p[3]) > 60) return false; const x = eye.x - s.x, z = eye.z - s.z, d = Math.hypot(x, z); return d < far && x * s.nx + z * s.nz > d * 0.35; });
+
 export class Labels {
   constructor(g, el) { this.g = g; this.el = el; this.on = new Map(); this.spare = []; this.clock = 0; }
   spot(p) { p.y ??= terrain(this.g.w, p[2], p[3]); return v3.set(p[2], p.y + p[4] + 3, p[3]); }
   /** Twenty times a second. At most four sight checks each time, so this never holds up a frame. */
   place() {
     const { cam, w, settings: S, cams, player } = this.g, c = cam.position, items = []; this.clock++; let tests = 4; if (S.labels && !(player.driving && cams.car === 3)) {
-      const near = []; for (const p of w.pois) { const d = Math.hypot(p[2] - c.x, p[3] - c.z), R = p[1] === 'campus' || p[1] === 'school' ? 300 : p[1] === 'building' ? 110 : 140; if (d < R && d > 9) near.push([d * (R > 200 ? 0.6 : 1) * (this.on.has(p) ? 0.8 : 1), p]); } near.sort((a, b) => a[0] - b[0]);
-      for (const [d, p] of near.slice(0, 36)) { this.spot(p).project(cam); if (v3.z > 1 || v3.z < 0 || Math.abs(v3.x) > 0.96 || Math.abs(v3.y) > 0.8) continue; const x = ((v3.x + 1) / 2) * innerWidth, y = ((1 - v3.y) / 2) * innerHeight; if (S.hints && x < 300 && y < 270) continue; if (!(p.checked > this.clock - 8) && tests > 0) { tests--; p.checked = this.clock; p.clear = seen(w, this.g.ground, c, p[2], p.y + p[4] + 2, p[3]); } if (p.clear && p.checked > this.clock - 60) items.push([d, x, y, p[0].length * 7.4 + 16, p]); }
+      const signs = this.g.world.signs(), near = []; for (const p of w.pois) { const d = Math.hypot(p[2] - c.x, p[3] - c.z), R = p[1] === 'campus' || p[1] === 'school' ? 300 : p[1] === 'building' ? 110 : 140; if (d < R && d > 9) near.push([d * (R > 200 ? 0.6 : 1) * (this.on.has(p) ? 0.8 : 1), p]); } near.sort((a, b) => a[0] - b[0]);
+      for (const [d, p] of near.slice(0, 36)) { this.spot(p).project(cam); if (v3.z > 1 || v3.z < 0 || Math.abs(v3.x) > 0.96 || Math.abs(v3.y) > 0.8 || (p[1] === 'shop' || p[1] === 'food') && readable(signs, p, c, this.on.has(p) ? 38 : 44)) continue; const x = ((v3.x + 1) / 2) * innerWidth, y = ((1 - v3.y) / 2) * innerHeight; if (S.hints && x < 300 && y < 270) continue; if (!(p.checked > this.clock - 8) && tests > 0) { tests--; p.checked = this.clock; p.clear = seen(w, this.g.ground, c, p[2], p.y + p[4] + 2, p[3]); } if (p.clear && p.checked > this.clock - 60) items.push([d, x, y, p[0].length * 7.4 + 16, p]); }
     }
     const keep = new Set(spread(items).map((q) => q[4])); for (const [p, e] of this.on) if (!keep.has(p)) { e.classList.remove('on'); this.on.delete(p); this.spare.push(e); } for (const p of keep) if (!this.on.has(p)) { let e = this.spare.shift(); if (!e) { e = document.createElement('div'); this.el.append(e); } e.className = p[1]; e.textContent = p[0]; this.on.set(p, e); this.shift(p, e); e.offsetWidth; e.classList.add('on'); }
   }

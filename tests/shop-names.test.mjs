@@ -12,3 +12,12 @@ test('boards share a picture without overlapping', () => { const list = boards.s
 test('shopping streets are paved, and no bush hides a shop', () => { const list = aprons(), on = (p, x, z) => { let q = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) q = !q; return q; }; assert.ok(list.length > 500); for (const p of list) assert.ok(p.every(Number.isFinite));
   const main = list.filter((p) => p[0] > -11500 && p[0] < -9000 && Math.abs(p[1]) < 700); assert.ok(main.length > 20, `${main.length} fronts paved on Main Street`); for (const [x, z] of [[-1001, 10], [-985, 9], [-1015, 27]]) assert.ok(main.some((p) => on(p, x * 10, z * 10)), `${x}, ${z} is grass`);
   const T = w.treeBytes; let bushes = 0; for (let i = 0; i < T.length; i += 5) if ((T[i + 4] & 3) === 3) { const x = (w.x0 + (T[i] | (T[i + 1] << 8)) / 4) * 10, z = (w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4) * 10; if (main.some((p) => on(p, x, z))) bushes++; } assert.equal(bushes, 0); });
+
+test('a label steps aside only while the shop\'s own signboard can be read', async () => {
+  const { readable } = await import('../src/labels.js'); const signs = [{ name: 'Citrus Tree', x: 0, z: 0, nx: 0, nz: 1 }], poi = ['Citrus Tree', 'food', 0, -6, 5], from = (x, z, p = poi) => readable(signs, p, { x, z }, 40);
+  assert.ok(from(0, 25)); assert.ok(from(12, 20)); // in front of it
+  assert.ok(!from(0, 60)); // too far to read
+  assert.ok(!from(0, -25)); assert.ok(!from(30, 4)); // behind the shop, and along the wall
+  assert.ok(!from(0, 25, ['Mrs. Bead', 'shop', 4, -6, 5])); // another shop
+  assert.ok(!from(0, 25, ['Citrus Tree', 'food', 300, 0, 5])); // another branch of the same shop
+});
