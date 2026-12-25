@@ -1,7 +1,7 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { loadWorld, terrain, surface } from './data.js';
 import { CELL_ID, SIGN, BLADE_H, bladeWidth, panels, signTop } from './signs.js';
-import { prepare, far, near } from './buildings.js';
+import { prepare, far, near, aprons } from './buildings.js';
 import { prepareRoads, dense, roads, decks, onStreet } from './roadmesh.js';
 
 let w, C; const chunks = new Map();
@@ -16,7 +16,7 @@ const LAND = { residential: '#66803f', commercial: '#7d8567', industrial: '#8586
 
 function buildIndex() {
   C = w.chunk;
-  const at = (cx, cz) => { const k = cx * 4096 + cz; let c = chunks.get(k); if (!c) chunks.set(k, (c = { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [] })); return c; };
+  const at = (cx, cz) => { const k = cx * 4096 + cz; let c = chunks.get(k); if (!c) chunks.set(k, (c = { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [], ap: [] })); return c; };
   const box = (p, m, f, tag) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
     for (let x = Math.floor((Math.max(a / 10, w.x0) - m) / C); x <= Math.floor((Math.min(c / 10, w.x0 + w.w) + m) / C); x++) for (let z = Math.floor((Math.max(b / 10, w.z0) - m) / C); z <= Math.floor((Math.min(d / 10, w.z0 + w.h) + m) / C); z++) at(x, z)[f].push(tag); };
   w.areas.forEach((a, i) => box(a[1], 2, 'a', i)); w.edges.forEach((e, i) => box(e[9], 14, 'e', i)); w.streams.forEach((s, i) => box(s[1], 6, 'w', i));
@@ -27,7 +27,7 @@ function buildIndex() {
   w.ctl = new Map(); for (const c of w.control) if (c[2] < 4) (w.ctl.get(c[0]) || w.ctl.set(c[0], []).get(c[0])).push(c);
   w.stalls.forEach((s) => box([s[0], s[1]], 4, 'st', s));
   const T = w.treeBytes; for (let i = 0; i < T.length; i += 5) { const x = w.x0 + (T[i] | (T[i + 1] << 8)) / 4, z = w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4; at(Math.floor(x / C), Math.floor(z / C)).t.push(x, z, T[i + 4]); }
-  prepareRoads(w);
+  prepareRoads(w); prepare(w); for (const p of aprons()) box(p, 1, 'ap', p);
 }
 
 // ------------------------------------------------------------ growable mesh
@@ -61,6 +61,7 @@ function paint(g, src, detail) {
   }
   g.strokeStyle = LAND.water; for (const i of src.w) { const s = w.streams[i]; g.lineWidth = (s[0] / 10) * 2; g.beginPath(); path(g, s[1]); g.stroke(); }
   const layer = (test, col, add = 0) => { const by = new Map(); for (const i of src.e) { const e = w.edges[i]; if (e[8] & 1 || !test(e)) continue; if (!by.has(e[6])) by.set(e[6], []); by.get(e[6]).push(e[9]); } g.strokeStyle = col; for (const [hw, l] of by) { g.lineWidth = hw / 5 + add; g.beginPath(); for (const p of l) path(g, p); g.stroke(); } };
+  if (src.ap?.length) { g.fillStyle = '#aaa6a0'; g.beginPath(); for (const p of src.ap) { path(g, p); g.closePath(); } g.fill('nonzero'); } // paving in front of shops
   layer((e) => e[2] === 11, '#8d7b5c'); layer((e) => e[2] <= 1, '#6d7050', 5); layer((e) => e[2] >= 2 && e[2] <= 5, '#8f8f86', 1.6);
   layer((e) => e[2] === 10 || e[2] === 13, '#a9a69c'); layer((e) => e[2] === 12, '#5b5c5e'); layer((e) => e[2] === 15, '#6b6258', 1.6);
   layer((e) => e[2] === 6 || e[2] === 7, '#5a5b5e'); layer((e) => e[2] <= 5, '#4b4c50');
@@ -131,7 +132,7 @@ function props(cx, cz, src) {
 
 let photo = null; const ground = fetch(`${import.meta.env.BASE_URL}data/ground.jpg`).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => { photo = b; }).catch(() => {}); // flat colours if it is missing
 let give; const files = new Promise((r) => { give = r; }); // the main thread hands over its download
-const ready = Promise.all([files.then((f) => loadWorld(import.meta.env.BASE_URL, undefined, f)), ground]).then(([d]) => { w = d; buildIndex(); prepare(w); w.raw = null; postMessage({ ready: true }); });
+const ready = Promise.all([files.then((f) => loadWorld(import.meta.env.BASE_URL, undefined, f)), ground]).then(([d]) => { w = d; buildIndex(); w.raw = null; postMessage({ ready: true }); });
 self.onmessage = async ({ data: q }) => {
   if (q.files) { give(q.files); return; }
   await ready;
@@ -141,7 +142,7 @@ self.onmessage = async ({ data: q }) => {
     g.fillStyle = '#9a958b'; let n = 0; g.beginPath(); for (const b of w.buildings) { path(g, b[6]); g.closePath(); if (++n % 300 === 0) { g.fill(); g.beginPath(); } } g.fill(); // small batches: one huge path takes seconds
     const t = c.transferToImageBitmap(); postMessage({ id: q.id, tex: t }, [t]); return;
   }
-  const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [] }, out = { id: q.id };
+  const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [], ap: [] }, out = { id: q.id };
   if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(Geo, q.cx, q.cz, C, src.e); out.props = props(q.cx, q.cz, src); out.shops = []; [out.shells, out.parts] = buildings(q.cx, q.cz, src, true, out.shops); }
   else { out.terrain = terrainMesh(q.cx, q.cz, 4); out.tex = texture(q.cx, q.cz, src, 256, false); [out.buildings] = buildings(q.cx, q.cz, src); out.decks = decks(Geo, q.cx, q.cz, C, src.e); out.trees = trees(q.cx, q.cz, src); }
   const tr = [out.tex]; const grab = (g) => { if (!g) return; for (const k in g.attrs) tr.push(g.attrs[k][0].buffer); tr.push(g.index.buffer); }; grab(out.terrain); grab(out.roads); grab(out.buildings); grab(out.shells); grab(out.parts); grab(out.decks);

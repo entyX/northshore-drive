@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import jpeg from 'jpeg-js';
-import { unproject } from './area.mjs'; import { LANDMARKS } from '../src/landmarks.js';
+import { unproject } from './area.mjs'; import { LANDMARKS } from '../src/landmarks.js'; import { prepare, aprons } from '../src/buildings.js';
 const RAW = new URL('../data/raw/', import.meta.url), PUB = new URL('../public/data/', import.meta.url), X0 = -5440, Z0 = -8000, W = 8960, H = 11840, N = W * H;
 const map = (n) => { const b = readFileSync(new URL(`lidar/${n}.bin`, RAW)); return new Uint16Array(b.buffer, b.byteOffset, b.length / 2); };
 const hi = map('hi'), gr = map('ground'), json = (n) => JSON.parse(gunzipSync(readFileSync(new URL(`${n}.gz`, PUB)))), world = json('world.json'), buildings = json('buildings.json');
@@ -35,6 +35,11 @@ for (let j = 1; j < SH - 1; j++) for (let i = 1; i < SW - 1; i++) {
   if (keepAt(x + X0 + 0.5, z + Z0 + 0.5)) continue; // running this twice must not add trees
   const p = photoAt(tx[q] + X0, tz[q] + Z0), cr = p < 0 ? 60 : photo[p], cg = p < 0 ? 80 : photo[p + 1], cb = p < 0 ? 60 : photo[p + 2], lum = cr * 0.3 + cg * 0.59 + cb * 0.11, warm = cg - cb, type = h < 4 ? 3 : h > 27 || lum < 62 && h > 8 ? (lum + ((x * 7 + z * 13) % 20) > 62 ? 1 : 0) : warm > 14 || lum > 78 ? 2 : (x * 31 + z * 17) % 10 < 4 ? 2 : 1;
   const b = Buffer.alloc(5); b.writeUInt16LE(Math.min(65535, (x + 0.5) * 4), 0); b.writeUInt16LE(Math.min(65535, (z + 0.5) * 4), 2); b[4] = type | (Math.min(63, Math.max(1, Math.round(h / 0.75))) << 2); out.push(b); real++; kinds[type]++;
+}
+{ // low greenery on a shopping street's paving is a young street tree: a bush there would hide the shops
+  const H16 = gunzipSync(readFileSync(new URL('height.bin.gz', PUB))), measured = json('measured.json'); prepare({ ...world, buildings: buildings.map((b, i) => measured[i]?.[1] ? [b[0], measured[i][1], ...b.slice(2)] : b), measured, H: new Uint16Array(H16.buffer.slice(H16.byteOffset, H16.byteOffset + H16.length)) });
+  const paved = aprons().map((p) => { const xs = p.filter((_, i) => !(i % 2)), zs = p.filter((_, i) => i % 2); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), p]; }), on = (x, z) => paved.some(([a, b, c, d, p]) => { if (x < a || x > b || z < c || z > d) return false; let q = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) q = !q; return q; }); let street = 0;
+  out.forEach((b, i) => { if ((b[4] & 3) === 3 && on((X0 + b.readUInt16LE(0) / 4) * 10, (Z0 + b.readUInt16LE(2) / 4) * 10)) { out[i] = Buffer.from(b); out[i][4] = 2 | (6 << 2); street++; } }); console.log('street trees', street);
 }
 const tb = gzipSync(Buffer.concat(out), { level: 9 }); writeFileSync(new URL('trees.bin.gz', PUB), tb); console.log('trees', out.length, { real, kept, moved, kinds }, (tb.length / 1e3).toFixed(0), 'kB');
 
