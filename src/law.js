@@ -6,6 +6,7 @@
 // signal { limit } (pull over now), ticket { list }, busted { stolen }, escaped {}.
 import { surface } from './data.js';
 import { CTL } from './traffic.js';
+import { yellow } from './lanes.js';
 
 export const MPH = 2.23694, FULL = 4 / MPH; // slower than this counts as stopped, a little kinder than 3 mph
 /** Offences: what the player reads, how much heat it adds, seconds before the same one counts again. */
@@ -71,7 +72,7 @@ export class Law {
     const lim = e[7] || 25; if (!this.limit || lim >= this.limit.v) this.limit = { v: lim, t: 0 }; else if ((this.limit.t += dt) > 5) this.limit = { v: lim, t: 0 }; const over = mph - this.limit.v - (e[8] & 8 ? 10 : 0); this.over = over;
     if (this.hold('fast', over >= 20, dt, 0.6)) this.commit('reckless'); else if (this.hold('over', over >= 10 && over < 20, dt, 3)) this.commit('speeding');
     // wrong way: against a one-way street, or well over the centre line away from junctions
-    const p0 = w.nodes[e[0]], p1 = w.nodes[e[1]], end = Math.min(Math.hypot(p0[0] / 10 - p.x, p0[1] / 10 - p.z), Math.hypot(p1[0] / 10 - p.x, p1[1] / 10 - p.z)), along = Math.cos(p.h - n.h), left = (p.x - n.x) * Math.cos(p.h) - (p.z - n.z) * Math.sin(p.h), mid = (e[4] % 2 && e[4] > 2 ? 1.9 : 0) + 1.1; // left of the centre line, seen from the driver
+    const p0 = w.nodes[e[0]], p1 = w.nodes[e[1]], end = Math.min(Math.hypot(p0[0] / 10 - p.x, p0[1] / 10 - p.z), Math.hypot(p1[0] / 10 - p.x, p1[1] / 10 - p.z)), along = Math.cos(p.h - n.h), left = (p.x - n.x) * Math.cos(p.h) - (p.z - n.z) * Math.sin(p.h), line = yellow(w, n.e), mid = (along > 0 ? -line[0] : line[1]) + 1.1; // left of the centre line, seen from the driver
     const bad = e[2] <= 5 && v > 3 && end > 18 && !(e[8] & 16) && (e[5] ? along < -0.6 : e[4] > 1 && Math.abs(along) > 0.85 && left > mid); this.wrong = bad ? 1 : 0; if (this.hold('wrong', bad, dt, e[5] ? 2 : 3.5)) this.commit('wrongWay');
     if (traffic?.list) for (const c of traffic.list) { const was = c.lawV ?? c.v; c.lawV = c.v; if (was - c.v > 6.5 * dt && was > 4 && v > 2 && c.blk && c.blk === traffic.player && Math.hypot(c.x - p.x, c.z - p.z) < 22 && Math.abs(Math.cos(c.h - p.h)) < 0.75) c.lawT = (c.lawT || 0) + dt; else c.lawT = 0; if (c.lawT > 0.35) { c.lawT = 0; this.commit('yield'); } }
   }

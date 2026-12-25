@@ -44,16 +44,17 @@ export function groundMaterial(map) {
 
 // Lane markings are drawn from distances baked in each vertex, so they stay sharp at any range.
 export const roadMaterial = () => patch(new THREE.MeshLambertMaterial({ color: '#ffffff' }), 'road', {
-  vHead: 'attribute vec4 rd;attribute vec2 rm;varying vec4 vR;varying vec2 vM;', vBody: 'vR=rd;vM=rm;', fHead: 'varying vec4 vR;varying vec2 vM;',
+  vHead: 'attribute vec4 rd;attribute vec4 rm;varying vec4 vR;varying vec4 vM;', vBody: 'vR=rd;vM=rm;', fHead: 'varying vec4 vR;varying vec4 vM;',
   fColor: /* glsl */`
     float u=vR.x,v=vR.y,hw=vR.z,ty=floor(vR.w+.5),dist=length(vW-cameraPosition),near=exp(-dist*.03);
     float n=vn(vW.xz*.35),n2=uDetail>.5?mix(.5,vn(vW.xz*14.),exp(-dist*.05)):.5; vec3 c=vec3(.068,.07,.075)*(.86+.3*n)*(1.+(n2-.5)*.35*near); vec3 mk=vec3(0.); float ma=0.; vec3 white=vec3(.68),yel=vec3(.72,.42,.03);
     if(ty==1.||ty==2.){ float on=smoothstep(0.,.3,vM.x),sh=ty==2.?(hw>5.?1.6:.55):.55,lanes=max(1.,vM.y),w=(hw-sh)*2./lanes;
       ma=max(band(abs(u),hw-sh,.07),0.)*on; mk=white; if(ty==2.&&u>0.&&hw>4.){} if(ty==2.&&u<0.) mk=yel;
-      float dash=smoothstep(.02,-.02,fract(v/12.)-.28); bool odd=mod(lanes,2.)>.5;
-      if(ty==1.){ float y=odd&&lanes>2.5?max(band(abs(u),w*.5,.06),band(abs(u),w*.5-.28,.05)*dash):band(abs(u),.14,.055); if(y>ma){ma=y*on;mk=yel;} }
-      if(lanes>1.5){ float x=(u+hw-sh)/w,k=floor(x+.5); if(k>.5&&k<lanes-.5){ float dl=band(u,(k*w)-(hw-sh),.06)*dash*on; bool mid=ty==1.&&(odd?(abs(k-lanes*.5)<.6):(abs(k-lanes*.5)<.1)); if(!mid&&dl>ma){ma=dl;mk=white;} } }
-      c*=1.-.12*smoothstep(.55,.2,abs(abs(fract((u+hw-sh)/w)-.5)-.26)*w)*on;
+      float dash=smoothstep(.02,-.02,fract(v/12.)-.28),x=(u+hw-sh)/w,n=lanes;
+      if(ty==1.){ float L=vM.z,R=vM.w,m=(L+R)*.5; bool rt=u>m; n=floor(lanes/16.+.01); if(rt) n=floor(lanes-n*16.+.5); w=max(.1,rt?hw-sh-R:L+hw-sh)/max(1.,n); x=(rt?u-R:L-u)/w;
+        float y=R-L>.6?max(max(band(u,L,.06),band(u,R,.06)),max(band(u,L+.28,.05),band(u,R-.28,.05))*dash):band(abs(u-m),.14,.055); if(y*on>ma){ma=y*on;mk=yel;} }
+      float k=floor(x+.5),dl=band(x*w,k*w,.06)*dash*on*(ty==1.?smoothstep(2.3,2.8,w):1.)*step(.5,k)*step(k,n-.5); if(dl>ma){ma=dl;mk=white;} /* measured outside any branch: line widths are undefined at a branch's edge */
+      c*=1.-.12*smoothstep(.55,.2,abs(abs(fract(x)-.5)-.26)*w)*on;
     } else if(ty==3.){ c=vec3(.36,.35,.32)*(.9+.2*n); c*=1.-.25*band(fract(v/1.5)*1.5,.75,.012)*near; }
     else if(ty==4.){ float z=step(.5,fract((u*0.+v)/1.1)); c=mix(c,white,z*.92); }
     else if(ty==5.){ c=vec3(.2,.15,.09)*(.8+.4*n)*(1.+(n2-.5)*.6*near); }

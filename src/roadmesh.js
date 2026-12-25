@@ -1,5 +1,6 @@
 // Road surfaces, junction corners and painted lines. Works on plain arrays, so it runs in a worker and in tests.
 import { terrain } from './data.js';
+import { lanesIn, split, yellow } from './lanes.js';
 export const LIFT = [0.1, 0.095, 0.09, 0.085, 0.08, 0.075, 0.065, 0.06, 0, 0, 0.045, 0.04, 0.05, 0.055, 0.125, 0.05];
 const STEP = 5, CELL = 40, BEND = 0.5, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 let w;
@@ -34,7 +35,9 @@ export function prepareRoads(world) {
   for (const b of w.buildings || []) { const p = b[6], r = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < p.length; k += 2) { const x = p[k] / 10, z = p[k + 1] / 10; r.push([x, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) put(walls, i * CELL + 1, j * CELL + 1, r); }
   w.ctl ||= (() => { const m = new Map(); for (const c of w.control || []) if (c[2] < 4) (m.get(c[0]) || m.set(c[0], []).get(c[0])).push(c); return m; })();
   const touch = new Map(); for (const m of w.merges || []) if (m[4]) { const l = seam(m); if (l.length < 2) continue; for (const [i, sg] of [[m[2], m[4]], [m[3], -m[4]]]) { const e = w.edges[i], out = e[0] === m[0]; (touch.get(i) || touch.set(i, []).get(i)).push([out ? 1 : -1, out ? sg : -sg, i === m[2] ? l.at(-1)[6] : l.at(-1)[7], i === m[2] ? l[0][6] - 2 : -1]); } }
-  w.rm = { touch, nodes, len, grid, things, walls, arrows: new Map(), flow: new Map((w.merges || []).map((m) => [m[0], m])) }; for (const t of w.turns || []) (w.rm.arrows.get(t[0]) || w.rm.arrows.set(t[0], []).get(t[0])).push(t);
+  w.rm = { drift: new Map(), touch, nodes, len, grid, things, walls, arrows: new Map(), flow: new Map((w.merges || []).map((m) => [m[0], m])) }; for (const t of w.turns || []) (w.rm.arrows.get(t[0]) || w.rm.arrows.set(t[0], []).get(t[0])).push(t);
+  // short pieces before a junction: the same arrows go on over the piece before
+  for (const [i, dir, codes] of w.turns || []) { let e = w.edges[i], j = i, D = dir, from = Math.max(lineAt(i, dir), trimAt(dir > 0 ? e[1] : e[0], i)); for (let k = 0; k < 3 && from + 40 > len[j]; k++) { from -= len[j]; const n = D > 0 ? e[0] : e[1], l = streets(n); if (l.length !== 2 || l[0] === l[1]) break; const q = l[0] === j ? l[1] : l[0], f = w.edges[q], d = f[1] === n ? 1 : -1; if (f[5] && d < 0 || f[2] > 4 || lanesIn(w, q, d) !== codes.length || w.rm.arrows.get(q)?.some((v) => v[1] === d)) break; (w.rm.arrows.get(q) || w.rm.arrows.set(q, []).get(q)).push([q, d, codes, from]); e = f; j = q; D = d; } }
 }
 const streets = (n) => (w.rm.nodes[n] || []).filter((i) => w.edges[i][2] <= 5);
 /** How far lane markings stop short of a junction. */
@@ -46,6 +49,17 @@ const lineAt = (ei, dir) => { const c = w.ctl.get(ei)?.find((q) => q[1] === dir)
 export function taper(ei, n, share) {
   const e = w.edges[ei], own = e[6] / 10; if (e[2] > 5 || e[0] === e[1]) return null; const l = streets(n); if (l.length !== 2) return null; const f = w.edges[l[0] === ei ? l[1] : l[0]], to = f[6] / 10; if (f === e || e[5] !== f[5] || own <= to + 0.05) return null;
   const a = leave(e, n), b = leave(f, n); if (a[0] * b[0] + a[1] * b[1] > -0.75) return null; return [to, Math.min(w.rm.len[ei] * (share ?? (taper(ei, e[0] === n ? e[1] : e[0], 0) ? 0.45 : 0.9)), 12 + (own - to) * 9)];
+}
+/** Where a two-way street carries on with its yellow line in another place: [the line there, in this street's own terms, length of the shift]. The wider street does the shifting, equals share it. */
+function drift(ei, n) {
+  const e = w.edges[ei]; if (e[5] || e[2] > 4 || e[0] === e[1]) return null; const l = streets(n); if (l.length !== 2) return null; const j = l[0] === ei ? l[1] : l[0], f = w.edges[j]; if (j === ei || f[5] || f[2] > 4 || f[6] > e[6]) return null;
+  const a = leave(e, n), b = leave(f, n); if (a[0] * b[0] + a[1] * b[1] > -0.75) return null; const own = yellow(w, ei), y = yellow(w, j), k = f[6] === e[6] ? 0.5 : 1, to = ((e[1] === n) === (f[0] === n) ? y : [-y[1], -y[0]]).map((v, i) => own[i] + (v - own[i]) * k), far = Math.max(Math.abs(to[0] - own[0]), Math.abs(to[1] - own[1]));
+  return far < 0.02 ? null : [to, Math.min(w.rm.len[ei] * 0.45, 12 + far * 9)];
+}
+/** The yellow line `s` metres along an edge: its left and right edge, metres right of the middle of the road. */
+export function centreAt(ei, s) {
+  let d = w.rm.drift.get(ei); if (!d) w.rm.drift.set(ei, (d = [drift(ei, w.edges[ei][0]), drift(ei, w.edges[ei][1])])); const own = yellow(w, ei); if (!d[0] && !d[1]) return own; const out = [...own];
+  d.forEach((q, k) => { if (!q) return; const t = Math.min(1, Math.max(0, (k ? w.rm.len[ei] - s : s) / q[1])), v = 1 - t * t * (3 - 2 * t); for (const i of [0, 1]) out[i] += (q[0][i] - own[i]) * v; }); return out;
 }
 /** Another street whose surface covers this point at the same height. `beats` decides which of the two may keep its paint. */
 function covered(x, z, y, ei, inset, edgeLine) {
@@ -61,7 +75,7 @@ export const onStreet = (x, z, y, self) => covered(x, z, y, self, 0.4, true);
 function ribbon(G, e, ei, pts, own, ox, oz) {
   const full = e[6] / 10, type = roadType(e), m = Math.max(1, Math.ceil(full / 2)), lift = LIFT[e[2]], len = pts[pts.length - 1][3], marks = type === 1 || type === 2, r0 = marks ? Math.max(trimAt(e[0], ei), lineAt(ei, -1)) || -1 : 0, r1 = marks ? Math.max(trimAt(e[1], ei), lineAt(ei, 1)) || -1 : 0, deck = e[8] & 1; let last = -1;
   const t0 = deck ? null : taper(ei, e[0]), t1 = deck ? null : taper(ei, e[1]), ease = (t) => t * t * (3 - 2 * t), beside = w.rm.touch.get(ei) || [], width = (s) => Math.min(t0 && s < t0[1] ? t0[0] + (full - t0[0]) * ease(s / t0[1]) : full, t1 && len - s < t1[1] ? t1[0] + (full - t1[0]) * ease((len - s) / t1[1]) : full);
-  const row = (k) => { const q = pts[k], b = G.count, hw = width(q[3]); for (let i = -m; i <= m; i++) { const u = (i / m) * hw, x = q[0] + q[4] * u, z = q[1] + q[5] * u, y = deck ? q[2] : terrain(w, x, z); G.p.push(x - ox, y + lift, z - oz); G.n.push(0, 1, 0); G.x.rd.push(u, q[3], hw, type); let on = 9; if (marks) { on = Math.min(q[3] - r0, len - r1 - q[3], 6); if (on > -4 && covered(x, z, y, ei, 0.5, Math.abs(i) === m)) on = -Math.max(2, Math.abs(on)); for (const [from, sg, far, near] of beside) { const v = from > 0 ? q[3] : len - q[3]; if (i * sg >= m - 1 && v < far && v > near) on = -6; } } G.x.rm.push(on, e[4]); } return b; };
+  const [fwd, bwd] = split(w, ei), code = type === 1 ? fwd + 16 * bwd : e[4], row = (k) => { const q = pts[k], b = G.count, hw = width(q[3]), mid = type === 1 ? centreAt(ei, q[3]) : [0, 0]; for (let i = -m; i <= m; i++) { const u = (i / m) * hw, x = q[0] + q[4] * u, z = q[1] + q[5] * u, y = deck ? q[2] : terrain(w, x, z); G.p.push(x - ox, y + lift, z - oz); G.n.push(0, 1, 0); G.x.rd.push(u, q[3], hw, type); let on = 9; if (marks) { on = Math.min(q[3] - r0, len - r1 - q[3], 6); if (on > -4 && covered(x, z, y, ei, 0.5, Math.abs(i) === m)) on = -Math.max(2, Math.abs(on)); for (const [from, sg, far, near] of beside) { const v = from > 0 ? q[3] : len - q[3]; if (i * sg >= m - 1 && v < far && v > near) on = -6; } } G.x.rm.push(on, code, mid[0], mid[1]); } return b; };
   let prev = -1; for (let k = 1; k < pts.length; k++) { if (!own((pts[k][0] + pts[k - 1][0]) / 2, (pts[k][1] + pts[k - 1][1]) / 2)) { last = -1; continue; } const a = last === k - 1 ? prev : row(k - 1), b = row(k); last = k; prev = b; for (let i = 0; i < 2 * m; i++) G.i.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); }
 }
 
@@ -70,12 +84,12 @@ function before(e, pts, dir, back) {
   const len = pts[pts.length - 1][3], s0 = dir > 0 ? len - back : back; if (s0 < 0.6 || s0 > len - 0.6) return null; let k = 1; while (k < pts.length - 1 && pts[k][3] < s0) k++; const a = pts[k - 1], b = pts[k], l = b[3] - a[3] || 1, t = (s0 - a[3]) / l;
   return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, ux: ((b[0] - a[0]) / l) * dir, uz: ((b[1] - a[1]) / l) * dir, y: e[8] & 1 ? a[2] + (b[2] - a[2]) * t : null };
 }
-const painter = (G, q, hw, ox, oz) => (f, r) => { const px = q.x + q.ux * f - q.uz * r, pz = q.z + q.uz * f + q.ux * r; G.p.push(px - ox, (q.y ?? terrain(w, px, pz)) + 0.128, pz - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0.6, hw, 4); G.x.rm.push(9, 1); };
+const painter = (G, q, hw, ox, oz) => (f, r) => { const px = q.x + q.ux * f - q.uz * r, pz = q.z + q.uz * f + q.ux * r; G.p.push(px - ox, (q.y ?? terrain(w, px, pz)) + 0.128, pz - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0.6, hw, 4); G.x.rm.push(9, 1, 0, 0); };
 /** Stop lines, and the row of triangles at a yield. */
 function stopLines(G, ei, pts, own, ox, oz) {
   const e = w.edges[ei], hw = e[6] / 10; if (e[2] > 6) return;
   for (const [, dir, kind, back] of w.ctl.get(ei) || []) {
-    const q = before(e, pts, dir, back / 10); if (!q || !own(q.x, q.z)) continue; const v = painter(G, q, hw, ox, oz), r0 = e[5] ? 0.55 - hw : 0.25, r1 = hw - 0.55;
+    const q = before(e, pts, dir, back / 10); if (!q || !own(q.x, q.z)) continue; const v = painter(G, q, hw, ox, oz), mid = centreAt(ei, dir > 0 ? w.rm.len[ei] - back / 10 : back / 10), r0 = e[5] ? 0.55 - hw : 0.25 + (dir > 0 ? mid[1] : -mid[0]), r1 = hw - 0.55;
     if (kind === 3) for (let r = r0 + 0.15; r + 0.6 < r1; r += 0.9) { const c = G.count; v(0, r); v(0, r + 0.6); v(-0.9, r + 0.3); G.i.push(c, c + 2, c + 1); }
     else { const n = Math.max(1, Math.ceil((r1 - r0) / 2)); for (let i = 0; i <= n; i++) { const r = r0 + ((r1 - r0) * i) / n, c = G.count; v(0, r); v(-0.55, r); if (i) G.i.push(c - 2, c - 1, c, c, c - 1, c + 1); } }
   }
@@ -88,8 +102,8 @@ export const arrowPieces = (code) => [STEM, ...(code & 2 ? AHEAD : []), ...(code
 /** Lane centre, metres right of the centre line, for lane i of n counted from the left. */
 export function laneCentre(e, i, n) { const hw = e[6] / 10, sh = e[5] && hw > 5 ? 1.6 : 0.55, lw = ((hw - sh) * 2) / Math.max(1, e[4]); return n * lw > (hw - sh) * 2 + 0.1 ? null : hw - sh - (n - 1 - i + 0.5) * lw; }
 function arrows(G, ei, pts, own, ox, oz) {
-  const e = w.edges[ei], hw = e[6] / 10, len = pts[pts.length - 1][3]; for (const [, dir, codes] of w.rm.arrows.get(ei) || []) { const line = Math.max(lineAt(ei, dir), trimAt(dir > 0 ? e[1] : e[0], ei)); for (const back of [line + 7, line + 32]) {
-    if (back > len - 8) continue; const q = before(e, pts, dir, back), r = before(e, pts, dir, back - 5); if (!q || !own(q.x, q.z) || r && q.ux * r.ux + q.uz * r.uz < 0.97) continue; // not on a bend
+  const e = w.edges[ei], hw = e[6] / 10, len = pts[pts.length - 1][3]; for (const [, dir, codes, from] of w.rm.arrows.get(ei) || []) { const line = from ?? Math.max(lineAt(ei, dir), trimAt(dir > 0 ? e[1] : e[0], ei)); for (const back of [line + 7, line + 32]) {
+    if (back < 3 || back > len - 8) continue; const q = before(e, pts, dir, back), r = before(e, pts, dir, back - 5); if (!q || !own(q.x, q.z) || r && q.ux * r.ux + q.uz * r.uz < 0.97) continue; // not on a bend
     const v = painter(G, q, hw, ox, oz);
     codes.forEach((c, i) => { const r = laneCentre(e, i, codes.length); if (!c || r === null) return; for (const s of arrowPieces(c)) { const b = G.count; for (const [f, a] of s) v(f, r + a); for (let k = 2; k < s.length; k++) G.i.push(b, b + k, b + k - 1); } });
   } }
@@ -144,7 +158,7 @@ export function corners(n) {
   }); return out;
 }
 function corner(G, k, ox, oz) {
-  const b = G.count, v = (x, z) => { G.p.push(x - ox, terrain(w, x, z) + k.lift, z - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0, 9, 0); G.x.rm.push(-9, 1); }, n = k.arc.length; k.arc.forEach(([x, z], i) => { const [p, q] = k.base[i]; v(p, q); v((p + x) / 2, (q + z) / 2); v(x, z); });
+  const b = G.count, v = (x, z) => { G.p.push(x - ox, terrain(w, x, z) + k.lift, z - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0, 9, 0); G.x.rm.push(-9, 1, 0, 0); }, n = k.arc.length; k.arc.forEach(([x, z], i) => { const [p, q] = k.base[i]; v(p, q); v((p + x) / 2, (q + z) / 2); v(x, z); });
   const tri = (i, j, m) => { const p = G.p, y = (p[j * 3 + 2] - p[i * 3 + 2]) * (p[m * 3] - p[i * 3]) - (p[j * 3] - p[i * 3]) * (p[m * 3 + 2] - p[i * 3 + 2]); if (Math.abs(y) > 1e-4) y > 0 ? G.i.push(i, j, m) : G.i.push(i, m, j); };
   for (let i = 0; i < n - 1; i++) { const a = b + i * 3, c = a + 3; for (let r = 0; r < 2; r++) { tri(a + r, a + r + 1, c + r + 1); tri(a + r, c + r + 1, c + r); } }
 }
@@ -157,10 +171,10 @@ export function roads(Geo, cx, cz, C, list) {
   }
   for (const [n, d] of disc) { // rounded patches close the wedge gaps where roads meet, then the corners between them
     const x = w.nodes[n][0] / 10, z = w.nodes[n][1] / 10; if (!own(x, z)) continue; const r = d[1] > 2 && !w.rm.flow.has(n) ? d[0] : d[3], N = 14, b = G.count, y = LIFT[d[2]] - 0.018, type = d[2] >= 10 ? [3, 5, 6][d[2] - 10] : 0;
-    const v = (px, pz) => { G.p.push(px - ox, terrain(w, px, pz) + y, pz - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0, r, type); G.x.rm.push(-9, 1); };
+    const v = (px, pz) => { G.p.push(px - ox, terrain(w, px, pz) + y, pz - oz); G.n.push(0, 1, 0); G.x.rd.push(0, 0, r, type); G.x.rm.push(-9, 1, 0, 0); };
     v(x, z); for (let k = 0; k < N; k++) v(x + Math.cos((k / N) * 6.2832) * r, z + Math.sin((k / N) * 6.2832) * r); for (let k = 0; k < N; k++) G.i.push(b, b + 1 + ((k + 1) % N), b + 1 + k);
     if (d[2] <= 6) for (const k of corners(n)) corner(G, k, ox, oz);
   }
-  seams(G, own, ox, oz); return G.count ? G.out({ rd: 4, rm: 2 }) : null;
+  seams(G, own, ox, oz); return G.count ? G.out({ rd: 4, rm: 4 }) : null;
 }
-export function decks(Geo, cx, cz, C, list) { const G = new Geo(['rd', 'rm']), ox = cx * C, oz = cz * C, own = (x, z) => x >= ox && z >= oz && x < ox + C && z < oz + C; for (const i of list) { const e = w.edges[i]; if (!(e[8] & 1)) continue; const pts = dense(e); ribbon(G, e, i, pts, own, ox, oz); if (w.ctl.has(i)) stopLines(G, i, pts, own, ox, oz); if (w.rm.arrows.has(i)) arrows(G, i, pts, own, ox, oz); } return G.count ? G.out({ rd: 4, rm: 2 }) : null; }
+export function decks(Geo, cx, cz, C, list) { const G = new Geo(['rd', 'rm']), ox = cx * C, oz = cz * C, own = (x, z) => x >= ox && z >= oz && x < ox + C && z < oz + C; for (const i of list) { const e = w.edges[i]; if (!(e[8] & 1)) continue; const pts = dense(e); ribbon(G, e, i, pts, own, ox, oz); if (w.ctl.has(i)) stopLines(G, i, pts, own, ox, oz); if (w.rm.arrows.has(i)) arrows(G, i, pts, own, ox, oz); } return G.count ? G.out({ rd: 4, rm: 4 }) : null; }

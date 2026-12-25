@@ -54,3 +54,6 @@ test('entering on yellow is legal even when the car is still crossing the line a
   const go = (nose) => { const L = make(), v = 2; run(L, i, d, line - 2.3 - 6, n - 0.5, () => v, { clock: red + nose - 6 / v }); return L.types(); }; // the nose reaches the line `nose` seconds after red
   assert.deepEqual(go(-0.6), []); assert.deepEqual(go(1.5), ['red']);
 });
+test('wrong way follows the real yellow line where one side has more lanes', () => {
+  let n = 0; for (const [i, f, b] of w.splits) { const e = w.edges[i], near = roads.len[i]; if (e[2] > 4 || e[8] & 17 || near < 95 || n > 12 || f === b) continue; n++; const many = f > b ? 1 : -1, lw = (e[6] / 10 - 0.55) * 2 / e[4], kerb = e[6] / 10 - 0.55, inner = kerb - lw * (Math.max(f, b) - 0.5), over = kerb - lw * (Math.min(f, b) + 0.5);
+    let L = make(); run(L, i, many, 22, near - 22, mph(25), { right: inner }); assert.ok(!L.types().includes('wrongWay'), `edge ${i}: inner lane on its own side`); if (w.splits.find((s) => s[0] === i)[3]) continue; L = make(); run(L, i, -many, 22, near - 22, mph(25), { right: over }); assert.ok(L.types().includes('wrongWay'), `edge ${i}: in the oncoming lane`); } assert.ok(n > 5, `${n}`); });
