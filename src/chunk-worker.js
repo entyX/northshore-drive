@@ -91,6 +91,7 @@ function buildings(cx, cz, src, detail, signs) {
 function bridges(B, cx, cz, src) {
   const ox = cx * C, oz = cz * C, own = (x, z) => x >= ox && z >= oz && x < ox + C && z < oz + C, ext = [1, 0.5], all = src.e.filter((i) => w.edges[i][8] & 1), D = new Map(all.map((i) => [i, dense(w.edges[i])]));
   const covered = (x, z, y, self) => { for (const i of all) { if (i === self) continue; const hw = w.edges[i][6] / 10 - 0.4, d = D.get(i); for (let k = 1; k < d.length; k++) { const a = d[k - 1], b = d[k]; if (Math.abs(a[2] - y) > 2) continue; const dx = b[0] - a[0], dz = b[1] - a[1], t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz); if (t >= -0.02 && t <= 1.02 && Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < hw) return true; } } return false; };
+  const walks = src.e.map((i) => w.edges[i]).filter((e) => !(e[8] & 1) && e[2] >= 10 && e[2] !== 14), onPath = (a, hw) => (hw > 5 ? [-0.55, 0.55] : [0]).some((u) => { const x = a[0] + a[4] * u * hw, z = a[1] + a[5] * u * hw; return walks.some((e) => { const p = e[9]; for (let k = 2; k < p.length; k += 2) { const ax = p[k - 2] / 10, az = p[k - 1] / 10, dx = p[k] / 10 - ax, dz = p[k + 1] / 10 - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < e[6] / 10 + 1.4) return true; } return false; }); }); // no pillar stands on a trail
   for (const i of all) {
     const e = w.edges[i], d = D.get(i), hw = e[6] / 10, foot = e[2] >= 10, th = foot ? 0.45 : 1.1, ph = foot ? 1.05 : 0.85, P = (q, u, y) => [q[0] + q[4] * u - ox, q[2] + y, q[1] + q[5] * u - oz]; let run = 12;
     for (let k = 1; k < d.length; k++) {
@@ -100,7 +101,7 @@ function bridges(B, cx, cz, src) {
         const f = (u0, y0, u1, y1, rev) => { const A = P(a, u0 * s, y0), Q = P(b, u0 * s, y0), R = P(b, u1 * s, y1), T = P(a, u1 * s, y1); (s > 0) !== rev ? slab(B, A, T, R, Q, CONCRETE, 22, ext) : slab(B, A, Q, R, T, CONCRETE, 22, ext); };
         const open = (q) => { const m = P(q, hw * s, 0); return covered(m[0] + ox, m[2] + oz, q[2], i) || onStreet(m[0] + ox, m[2] + oz, q[2], i); }, side = e[2] === 15 || open(a) || e[2] <= 1 && open(b); f(hw, -th, hw, side ? 0.08 : ph, false); if (!side) { f(hw - 0.22, 0, hw - 0.22, ph, true); f(hw - 0.22, ph, hw, ph, true); }
       }
-      if (run > 26 && k > 1 && k < d.length - 1) { const g = terrain(w, a[0], a[1]); if (a[2] - g > 4 && surface(w, a[0], a[1]) !== 1) { run = 0; const ang = Math.atan2(a[5], a[4]); for (const u of hw > 5 ? [-0.55, 0.55] : [0]) box(B, a[0] + a[4] * u * hw - ox, a[1] + a[5] * u * hw - oz, ang, 0.7, 0.7, g - 1, a[2] - th, CONCRETE, 22, ext); } }
+      if (run > 26 && k > 1 && k < d.length - 1) { const g = terrain(w, a[0], a[1]); if (a[2] - g > 4 && surface(w, a[0], a[1]) !== 1 && !onPath(a, hw)) { run = 0; const ang = Math.atan2(a[5], a[4]); for (const u of hw > 5 ? [-0.55, 0.55] : [0]) box(B, a[0] + a[4] * u * hw - ox, a[1] + a[5] * u * hw - oz, ang, 0.7, 0.7, g - 1, a[2] - th, CONCRETE, 22, ext); } }
     }
   }
 }

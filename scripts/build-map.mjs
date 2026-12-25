@@ -264,10 +264,10 @@ for (const e of edges) {
 // OSM often ends a bridge right beside the road below. The deck really runs on until its bank is clear of that road.
 {
   const at = new Map(), C = 40, CLEAR = 9; let grown = 0;
-  edges.forEach((e, i) => { if (!e.bridge && e.cls <= 5) for (let k = 1; k < e.d.length; k++) { const key = `${Math.floor(e.d[k][0] / C)},${Math.floor(e.d[k][1] / C)}`; if (!at.has(key)) at.set(key, []); at.get(key).push([i, k]); } });
-  const above = (p, f) => { // is p, on edge f, high up beside a lower road?
+  edges.forEach((e, i) => { if (!e.bridge && (e.cls <= 5 || e.cls === 12)) for (let k = 1; k < e.d.length; k++) { const key = `${Math.floor(e.d[k][0] / C)},${Math.floor(e.d[k][1] / C)}`; if (!at.has(key)) at.set(key, []); at.get(key).push([i, k]); } });
+  const above = (p, f, u, v) => { // is p, on edge f, high up beside a lower road, or over a trail that passes below?
     const gx = Math.floor(p[0] / C), gz = Math.floor(p[1] / C), y = demAt(p[0], p[1]);
-    for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) for (const [j, k] of at.get(`${gx + q},${gz + r}`) || []) { const g = edges[j]; if (g === f || g.bridge) continue; const a = g.d[k - 1], b = g.d[k], [d, t] = segDist(p[0], p[1], a, b); if (d < f.hw + g.hw + CLEAR && y - demAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) > 0.9 + Math.max(0, d - g.hw - 4) * 0.35) return true; }
+    for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) for (const [j, k] of at.get(`${gx + q},${gz + r}`) || []) { const g = edges[j]; if (g === f || g.bridge) continue; const a = g.d[k - 1], b = g.d[k], [d, t] = segDist(p[0], p[1], a, b); if (g.cls === 12) { const dx = b[0] - a[0], dz = b[1] - a[1], ux = v[0] - u[0], uz = v[1] - u[1]; const up = y - demAt(a[0] + dx * t, a[1] + dz * t); if (up > 2 && d < g.hw + 2 + Math.min(12, up * 1.8) && Math.abs(dx * ux + dz * uz) < 0.8 * Math.hypot(dx, dz) * Math.hypot(ux, uz)) return true; continue; } if (d < f.hw + g.hw + CLEAR && y - demAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) > 0.9 + Math.max(0, d - g.hw - 4) * 0.35) return true; }
     return false;
   };
   const ends = (ok) => edges.filter((e) => e.bridge && ok(e)).flatMap((e) => [[e.a, e.level, 0], [e.b, e.level, 0]]);
@@ -424,6 +424,13 @@ const besideRoad = new Float32Array(GX * GZ).fill(1e9); // metres from the edge 
   }
   for (let q = 0; q < sw.length; q++) if (sw[q]) ground[q] = Math.min(end[q] && capAt[q] < side[q] + 0.5 ? cap[q] : 1e9, ground[q] + (sh[q] / sw[q] - ground[q]) * bl[q]);
 }
+const asDrawn = (x, z) => { const u = clamp((x - X0) / CELL, 0, GX - 1.001), v = clamp((z - Z0) / CELL, 0, GZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, q = j * GX + i, b = ground[q + GX], d = ground[q + 1], c = ground[q + GX + 1]; return f + g < 1 ? ground[q] + f * (d - ground[q]) + g * (b - ground[q]) : c + (1 - f) * (b - c) + (1 - g) * (d - c); }; // two triangles per cell, as terrain() in src/data.js
+{ // trails lie level from side to side, at the height they have along their middle, even at the foot of a road's embankment; right beside a road, the road decides
+  const line = (e) => { const P = []; e.d.forEach((b, k) => { const a = e.d[k - 1], n = a ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)) : 1; for (let q = 1; q <= n; q++) { const x = a ? a[0] + ((b[0] - a[0]) * q) / n : b[0], z = a ? a[1] + ((b[1] - a[1]) * q) / n : b[1]; P.push([x, z, asDrawn(x, z)]); } }); for (let it = 0; it < 6; it++) for (let k = 1; k < P.length - 1; k++) P[k][2] = P[k][2] * 0.5 + (P[k - 1][2] + P[k + 1][2]) * 0.25; return P; };
+  const best = new Map(), trails = edges.filter((e) => !e.bridge && e.cls === 12).map((e) => [e, line(e)]); for (const [e, P] of trails) { const flat = e.hw + CELL * 0.75, R = flat + 5; for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k];
+    for (let j = Math.max(0, Math.ceil((Math.min(a[1], b[1]) - R - Z0) / CELL)); j < GZ && Z0 + j * CELL <= Math.max(a[1], b[1]) + R; j++) for (let i = Math.max(0, Math.ceil((Math.min(a[0], b[0]) - R - X0) / CELL)); i < GX && X0 + i * CELL <= Math.max(a[0], b[0]) + R; i++) { const [d, t] = segDist(X0 + i * CELL, Z0 + j * CELL, a, b), q = j * GX + i, o = best.get(q); if (d <= R && (!o || d < o[0])) best.set(q, [d, a[2] + (b[2] - a[2]) * t, clamp((R - d) / 5, 0, 1)]); } } }
+  let moved = 0; for (const [q, [, h, u]] of best) { const free = clamp((besideRoad[q] - 2.5) / 2.5, 0, 1), k = u * u * (3 - 2 * u) * free; if (Math.abs(h - ground[q]) * k > 0.1) moved++; ground[q] += (h - ground[q]) * k; } log('trails levelled', best.size, 'points,', moved, 'moved');
+}
 { // the ground never pokes through a deck; close to its edge it may rise again
   let cut = 0; const own = new Map(); for (const e of edges) if (!e.bridge && e.cls <= 7) for (const p of e.d) { const k = `${Math.round((p[0] - X0) / CELL)},${Math.round((p[1] - Z0) / CELL)}`; if (!own.has(k) || own.get(k) < p[2]) own.set(k, p[2]); }
   for (const e of edges) if (e.bridge && e.cls <= 7) {
@@ -436,7 +443,6 @@ const besideRoad = new Float32Array(GX * GZ).fill(1e9); // metres from the edge 
     for (const [q, [d, y, key]] of best) { if (ground[q] <= y || besideRoad[q] < 0.5 && d > e.hw + 0.5 || (own.get(key) ?? -1e9) > y + 2.5) continue; cut++; ground[q] = y; }
   } log('ground lowered under decks', cut);
 }
-const asDrawn = (x, z) => { const u = clamp((x - X0) / CELL, 0, GX - 1.001), v = clamp((z - Z0) / CELL, 0, GZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, q = j * GX + i, b = ground[q + GX], d = ground[q + 1], c = ground[q + GX + 1]; return f + g < 1 ? ground[q] + f * (d - ground[q]) + g * (b - ground[q]) : c + (1 - f) * (b - c) + (1 - g) * (d - c); }; // two triangles per cell, as terrain() in src/data.js
 log('footbridges fitted to the finished ground', JSON.stringify(levelFootDecks({ edges, nodes, comps, groundAt: asDrawn })));
 log('terrain graded');
 
