@@ -1,5 +1,6 @@
 // Compiles data/raw into the compact game files in public/data.
 import { lidarCorrection } from './ground.mjs';
+import { levelFootDecks } from './footdecks.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { PNG } from 'pngjs';
@@ -200,7 +201,7 @@ for (const e of features) {
   const t = e.tags; let cls = CLS[t.highway];
   if (t.area === 'yes' || t.highway === 'construction' || t.highway === 'proposed') continue;
   if (cls === undefined) {
-    if (t.railway) cls = 15;
+    if (/^(rail|light_rail)$/.test(t.railway)) cls = 15; // an old railway that is now a trail, such as the Burke-Gilman, is a trail
     else if (t.highway === 'footway') cls = t.footway === 'crossing' ? 14 : 10;
     else if (t.highway === 'pedestrian') cls = 10;
     else if (t.highway === 'path') cls = 11;
@@ -269,12 +270,12 @@ for (const e of edges) {
     for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) for (const [j, k] of at.get(`${gx + q},${gz + r}`) || []) { const g = edges[j]; if (g === f || g.bridge) continue; const a = g.d[k - 1], b = g.d[k], [d, t] = segDist(p[0], p[1], a, b); if (d < f.hw + g.hw + CLEAR && y - demAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) > 0.9 + Math.max(0, d - g.hw - 4) * 0.35) return true; }
     return false;
   };
-  const todo = edges.filter((e) => e.bridge && e.cls <= 6).flatMap((e) => [[e.a, e.level, 0], [e.b, e.level, 0]]);
-  while (todo.length) {
+  const ends = (ok) => edges.filter((e) => e.bridge && ok(e)).flatMap((e) => [[e.a, e.level, 0], [e.b, e.level, 0]]);
+  const extend = (ok, holds, most) => { const todo = ends(ok); while (todo.length) {
     const [n, level, run] = todo.pop();
     for (const j of [...nodes[n].e]) {
-      const f = edges[j]; if (f.bridge || f.cls > 6 || run > 90) continue; const fwd = f.a === n, D = fwd ? f.d : [...f.d].reverse(), s = (p) => (fwd ? p[3] : f.len - p[3]);
-      let k = 0; while (k < D.length && above(D[k], f)) k++; if (!k) continue; grown++;
+      const f = edges[j]; if (f.bridge || !ok(f) || run > most) continue; const fwd = f.a === n, D = fwd ? f.d : [...f.d].reverse(), s = (p) => (fwd ? p[3] : f.len - p[3]);
+      let k = 0; while (k < D.length && holds(D[k], f, D[Math.max(0, k - 1)], D[Math.min(D.length - 1, k + 1)])) k++; if (!k) continue; grown++;
       if (k >= D.length - 1 || f.len - s(D[k]) < 8) { f.bridge = true; f.level = Math.max(level, f.level); todo.push([fwd ? f.b : f.a, level, run + f.len]); continue; }
       const m = nodes.length, i = fwd ? k : f.d.length - 1 - k; nodes.push({ x: D[k][0], z: D[k][1], sig: false, e: [] });
       const part = (d0) => { const o = d0[0][3], d = d0.map((p) => [p[0], p[1], 0, p[3] - o]); return { d, len: d.at(-1)[3], pts: d.map((p) => [p[0], p[1]]), ll: d.map((p) => f.ll[f.pts.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < 0.01)] ?? '') }; };
@@ -284,8 +285,11 @@ for (const e of edges) {
       f.d.forEach((_, q) => { if (q) { const key = `${Math.floor(f.d[q][0] / C)},${Math.floor(f.d[q][1] / C)}`; at.set(key, (at.get(key) || []).filter((v) => v[0] !== j || v[1] !== q)); } });
       for (const [e, v] of [[first, j], [second, id]]) if (!e.bridge) e.d.forEach((p, q) => { if (q) { const key = `${Math.floor(p[0] / C)},${Math.floor(p[1] / C)}`; if (!at.has(key)) at.set(key, []); at.get(key).push([v, q]); } });
     }
-  }
-  log('bridge ends extended past the road below', grown);
+  } };
+  extend((e) => e.cls <= 6, above, 90); log('bridge ends extended past the road below', grown); grown = 0;
+  // a pavement stays on the bridge for as long as the road beside it does
+  const decks = new Map(); for (const e of edges) if (e.bridge && e.cls <= 6) for (let k = 1; k < e.d.length; k++) { const key = `${Math.floor(e.d[k][0] / C)},${Math.floor(e.d[k][1] / C)}`; (decks.get(key) || decks.set(key, []).get(key)).push([e, k]); }
+  extend((e) => e.cls >= 10 && e.cls < 15 && e.cls !== 14, (p, f, u, v) => { const gx = Math.floor(p[0] / C), gz = Math.floor(p[1] / C), ux = v[0] - u[0], uz = v[1] - u[1], l = Math.hypot(ux, uz) || 1; for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) for (const [e, k] of decks.get(`${gx + q},${gz + r}`) || []) { const a = e.d[k - 1], b = e.d[k], dx = b[0] - a[0], dz = b[1] - a[1], [d, t] = segDist(p[0], p[1], a, b); if (d < e.hw + f.hw + 4 && t > 0 && t < 1 && Math.abs(dx * ux + dz * uz) > 0.92 * l * Math.hypot(dx, dz)) return true; } return false; }, 150); log('pavements kept on their bridge', grown);
 }
 // node heights: average over a small ring removes DEM noise
 for (const n of nodes) { let s = 0; for (let k = 0; k < 8; k++) s += demAt(n.x + Math.cos(k * 0.785) * 5, n.z + Math.sin(k * 0.785) * 5); n.h = (s / 8 + demAt(n.x, n.z)) / 2; }
@@ -432,6 +436,8 @@ const besideRoad = new Float32Array(GX * GZ).fill(1e9); // metres from the edge 
     for (const [q, [d, y, key]] of best) { if (ground[q] <= y || besideRoad[q] < 0.5 && d > e.hw + 0.5 || (own.get(key) ?? -1e9) > y + 2.5) continue; cut++; ground[q] = y; }
   } log('ground lowered under decks', cut);
 }
+const asDrawn = (x, z) => { const u = clamp((x - X0) / CELL, 0, GX - 1.001), v = clamp((z - Z0) / CELL, 0, GZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, q = j * GX + i, b = ground[q + GX], d = ground[q + 1], c = ground[q + GX + 1]; return f + g < 1 ? ground[q] + f * (d - ground[q]) + g * (b - ground[q]) : c + (1 - f) * (b - c) + (1 - g) * (d - c); }; // two triangles per cell, as terrain() in src/data.js
+log('footbridges fitted to the finished ground', JSON.stringify(levelFootDecks({ edges, nodes, comps, groundAt: asDrawn })));
 log('terrain graded');
 
 // ---------------------------------------------------------------- buildings
