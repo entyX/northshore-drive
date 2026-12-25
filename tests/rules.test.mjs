@@ -37,7 +37,7 @@ test('nobody gets out into or through a wall', () => {
     tried++; P.sit(v); v.sim.place(x, z, h); if (P.exit()) { P.set('walking'); P.car = null; continue; } for (let i = 0; i < 80 && !P.walking; i++) P.update(1 / 60, { mx: 0, mz: 0 }); const W = P.walker; out++; F.unpark(v); assert.ok(!g.hit(W.x, W.z, 0.3, W.y), `in a wall at ${x}, ${z}`); assert.ok(!crossed(x, z, W.x, W.z, W.y), `through a wall at ${x}, ${z}`); } assert.ok(out > 200, `${out} got out`);
 });
 test('nobody gets out through a post beside the door', () => {
-  const { player: P, fleet: F, ground: g } = game(), v = F.add(ALL_CARS[0], '', 44, 55, 0), s = v.sim; P.sit(v); assert.ok(Math.abs(P.spot(v).x - s.x) > 1, 'the doors are clear to begin with');
+  const { player: P, fleet: F, ground: g } = game(), v = F.add(ALL_CARS[0], '', 36, 55, 0), s = v.sim; P.sit(v); assert.ok(Math.abs(P.spot(v).x - s.x) > 1, 'the doors are clear to begin with');
   for (const side of [1, -1]) { const [x, z] = P.door(v, side, 0.2); F.circle(x, z, true, 0.1); } const p = P.spot(v); assert.ok(p && Math.abs(p.z - s.z) > v.spec.L / 2, 'gets out at the front or back instead');
 });
 test('the driver can get out on a normal hill, also from the front door of a bus', () => {
