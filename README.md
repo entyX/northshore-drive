@@ -95,6 +95,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/player.js`, `src/walker.js`, `src/character.js`, `src/camera.js` walking, getting in and out, the figure, cameras
 - `src/people.js`, `src/walkers.js`, `src/footpaths.js`, `src/life.js` people on foot and on bikes, how they are drawn, where they walk, benches, tables and crows
 - `scripts/footdecks.mjs` fits footbridges, trails and bridge pavements to the finished ground and the road beside them
+- `src/shop-names.js`, `src/shop-signs.js` shop names from OpenStreetMap on the fronts they belong to, in our own lettering
 - `scripts/guides.mjs`, `src/guide-signs.js`, `src/guides.js` freeway exit signs, ramp signs and route shields from mapped destinations
 - `src/walk-signals.js`, `src/walk-time.js` walk signals with countdowns, and the timing people follow
 - `src/bodies.js`, `src/fleet.js`, `src/damage.js`, `src/crowd.js` car shapes, the larger fleet, dents, drawing many cars at once

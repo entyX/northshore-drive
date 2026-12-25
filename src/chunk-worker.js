@@ -83,8 +83,8 @@ const tri = (B, a, b, c, col, style, ext) => { const ux = b[0] - a[0], uy = b[1]
 const slab = (B, a, b, c, d, col, style, ext) => { tri(B, a, b, c, col, style, ext); tri(B, a, c, d, col, style, ext); };
 const wall = (B, ax, az, bx, bz, y0, y1, base, col, style, ext) => { const l = Math.hypot(bx - ax, bz - az); if (l < 0.05) return; const n = [(bz - az) / l, 0, -(bx - ax) / l]; quad(B, [ax, y0, az], [ax, y1, az], [bx, y1, bz], [bx, y0, bz], n, col, [0, y0 - base, l, style, 0, y1 - base, l, style, l, y1 - base, l, style, l, y0 - base, l, style], ext); };
 function box(B, x, z, a, sx, sz, y0, y1, col, style, ext) { const c = Math.cos(a), s = Math.sin(a), P = [[-sx, -sz], [sx, -sz], [sx, sz], [-sx, sz]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]); for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; wall(B, p[0], p[1], q[0], q[1], y0, y1, y0, col, style, ext); } slab(B, [P[0][0], y1, P[0][1]], [P[3][0], y1, P[3][1]], [P[2][0], y1, P[2][1]], [P[1][0], y1, P[1][1]], col, style, ext); }
-function buildings(cx, cz, src, detail) {
-  const B = new Geo(['color', 'bd', 'be']), T = new Geo(['color', 'bd', 'be']), size = { color: 3, bd: 4, be: 2 }; if (detail) near(B, T, src.b, cx * C, cz * C); else far(B, src.b, cx * C, cz * C);
+function buildings(cx, cz, src, detail, signs) {
+  const B = new Geo(['color', 'bd', 'be']), T = new Geo(['color', 'bd', 'be']), size = { color: 3, bd: 4, be: 2 }; if (detail) near(B, T, src.b, cx * C, cz * C, signs); else far(B, src.b, cx * C, cz * C);
   bridges(B, cx, cz, src); return [B, T].map((g) => g.count ? g.out(size) : null);
 }
 function bridges(B, cx, cz, src) {
@@ -142,7 +142,7 @@ self.onmessage = async ({ data: q }) => {
     const t = c.transferToImageBitmap(); postMessage({ id: q.id, tex: t }, [t]); return;
   }
   const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [] }, out = { id: q.id };
-  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(Geo, q.cx, q.cz, C, src.e); out.props = props(q.cx, q.cz, src); [out.shells, out.parts] = buildings(q.cx, q.cz, src, true); }
+  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(Geo, q.cx, q.cz, C, src.e); out.props = props(q.cx, q.cz, src); out.shops = []; [out.shells, out.parts] = buildings(q.cx, q.cz, src, true, out.shops); }
   else { out.terrain = terrainMesh(q.cx, q.cz, 4); out.tex = texture(q.cx, q.cz, src, 256, false); [out.buildings] = buildings(q.cx, q.cz, src); out.decks = decks(Geo, q.cx, q.cz, C, src.e); out.trees = trees(q.cx, q.cz, src); }
   const tr = [out.tex]; const grab = (g) => { if (!g) return; for (const k in g.attrs) tr.push(g.attrs[k][0].buffer); tr.push(g.index.buffer); }; grab(out.terrain); grab(out.roads); grab(out.buildings); grab(out.shells); grab(out.parts); grab(out.decks);
   postMessage(out, tr);
