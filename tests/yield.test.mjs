@@ -62,3 +62,9 @@ test('places that once locked up keep moving', () => {
     assert.equal(r.frozen, 0, name); assert.ok(r.crash < 4, name); // two lanes that merge side by side at Bothell-Everett Highway still brush for a moment
   }
 });
+
+test('a car turning left across both halves of a divided street gets its turn', () => {
+  /* Turn-taking used to look only at the first half of the street. In this run a car then stood still for 94 s. */
+  const r = simulate(w, roads, ground, { x: -1213, z: 17, cars: 50, seconds: 600, seed: 1 }); console.log(`${r.mph.toFixed(1)} mph, longest wait ${r.worst.toFixed(0)} s, frozen ${r.frozen}`);
+  assert.equal(r.frozen, 0, `a car stood still for over 90 s near ${r.frozenAt}`);
+});

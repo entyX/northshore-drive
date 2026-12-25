@@ -300,6 +300,8 @@ export class Traffic {
     if (o.v <= 1.2 && !(o.arc && o.legs[1]?.ok)) return [o.x, o.z, o.h]; if (!o.legs) return null; let base = o.arc ? (1 - o.arc.t) * o.arc.l - o.legs[1].in : -o.s; const stop = o.v * o.v / 5.2 + 8;
     for (let j = o.arc ? 1 : 0; j < o.legs.length && j < 4; j++) { const g = o.legs[j]; if (!g.arc) return null; if (!g.ok && this.gate(o, j)) { const d = base + this.line(g) - o.hl; return d < stop ? this.ahead(o, Math.max(0, d)) : null; } base += g.len - g.cut + g.arc.l - o.legs[j + 1].in; if (base > stop) return null; } return null;
   }
+  /** The pieces of road a car drives to get right across a junction from the end of leg `i`: over the short links between the two halves of a divided street. */
+  across(c, i) { const o = [c.legs[i]]; for (let k = i + 1; k < c.legs.length && k < i + 4 && c.legs[k].arc && c.legs[k].len < 32; k++) o.push(c.legs[k]); return o; }
   /** Reserves the way through a junction, if nothing crosses it and there is somewhere to go. */
   free(c, i, hold, exit) {
     const g = c.legs[i], held = [], slack = c.wait > 40 ? -0.35 : c.wait > 20 ? -0.1 : 0.3; if (this.crossed(c, g, held)) return false;
@@ -308,7 +310,7 @@ export class Traffic {
     const n = this.room(c, i); if (!n) return false;
     for (const o of this.list) { // take turns: side by side at once, otherwise with anyone who has waited very long
       if (o === c || o.arc || !o.legs[1] || !(o.wait > c.wait + 4) || Math.abs(o.x - c.x) > 60 || Math.abs(o.z - c.z) > 60) continue; const on = o.legs[2] && !this.gate(o, 0) ? 1 : 0, p = o.legs[on]; /* its line may be on the next short piece of road */ if (p.ok || !p.arc) continue; const beside = p.e === g.e && p.dir === g.dir; if (i > 0 && beside) continue; if (this.ring.has(g.e) && !this.ring.has(p.e)) continue; if (beside ? p.li === g.li : o.wait < 30 || o.wait > 120 || Math.abs(p.y - g.y) > 3 || p.ctl?.kind === CTL.SIGNAL && this.roads.phase(p.ctl.j, p.ctl.phase, this.t) !== 2) continue;
-      if ((on ? o.legs[0].len - o.legs[0].cut + o.legs[0].arc.l - p.in : 0) + this.line(p) - o.s - o.hl < 1.5) for (let k = 0; k < n && c.legs[i + k].arc; k++) if (this.meets(c, c.legs[i + k], o, p) > -1e8) { c.blk = o; return false; }
+      if ((on ? o.legs[0].len - o.legs[0].cut + o.legs[0].arc.l - p.in : 0) + this.line(p) - o.s - o.hl < 1.5) for (let k = 0; k < n && c.legs[i + k].arc; k++) if (this.across(o, on).some((v) => this.meets(c, c.legs[i + k], o, v) > -1e8)) { c.blk = o; return false; }
     }
     for (let k = 1; k < n; k++) { const E = c.legs[i + k]; if (E.arc) exit += E.len - E.cut - E.in + E.arc.l; }
     for (const o of this.near(c, exit + 12)) { if (o.still && c.detour?.o === o) continue; const at = this.rest(o); if (!at || touch([c.x, c.z, c.h], c.hl, c.hw, at, o.hl, o.hw)) continue; for (let d = Math.max(0, hold); d < exit + g.hl + 1; d += 1.4) if (touch(this.ahead(c, d), g.hl, g.hw + slack, at, o.hl, o.hw) && !this.apart(c, d, o)) { if (o.still && this.around(c, o, d) !== null) break; c.blk = o; return false; } }
@@ -340,7 +342,7 @@ export class Traffic {
   // `hold` counts to a point a little before the painted line, so a car waiting with its nose just past that point is still waiting.
   may(c, i, hold, exit, dt) {
     const g = c.legs[i], q = g.ctl, soon = c.v * c.v / 5.2 + 1 + c.v * dt * 2, next = c.legs[i + 1]; if ((g.ok || g.tied) && hold > c.v * c.v / 9 + 0.3 && this.ring.has(next.e) && this.circling(c, g)) return (g.tied = false); if (g.tied) return true;
-    if (q && q.kind === CTL.SIGNAL) { const s = this.roads.phase(q.j, q.phase, this.t); const last = s === 1 && next.side > 0.5 && c.wait > 10 && hold < 2; /* waited all green for a gap: turn left as the oncoming cars stop */ if (s < 2 && !last && hold + (g.ok ? 0.5 : this.shy(g) + 1.2) > c.v * c.v / 9) return false; if (g.ok) return true; if (hold > soon) return false; return !(next.side > 0.5 && !this.clear(c, g, q, s === 1 ? 1.6 : 4)) && this.free(c, i, hold, exit); }
+    if (q && q.kind === CTL.SIGNAL) { const s = this.roads.phase(q.j, q.phase, this.t); const last = s === 1 && c.wait > 10 && (next.side > 0.5 || this.across(c, i).some((v) => c.legs[c.legs.indexOf(v) + 1]?.side > 0.5)) && hold < 2; /* waited all green for a gap: turn left as the oncoming cars stop */ if (s < 2 && !last && hold + (g.ok ? 0.5 : this.shy(g) + 1.2) > c.v * c.v / 9) return false; if (g.ok) return true; if (hold > soon) return false; return !(next.side > 0.5 && !this.clear(c, g, q, s === 1 ? 1.6 : 4)) && this.free(c, i, hold, exit); }
     if (g.ok) return true; if (q && q.kind <= CTL.ALLWAY) { if (hold < 1 && c.v < 0.6) { g.halt += dt; g.since ||= this.t; } if (g.halt < 1.2) return false; } if (hold > soon) return false;
     if (q ? !this.clear(c, g, q, q.kind <= CTL.ALLWAY ? 4.5 : q.kind === CTL.YIELD ? 3.6 : 3) : next.side > 0.5 && !this.clear(c, g, { kind: CTL.GIVE, back: 4 }, 3)) return false; return this.free(c, i, hold, exit);
   }
