@@ -115,7 +115,7 @@ export class CarSim {
     const c = this.spec, o = this.opts, ctl = this.ctl, sp = this.speed; if (this.vf !== this.lastVf) { this.wf += this.vf - this.lastVf; this.wr += this.vf - this.lastVf; } // something outside set the speed: bring the wheels along
     if (o.smooth) ctl.update(dt, inp, sp); else { ctl.throttle = inp.throttle; ctl.brake = inp.brake; ctl.steer = inp.steer; ctl.hand = inp.hand ? 1 : 0; }
     this.kind = this.g.kind(this.x, this.z, this.y); const surf = SURFACES[this.kind] || SURFACES[1], off = c.offroad || 0, air = this.air;
-    const mu = c.mu * (surf.soft ? surf.mu + 0.25 * off : surf.mu) * (wet ? surf.wet : 1), arm = c.wb * (1 - c.cgf), brm = c.wb * c.cgf, mg = c.mass * G;
+    const mu = (this.g.grip ?? 1) * c.mu * (surf.soft ? surf.mu + 0.25 * off : surf.mu) * (wet ? surf.wet : 1), arm = c.wb * (1 - c.cgf), brm = c.wb * c.cgf, mg = c.mass * G;
 
     // Direction: S brakes to a stop, waits, then selects reverse. W does the same the other way.
     let thr = ctl.throttle, brk = ctl.brake; const wantR = inp.brake > 0 && !inp.throttle, wantF = inp.throttle > 0;

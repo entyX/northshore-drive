@@ -12,12 +12,12 @@ async function gunzip(url, type, keep, given) {
 
 /** `files` holds already downloaded files by name, so workers do not fetch the map again. */
 export async function loadWorld(base, onProgress = () => {}, files = {}) {
-  let done = 0; const raw = {}; const tick = (v) => { onProgress(++done / 6); return v; };
+  let done = 0; const raw = {}; const tick = (v) => { onProgress(++done / 7); return v; };
   const get = (n, t) => gunzip(`${base}data/${n}.gz`, t, (b) => { raw[n] = b; }, files[n]).then(tick);
-  const [w, buildings, height, surface, trees, measured] = await Promise.all([get('world.json', 'json'), get('buildings.json', 'json'), get('height.bin'), get('surface.bin'), get('trees.bin'), get('measured.json', 'json')]);
+  const [w, buildings, height, surface, trees, measured, site, city] = await Promise.all([get('world.json', 'json'), get('buildings.json', 'json'), get('height.bin'), get('surface.bin'), get('trees.bin'), get('measured.json', 'json'), get('site.json', 'json'), get('city.json', 'json')]);
   // Measured wall heights replace the estimates, so collisions match what is drawn.
   measured.forEach((m, i) => { if (m && m[1] && buildings[i]) buildings[i][1] = m[1]; });
-  return levelStalls(Object.assign(w, { raw, buildings, measured, H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) }));
+  return levelStalls(Object.assign(w, { raw, buildings, measured, sites: [...site.sites, { name: 'Bothell', box: [0, 0, 0, 0], areas: [], things: city }], H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) }));
 }
 /** Nobody parks across a bank: a mapped stall on ground steeper than about 11 degrees stays empty. */
 export function levelStalls(w) { for (const s of w.stalls) if (s[3]) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(terrain(w, x + 1.2, z) - terrain(w, x - 1.2, z), terrain(w, x, z + 1.2) - terrain(w, x, z - 1.2)) > 0.48) s[3] = 0; } return w; }

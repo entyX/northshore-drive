@@ -143,6 +143,7 @@ export class Fleet {
 
   /** Free cars waiting at the bays near (x, z); they return once you have driven off. */
   stock(x, z, active) {
+    if (this.bare) { for (const b of this.bays) b.filled = false; for (const v of [...this.list]) if (v.bay && v !== active) this.remove(v); return; } // the campaign lends no cars
     for (const b of this.bays) { const near = Math.hypot(b.x - x, b.z - z) < 260, ids = ['wren', 'alder', 'cascade', 'hauler'].filter((id) => isFree(specOf(id))); b.spots.forEach((p, i) => { const here = this.list.find((v) => Math.hypot(v.sim.x - p.x, v.sim.z - p.z) < 4), mine = this.list.find((v) => v.bay === p); if (near && !here && Math.hypot(p.x - x, p.z - z) > (b.filled ? 45 : 0)) { const c = specOf(ids[(i + this.bays.indexOf(b)) % ids.length]); if (!ready(c)) return; if (mine) mine.bay = null; this.add(c, c.color, p.x, p.z, p.h, { free: true, bay: p }); } else if (!near && mine && mine !== active) this.remove(mine); }); b.filled = near; }
   }
   update(dt, x, z, active, busy) {

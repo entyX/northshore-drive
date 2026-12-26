@@ -1,6 +1,7 @@
 // Building geometry. `far` draws simple shells with shader windows; `near` draws the same shapes with
 // modelled windows, doors, garages, porches, trim and eaves. Heights, roof shapes and roof colours
 // come from lidar and aerial photos where they were measured (scripts/measure.mjs).
+import { lit } from './lit.js';
 import { shopsByBuilding, assign, boardColor, wide } from './shop-names.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { terrain } from './data.js';
@@ -23,7 +24,7 @@ const SCHEMES = [
 const PAL = { roof: [0x4a4744, 0x5b524b, 0x3d4043, 0x65594d, 0x55595a, 0x4b4238], flat: [0x8b8a85, 0x76767a, 0x9c9a92], brick: [0x7d6156, 0x8c7466, 0x6b554c, 0x9a8878], stone: [0x8d8778, 0x76736b, 0x9a8f7c], campus: [0x7a6353, 0x82695a, 0x6f594a], retail: [0xcbbfa8, 0xb59f85, 0xa9aaa3, 0xd4cdbf, 0x99745a], office: [0x9fa6a6, 0xb4b0a6, 0x8b9498], industrial: [0xbcbdb6, 0xa7aca9, 0xcac4b5, 0x8f989b], awning: [0x7d2a24, 0x24503f, 0x2b3f5e, 0x3b3b3b, 0x8a6a2c] }; for (const k in PAL) PAL[k] = PAL[k].map(lin);
 const CONCRETE = lin(0xa9a69d), WHITE = lin(0xeceae3), DARK = lin(0x2b2e30), BRONZE = lin(0x4a443d), METAL = lin(0x8b9092);
 
-let w, scheme, marks, roads, ways, plots, roofs, trade, bays, drives, boards = null;
+let w, scheme, marks, roads, ways, plots, roofs, trade, bays, drives, boards = null, strings = null;
 const SKIN = { brick: BRICK, stone: STONE, siding: LAP, panel: STUCCO, metal: BATTEN };
 /** Is the middle of this outline at one of the given places? */
 export function spot(r, list) { let x = 0, z = 0; for (let k = 0; k < r.length; k += 2) { x += r[k] / r.length / 5; z += r[k + 1] / r.length / 5; } return list.some(([a, b]) => Math.hypot(a - x, b - z) < 2.5); }
@@ -145,6 +146,7 @@ function wingRoof(B, T, d, v, detail) {
   const accent = S === HOUSE && detail ? [colors[1], d.look.gable] : [S === HOUSE || S === SHED || S === MOBILE ? colors[0] : d.wall, GABLE];
   if (hip) { up(Q, R, r1); up(Z, A, r0); } else for (const u of [a0, a1]) { if (v.ext[u === a0 ? 0 : 1]) continue; const a = P(u, c0, top), c = P(u, c1, top), t = P(u, m, yr - 0.02), n = normal(a, c, t), mid = P((a0 + a1) / 2, m, top); if ((a[0] - mid[0]) * n[0] + (a[2] - mid[2]) * n[2] < 0) n.forEach((q, i) => { n[i] = -q; }); poly(B, [a, c, t], n, accent[0], [[0, v.eave, 1], [2 * half, v.eave, 1], [half, v.ridge, 1]], accent[1], [v.ridge + 9, d.seed]); }
   if (!detail) return; const th = 0.17, drop = (p) => [p[0], p[1] - th, p[2]], trim = colors[2];
+  if (strings && S === HOUSE && lit(d.id, d.b[6][0] / 10, d.b[6][1] / 10)) for (const [p, q] of hip ? [[A, Q], [Q, R], [R, Z], [Z, A]] : [[A, Q], [R, Z], ...(v.ext[0] ? [] : [[Z, r0], [r0, A]]), ...(v.ext[1] ? [] : [[Q, r1], [r1, R]])]) strings.push(d.id, ...p, ...q);
   edge(T, hip ? [A, Q, R, Z] : [A, Q], th, trim); if (!hip) { edge(T, [R, Z], th, trim); for (const [p, t, q] of [[A, r0, Z], [Q, r1, R]]) if (!v.ext[p === A ? 0 : 1]) for (const [g, h] of [[p, t], [t, q]]) { const n = p === A ? P(-1, 0, 0) : P(1, 0, 0), z = P(0, 0, 0), nn = [n[0] - z[0], 0, n[2] - z[2]]; poly(T, [g, h, drop(h), drop(g)], nn, trim, null, PLAIN, ext); } }
   const under = (...q) => { const s = q.map(drop), n = normal(s[0], s[1], s[2], true).map((k) => -k); poly(T, s, n, trim, null, PLAIN, ext); }; const wy = (k) => ye + (o - k) * slope; // boards under the overhang
   for (const [c, f] of [[c0, f0], [c1, f1]]) under(P(e0, f, ye), P(e1, f, ye), P(e1, c, wy(0)), P(e0, c, wy(0))); if (hip) for (const [a, e] of [[a0, e0], [a1, e1]]) under(P(e, f0, ye), P(e, f1, ye), P(a, c1, wy(0)), P(a, c0, wy(0))); else for (const [a, e] of [[a0, e0], [a1, e1]]) if (!v.ext[a === a0 ? 0 : 1]) for (const c of [c0, c1]) under(P(e, c, wy(0)), P(e, m, yr), P(a, m, yr), P(a, c, wy(0)));
@@ -284,8 +286,8 @@ export function far(B, ids, ox, oz) {
     const top = base + d.ht, y0 = d.min ? base + d.min : d.lo - 0.6, ext = [d.ht, seed]; d.rings.forEach((r) => { for (let i = 0; i < r.length; i++) { const f = side(...r[i], ...r[(i + 1) % r.length]); if (f.l > 0.05) face(B, f, 0, f.l, y0, top, 0, d.wall, S + (r === d.rings[0] && i === d.b[5] ? 0.5 : 0), ext, base); } }); if (d.min) cap(B, d.rings, y0, d.wall, CONCRETE_S, ext, true); cap(B, d.rings, top, S === GLASSHOUSE ? d.wall : d.roof, S === GLASSHOUSE ? 10 : FLATROOF, ext); for (const q of d.boxes) level(B, null, d, q, S === INDUSTRIAL ? BATTEN : S === OFFICE || S === RETAIL ? STUCCO : BRICK, null, 4); if (d.mark.hips) hips(B, null, d, top); else plant(B, d, top, ext); }
 }
 /** Full detail. B holds the shapes that cast shadows, T the small parts that do not. */
-export function near(B, T, ids, ox, oz, signs = null) {
-  boards = signs;
+export function near(B, T, ids, ox, oz, signs = null, eaves = null) {
+  boards = signs; strings = eaves;
   for (const id of ids) { const d = describe(id, ox, oz); d.wall = bodyColor(d); const { S } = d; if (S === CANOPY) canopy(B, d); else if (S === GLASSHOUSE) far(B, [id], ox, oz); else if (d.vols && S !== APARTMENT && S !== CHURCH) house(B, T, d, ox, oz); else if (S === APARTMENT) { d.look = { gable: LAP }; const walls = d.vols ? outerWalls(d) : d.rings.flatMap((r) => r.map((p, i) => ({ f: side(...p, ...r[(i + 1) % r.length]), from: 0, to: d.ht }))).filter((q) => q.f.l > 0.05); apartment(B, T, d, ox, oz, walls); if (d.vols) for (const v of d.vols) wingRoof(B, T, d, v, true); else { cap(B, d.rings, d.base + d.ht, d.roof, FLATROOF, [d.ht, d.seed]); for (const q of walls) bar(T, q.f, -0.05, q.f.l + 0.05, d.base + d.ht - 0.1, d.base + d.ht + 0.35, -0.25, 0.1, d.colors[2]); } }
     else { const v = d.vols; if (v) { d.look = { gable: BRICK }; } large(B, T, d, ox, oz); if (v) for (const q of v) wingRoof(B, T, d, q, true); } }
 }

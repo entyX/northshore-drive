@@ -2,8 +2,9 @@
  * Versioned progress, one slot per game mode, kept in localStorage.
  * Version 1 was the single settings blob of v1.0, which only knew the chosen car and its paint.
  */
+import { cleanCareer, newCareer } from './career.js';
 export const VERSION = 2, KEY = 'northshore.save', LEGACY = 'northshore';
-export const MODES = { freeplay: 'Freeplay', driving: 'Driving' };
+export const MODES = { freeplay: 'Freeplay', driving: 'Driving', campaign: 'Campaign' };
 
 const num = (v) => (Number.isFinite(v) ? v : null), id = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? v : null), hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
 const list = (v) => (Array.isArray(v) ? v : []), known = (m) => typeof m === 'string' && Object.hasOwn(MODES, m), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -12,6 +13,8 @@ export const LOOK = { outfit: 4, skin: 5, hair: 3 };
 const FAR = 1e5, place = (o) => [o.x, o.y, o.z, o.h].every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 
 export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: { outfit: 0, skin: 1, hair: 0 }, last: null, walked: 0, driven: 0, drift: 0 });
+/** The campaign slot also keeps money, jobs and the home. */
+const slotFor = (mode) => (mode === 'campaign' ? { ...newSlot(), career: newCareer() } : newSlot());
 
 /** Keep only fields we know, with the right types. Imported files are not trusted. */
 function cleanSlot(s) {
@@ -34,7 +37,7 @@ export function upgrade(data) {
   let d = data; if (d.version === undefined) { if (!('car' in d) && !('quality' in d)) throw new Error('This is not a Northshore Drive save'); d = { ...d, version: 1 }; }
   if (!Number.isInteger(d.version) || d.version < 1) throw new Error('This is not a Northshore Drive save'); if (d.version > VERSION) throw new Error('This save comes from a newer version of the game');
   while (d.version < VERSION) d = UPGRADE[d.version](d);
-  return { version: VERSION, mode: known(d.mode) ? d.mode : 'freeplay', slots: { freeplay: cleanSlot(d.slots?.freeplay), driving: cleanSlot(d.slots?.driving) } };
+  return { version: VERSION, mode: known(d.mode) ? d.mode : 'freeplay', slots: { freeplay: cleanSlot(d.slots?.freeplay), driving: cleanSlot(d.slots?.driving), campaign: { ...cleanSlot(d.slots?.campaign), career: cleanCareer(d.slots?.campaign?.career) } } };
 }
 
 /** Where the player is and the car they last used, `v`, as kept in a slot. */
@@ -50,7 +53,7 @@ export class Save {
   set mode(m) { if (known(m)) { this.data.mode = m; this.write(); } }
   get slot() { return this.data.slots[this.data.mode]; }
   write() { try { this.store.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
-  reset() { this.data.slots[this.mode] = newSlot(); this.write(); }
+  reset() { this.data.slots[this.mode] = slotFor(this.mode); this.write(); }
   export() { return JSON.stringify({ game: 'Northshore Drive', ...this.data }, null, 2); }
   /** Checks an exported file and returns its contents, without changing anything. */
   read(text) { let d; try { d = JSON.parse(text); } catch { throw new Error('That file is not readable as a save'); } if (!obj(d) || d.game !== 'Northshore Drive' || !obj(d.slots)) throw new Error('This is not a Northshore Drive save'); return upgrade(d); }

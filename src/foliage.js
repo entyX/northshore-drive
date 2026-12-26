@@ -16,11 +16,20 @@ function clump(a, s, r) {
   const n = 300; for (let i = 0; i < n; i++) { const d = r() ** 0.62 * 0.88, h = r() * 6.283, cx = F / 2 + Math.cos(h) * d * F / 2, cy = F / 2 + Math.sin(h) * d * F / 2, b = h + (r() - 0.5) * 2.6, L = 17 + r() * 13, tone = 0.38 + 0.5 * (i / n) + 0.14 * r(), c = Math.cos(b), q = Math.sin(b); if (cx < 32 || cy < 32 || cx > F - 32 || cy > F - 32) continue;
     for (let j = -Math.ceil(L); j <= L; j++) for (let k = -Math.ceil(L); k <= L; k++) { const u = (k * c + j * q) / L, v = (-k * q + j * c) / L; if (Math.abs(v) > 0.5 * (1 - u * u) * (1.1 - 0.35 * u)) continue; const p = Math.round(cy + j) * F + Math.round(cx + k); a[p] = 1; s[p] = Math.min(1, tone * (Math.abs(v) < 0.035 ? 1.14 : v > 0 ? 1 : 0.86)); } }
 }
+/** A limb that forks again and again, thinner each time. Angles are from the x axis. */
+function fork(a, s, r, x, y, h, l, w, deep, bend = 0.5, lift = 0) {
+  const n = 4; let px = x, py = y, g = h; for (let k = 0; k < n; k++) { g += (r() - 0.5) * bend * 0.6 + lift; const nx = px + (Math.cos(g) * l) / n, ny = py + (Math.sin(g) * l) / n, a0 = w * (1 - 0.1 * k), tone = 0.42 + 0.22 * r(); stroke(a, s, px, py, nx, ny, a0, a0 * 0.9, tone, tone); px = nx; py = ny; if (deep > 0 && k > 0 && r() < 0.85) fork(a, s, r, px, py, g + (r() < 0.5 ? -1 : 1) * (0.45 + 0.5 * r()), l * (0.5 + 0.22 * r()), Math.max(0.8, w * 0.55), deep - 1, bend, lift); }
+  if (deep > 0) for (const e of [-1, 1]) fork(a, s, r, px, py, g + e * (0.2 + 0.35 * r()), l * (0.6 + 0.15 * r()), Math.max(0.8, w * 0.62), deep - 1, bend, lift);
+}
+/** A spray of bare twigs growing from the left edge, and a whole leafless tree standing on the bottom edge. */
+const spray = (a, s, r) => { fork(a, s, r, 4, F / 2, 0, F * 0.36, 5, 4, 0.5); fork(a, s, r, F * 0.2, F / 2, 0.6, F * 0.25, 3.4, 3, 0.5); fork(a, s, r, F * 0.2, F / 2, -0.6, F * 0.25, 3.4, 3, 0.5); };
+const whole = (a, s, r) => { stroke(a, s, F / 2, 8, F / 2 + 3, F * 0.42, 9.5, 6.5, 0.5, 0.5); for (let i = 0; i < 10; i++) { const y = F * (0.24 + 0.022 * i), e = i % 2 ? 1 : -1; fork(a, s, r, F / 2, y, Math.PI / 2 + e * (1.02 - i * 0.075 + 0.2 * r()), F * (0.2 + 0.012 * i), 4.6, 4, 0.45, -e * 0.03); } fork(a, s, r, F / 2 + 3, F * 0.42, Math.PI / 2, F * 0.24, 6, 4, 0.35); };
+export const twigBytes = () => foliageBytes([spray, whole], 21);
 /** Both halves side by side as red, green, blue, alpha bytes. */
-export function foliageBytes() {
+export function foliageBytes(halves = [branch, clump], seed = 5) {
   const out = new Uint8Array(N * 2 * N * 4).fill(255);
-  [branch, clump].forEach((draw, half) => { const a = new Float32Array(F * F), s = new Float32Array(F * F); draw(a, s, dice(5 + half)); let m = 0, c = 0; for (let i = 0; i < a.length; i++) if (a[i]) { m += s[i]; c++; } m /= c;
+  halves.forEach((draw, half) => { const a = new Float32Array(F * F), s = new Float32Array(F * F); draw(a, s, dice(seed + half)); let m = 0, c = 0; for (let i = 0; i < a.length; i++) if (a[i]) { m += s[i]; c++; } m /= c;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let cover = 0, tone = 0; for (const p of [0, 1, F, F + 1]) { const i = y * 2 * F + x * 2 + p; cover += a[i]; tone += a[i] ? s[i] : 0; } if (y < 3 || y > N - 4 || x > N - 4 || half && x < 3) cover = 0; const i = (y * N * 2 + x + half * N) * 4; out[i] = Math.round(cover * 63.75); out[i + 1] = Math.round((cover ? tone / cover : m) * 255); } });
   return { data: out, width: N * 2, height: N };
 }
-export function foliageTexture() { const { data, width, height } = foliageBytes(), t = new THREE.DataTexture(data, width, height); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }
+export function foliageTexture(bytes = foliageBytes()) { const { data, width, height } = bytes, t = new THREE.DataTexture(data, width, height); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }

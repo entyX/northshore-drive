@@ -14,6 +14,7 @@
   <div id="street" class="blade"><span></span></div>
   <div id="dash"><strong id="mph">0</strong><div><span>MPH</span><span id="gear">P</span></div><div id="limit"><small>SPEED<br>LIMIT</small><b>25</b></div><div id="rev"><i></i></div></div>
   <div id="perf"></div>
+  <div id="career" hidden><p><b id="c-cash">$0</b><span id="c-gain" aria-hidden="true"></span></p><em id="c-goal"></em><i id="c-note"></i><div id="c-bar" hidden><u></u></div></div>
   <div id="drift" hidden><small>Drift</small><b></b><i></i></div>
   <div id="stars" role="img" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="police-note" role="status" hidden><i></i><em></em></div>
@@ -21,12 +22,14 @@
   <div id="prompt" class="sign" hidden><kbd></kbd><span><em></em><i></i></span><b id="hold"><u></u></b></div>
 </div>
 <div id="lock" class="sign" hidden role="dialog" aria-labelledby="lock-title"><p><b id="lock-title"></b><span id="lock-pins"></span></p><div id="lock-bar"><i id="lock-gap"></i><u id="lock-mark"></u></div><small><kbd>E</kbd> when the marker is inside the yellow gap <kbd>F</kbd> leave it</small></div>
+<div id="shift" class="sign" hidden role="dialog" aria-labelledby="shift-title"><p><b id="shift-title"></b><span id="shift-dots"></span></p><strong id="shift-task"></strong><div id="shift-bar"><i id="shift-gap"></i><u id="shift-level"></u><u id="shift-mark"></u><span id="shift-keys"></span></div><small><span id="shift-help"></span><span><kbd id="shift-leave">F</kbd> leave without pay</span></small></div>
+<div id="fade"></div>
 <div id="toast" role="status"></div>
 <main id="menu">
   <section id="home">
     <header class="sign big"><h1>Northshore Drive</h1><p>Bothell <span>on foot and by car</span></p></header>
     <div class="cols">
-      <div><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div></div>
+      <div><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div><button id="again" type="button" hidden>Start the campaign over</button></div>
       <div><h2>Mode</h2><div class="seg" id="mode" role="radiogroup" aria-label="Game mode"></div><p id="modenote"></p>
         <h2>You</h2><div class="rows" id="outfits" role="radiogroup" aria-label="Outfit"></div><div class="dots" id="skins" role="radiogroup" aria-label="Skin tone"></div><div class="seg three" id="hairs" role="radiogroup" aria-label="Hair"></div></div>
       <div><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
@@ -50,6 +53,7 @@
 <section id="goto" hidden role="dialog" aria-label="Go to an address"><div class="card"><header class="sign"><h2>Go to an address</h2></header>
   <input id="addr" type="search" placeholder="18115 Campus Way NE" aria-label="Address" autocomplete="off" spellcheck="false" aria-controls="addrs"><div id="addrs" role="listbox" aria-label="Matching addresses"></div><p id="addrnote" role="status"></p>
   <div class="acts"><button id="walkthere" class="main" disabled>Walk from there</button><button id="drivethere" class="side" disabled>Drive from there</button><button id="closegoto" class="side">Close</button></div></div></section>
+<section id="jobs" hidden role="dialog" aria-label="Work and places"><div class="card"><header class="sign"><h2>Work and places</h2></header><p id="jobs-sum"></p><div id="jobs-run" hidden><span></span><button id="jobs-drop" type="button">Give it up</button></div><div id="jobs-list"></div><div class="acts"><button id="jobs-close" class="side" type="button">Close</button></div></div></section>
 <section id="map" hidden>
   <canvas></canvas>
   <aside><div class="find"><input id="q" type="search" placeholder="Search addresses, streets, places" aria-label="Search addresses, streets and places" autocomplete="off"></div><div id="results"></div></aside>

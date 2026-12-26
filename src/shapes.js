@@ -5,6 +5,7 @@ export const tint = (g, hex, shade) => { g = g.index ? g.toNonIndexed() : g; g.d
 export const merge = (l) => mergeGeometries(l);
 const at = (g, x, y, z) => g.translate(x, y, z);
 const jitter = (g, k) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = 1 + k * Math.sin(x * 31 + y * 17 + z * 23); p.setXYZ(i, x * r, y, z * r); } g.computeVertexNormals(); return g; };
+// Winter trees: firs keep their needles, broadleaf trees stand bare.
 // Unit-height trees; instances scale them. Normals point out from the crown, which shades like foliage.
 const crown = (g, y, k = 1) => { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), v = (p.getY(i) - y) * k, z = p.getZ(i), l = Math.hypot(x, v, z) || 1; n.setXYZ(i, x / l, v / l, z / l); } return g; };
 const trunk = (r, h, c) => tint(at(new THREE.CylinderGeometry(r * 0.6, r, h, 6, 1, true), 0, h / 2 - 0.02, 0), c);
@@ -39,10 +40,24 @@ function leafy(col, blobs, cards, foot, thick) {
   }
   const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', colr], ['leaf', leaf]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); if (!foot) return g; const w = trunk(thick, foot, '#7a6c5e'); w.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(w.attributes.position.count * 3), 3)); return merge([w, g]);
 }
-const MAPLE = [[0, 0.82, 0.02, 0.18], [0.13, 0.72, 0.1, 0.18], [-0.14, 0.73, -0.06, 0.18], [0.03, 0.68, -0.17, 0.17], [0.22, 0.55, -0.04, 0.17], [-0.21, 0.56, 0.08, 0.17], [-0.02, 0.56, 0.21, 0.17], [-0.09, 0.5, -0.2, 0.15], [0.14, 0.47, 0.13, 0.14], [0, 0.58, 0, 0.2]], BUSH = [[0, 0.5, 0, 0.36], [0.26, 0.34, 0.12, 0.28], [-0.24, 0.36, -0.14, 0.3], [0.04, 0.32, -0.28, 0.26], [-0.08, 0.3, 0.27, 0.26]];
+/** A leafless broadleaf tree: trunk, forking limbs, and cards of fine twigs along them. */
+function bare(col, seed) {
+  const pos = [], nor = [], colr = [], leaf = [], c = new THREE.Color(col), rnd = (k) => { const s = Math.sin(k * 57.3 + seed * 7.1) * 43758.5453; return s - Math.floor(s); }, V = (...v) => new THREE.Vector3(...v);
+  const vert = (p, n, k, l) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); colr.push(c.r * k, c.g * k, c.b * k); leaf.push(...l); };
+  const limb = (a, b, r0, r1, seg) => { const d = b.clone().sub(a).normalize(), u = V(0, 1, 0).cross(d).lengthSq() < 0.01 ? V(1, 0, 0) : V(0, 1, 0).cross(d).normalize(), v = d.clone().cross(u), P = (j, o, r) => { const t = (j / seg) * 6.283, n = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t)); return [o.clone().addScaledVector(n, r), n]; }; for (let j = 0; j < seg; j++) { const [p, n] = P(j, a, r0), [q, m] = P(j + 1, a, r0), [s, o] = P(j + 1, b, r1), [t, w] = P(j, b, r1); for (const [x, y] of [[p, n], [q, m], [s, o], [p, n], [s, o], [t, w]]) vert(x, y, 1, [0, 0, 0]); } };
+  const card = (at, dir, l, h, id) => { const d = dir.clone().normalize(), s = V(rnd(id) - 0.5, rnd(id + 1) - 0.5, rnd(id + 2) - 0.5).cross(d).normalize(), n = V(at.x, 0.35, at.z).normalize(), q = [[0, -1], [1, -1], [1, 1], [0, 1]]; for (const j of [0, 1, 2, 0, 2, 3]) { const [e, f] = q[j]; vert(at.clone().addScaledVector(d, e * l).addScaledVector(s, f * h), n, 0.85 + 0.25 * at.y, [e * 2 - 1, f, 200 + (id % 50)]); } };
+  limb(V(0, -0.02, 0), V(0.008, 0.36, 0), 0.02, 0.0135, 5); limb(V(0.008, 0.36, 0), V(-0.01, 0.74, 0.012), 0.0135, 0.005, 4); let id = 1;
+  for (let i = 0; i < 8; i++) { const t = i / 8, a = i * 2.4 + rnd(i), y = 0.24 + t * 0.34, up = 0.5 + t * 0.75, L = 0.3 - t * 0.07, from = V(0, y, 0), mid = V(Math.sin(a) * L * 0.6, y + L * up * 0.62, Math.cos(a) * L * 0.6), end = V(Math.sin(a + 0.25) * L * 0.95, y + L * up * 1.35, Math.cos(a + 0.25) * L * 0.95); limb(from, mid, 0.0085, 0.0055, 3); limb(mid, end, 0.0055, 0.0025, 3);
+    for (let k = 0; k < 6; k++, id += 3) { const u = 0.3 + (k / 6) * 0.7, p = u < 0.5 ? from.clone().lerp(mid, u * 2) : mid.clone().lerp(end, u * 2 - 1), dir = V(Math.sin(a + (rnd(id + 5) - 0.5) * 2.6), 0.35 + rnd(id + 6) * 0.9, Math.cos(a + (rnd(id + 5) - 0.5) * 2.6)); card(p, dir, 0.17 + 0.05 * rnd(id + 7), 0.075 + 0.02 * rnd(id + 8), id); } }
+  for (let k = 0; k < 6; k++, id += 3) card(V(-0.008, 0.6 + k * 0.03, 0.01), V(rnd(id) - 0.5, 1.1, rnd(id + 4) - 0.5), 0.22, 0.09, id);
+  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', colr], ['leaf', leaf]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); return g;
+}
+/** The same tree from afar: its outline on three crossed cards. */
+function bareFar(col) { const pos = [], nor = [], colr = [], leaf = [], c = new THREE.Color(col); for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3, x = Math.cos(a) * 0.38, z = Math.sin(a) * 0.38; for (const [e, f] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { pos.push(x * e, f, z * e); nor.push(x * e * 1.6, 0.5, z * e * 1.6); colr.push(c.r, c.g, c.b); leaf.push(e, f * 2 - 1, 300); } } const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', colr], ['leaf', leaf]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); return g; }
+const BUSH = [[0, 0.5, 0, 0.36], [0.26, 0.34, 0.12, 0.28], [-0.24, 0.36, -0.14, 0.3], [0.04, 0.32, -0.28, 0.26], [-0.08, 0.3, 0.27, 0.26]];
 export const treeShapes = () => ({
-  near: [fir('#4c6a49', 13, 0.17, 8, 0.13, 0.3, 1), fir('#5b7a4d', 11, 0.2, 8, 0.05, 0.55, 4), leafy('#6a8249', MAPLE, 105, 0.62, 0.022), leafy('#60753f', BUSH, 52, 0, 0)],
-  far: [conifer('#41603f', 3, 0.17, 6, 0.1, 1), conifer('#4d6c42', 3, 0.2, 6, 0.05, 4), broad('#728f4e', [[0, 0.62, 0, 0.4]], 0), broad('#64803f', [[0, 0.4, 0, 0.62]], 0, 0)],
+  near: [fir('#4c6a49', 13, 0.17, 8, 0.13, 0.3, 1), fir('#5b7a4d', 11, 0.2, 8, 0.05, 0.55, 4), bare('#5f544a', 3), leafy('#60753f', BUSH, 52, 0, 0)],
+  far: [conifer('#41603f', 3, 0.17, 6, 0.1, 1), conifer('#4d6c42', 3, 0.2, 6, 0.05, 4), bareFar('#5f544a'), broad('#64803f', [[0, 0.4, 0, 0.62]], 0, 0)],
 });
 const box = (w, h, d, x, y, z, c) => tint(at(new THREE.BoxGeometry(w, h, d), x, y, z), c);
 const cyl = (r, h, x, y, z, c, s = 8) => tint(at(new THREE.CylinderGeometry(r, r, h, s), x, y, z), c);

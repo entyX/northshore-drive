@@ -25,12 +25,14 @@ You start on foot on campus. Walk up to a car and get in, or take one from the *
 | E | Get in, or hold to try a parked car | Gear up, with manual gears on |
 | Q | | Gear down, with manual gears on |
 | F | Leave a lock | Get out, once stopped |
+| P | Punch | |
 | R | Back to a clear spot | Back to the road |
 | L / H | | Lights / horn |
 
 | Key | Anywhere |
 | --- | --- |
-| N | Go to an address |
+| N | Go to an address (not in the campaign) |
+| J | Work and places, in the campaign |
 | M | Map, search, routes |
 | C | Camera |
 | G / V / T | Graphics quality / visual style / time and weather |
@@ -43,7 +45,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 - There are 23 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
 - Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
-- Garage figures are measured from the driving model. Freeplay and Driving each have their own progress, saved in your browser. **Saved game** in the menu exports it to a file and imports it again.
+- Garage figures are measured from the driving model. Each mode has its own progress, saved in your browser. **Saved game** in the menu exports it to a file and imports it again.
 
 ## Modes, laws and police
 
@@ -51,6 +53,17 @@ Choose the mode in the menu.
 
 - **Freeplay:** no traffic laws. Slides earn drift points.
 - **Driving:** speeding, red lights, stop signs, crashes and taking cars count when an officer sees them or someone reports them. Stars go from 0 to 5. At one star, pull over for a ticket. Lose the patrol cars and the stars fade. If you are caught, you lose any car that is not yours and start again on foot.
+
+- **Campaign:** start on foot at Cascadia College with no money, job, home or car.
+  - Walk into a ring marked **$** and press **E** to work a shift: stop the marker in the yellow, fill to the line, or press the letters in order. Good work pays more. The same place has no hours three times in a row.
+  - Carry bags on foot, then buy a car at the used car lot and deliver food, parcels and building supplies to real addresses. Being quick and careful earns a tip; a truck earns more on building supplies.
+  - Move into The Edition to open better jobs. Rent is due after every six jobs. Resting at home moves the day on and gives every place hours again.
+  - Money and the current goal are at the top right. **J** lists all work and shows the way. After the last goal you carry on freely, with better cars to save for.
+  - There are no free cars, no taking parked cars, and no jumping across the map. Shops are real places on the map; the jobs, wages and prices are made up.
+
+## Winter
+
+Light snow always lies on the ground. Every five minutes the weather may change: dry a little over half the time, snowfall about four times in ten, and a blizzard about once in twenty. Snow makes roads and shoes a little slippery. Homes, shops, lamp posts and the big trees on campus and Main Street have lights, and some yards have snowmen, deer and gifts. **Fine tuning** in the menu can fix the snowfall and turn the lights off.
 
 ## Go to an address
 
@@ -69,6 +82,9 @@ In the menu, choose **Host a game** and send the invite link or the 6-character 
 - Real, from OpenStreetMap: building footprints, roads, lanes, speed limits, signals, paths, parking, water, parks and place names.
 - Real, from public elevation data: the hills.
 - Real, measured from public laser scans and aerial photos south of about NE 205th St: building heights, roof shapes, tree positions and heights. Roof and ground colours come from the photos everywhere.
+- Real, from OpenStreetMap, aerial photos and published descriptions: benches, courts, fences, planters, canopies and planting at Cascadia College / UW Bothell and North Creek High School. The kind of each object and where the large ones stand are real; small ones such as shrubs, bins and some benches are placed by eye.
+- Real, from OpenStreetMap, across the rest of the city: about 370 fences, 75 walls, the hedges, flagpoles, post boxes, litter bins and charging points, and where playgrounds, courts and sports fields are. Only about 90 fire hydrants and 20 street cabinets are mapped.
+- Placed by rule across the rest of the city, to look right rather than to match each spot: power poles and wires, nearly all hydrants and street cabinets, yard fences, shrubs, mailboxes, wheelie bins, sheds, trampolines, garden tables and trolley shelters, and the equipment on playgrounds, courts and fields. The rules follow the real homes, roads, parking lots and fields, and keep everything off roads and paths.
 - Estimated: heights of buildings that have no height in OpenStreetMap (most of them, including the campus storeys), facades, colours, yard trees, some street lamps, and bridge heights.
 
 ## Updating the map
@@ -78,9 +94,13 @@ npm run map:fetch   # download fresh source data
 npm run map:build   # rebuild public/data (a few seconds)
 npm run photo:fetch # download aerial photos (21 MB) and laser scans (2 GB, reduced as they arrive)
 npm run measure     # building heights, roofs, trees and ground colour; run after every map:build
+npm run life:build  # benches, tables and crows
+npm run site:build  # campus objects and the city-wide layer; run last, after the three above
 npm run addresses:build   # rebuild the address list; add -- --fetch to download it again
 npm test            # map and driving checks
 ```
+
+`site:build` writes `site.json.gz` (the two campuses) and `city.json.gz` (everywhere else). The first run downloads the mapped objects from OpenStreetMap to `data/raw/city-things.json`; delete that file to fetch them again.
 
 To cover a different area, change `BBOX` in `scripts/area.mjs`.
 
@@ -101,11 +121,19 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/bodies.js`, `src/fleet.js`, `src/damage.js`, `src/crowd.js` car shapes, the larger fleet, dents, drawing many cars at once
 - `src/cars.js`, `src/garage.js`, `src/theft.js`, `src/interact.js` which cars exist, the garage, opening parked cars
 - `src/address.js`, `src/arrive.js`, `src/travel.js` address search, safe places to arrive, when travel is allowed
+- `scripts/sites.mjs`, `scripts/build-site.mjs`, `src/site.js`, `src/kit.js` objects and planting on the two detailed campuses
+- `scripts/city-things.mjs` the city-wide layer: fences, shrubs, mailboxes, poles, playgrounds and sports fields, drawn by `src/site.js`
+- `src/weather.js`, `src/winter.js`, `src/lit.js` snow, blizzards, lights and decorations
+- `src/career.js`, `src/shift.js`, `src/campaign.js` campaign rules, shifts, and jobs in the world
+- `src/punch.js` the punch
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
+
+`node tests/play.mjs <address>` plays Freeplay and Driving, and `node tests/campaign-play.mjs` plays the start of the campaign in Chrome while `npm run dev` is running.
 
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Laser scans: USGS 3D Elevation Program. Aerial photos: USDA, USGS The National Map: Orthoimagery. Typeface: Overpass (OFL). Multiplayer connections: PeerJS (MIT). Car makes, models and figures are real and written as plain text; the body shapes are our own. Not affiliated with or endorsed by any vehicle maker or public agency. This project is not affiliated with UW Bothell, Cascadia College or any school shown.
 - Campus building materials: descriptions in [UW Magazine](https://magazine.washington.edu/feature/uw-bothell-has-a-place-to-call-home) (brown brick, sloping roofs on struts, wire mesh on the garages) and by [Mithun](https://mithun.com/2025/06/24/converging-pathways/) (Innovation Hall). Shapes and heights are measured from lidar, not copied from drawings.
+- North Creek High School grounds: descriptions by [Osborn Consulting](https://osbornconsulting.com/project/northcreek-high-school/), [Dykeman](https://www.dykeman.net/projects/north-creek-high-school), [Mutual Materials](https://www.mutualmaterials.com/projects/north-creek-high-school/) and [Cornerstone](https://cornerstonegci.com/projects/north-creek-high-school). Shapes are our own.

@@ -2,6 +2,8 @@
 import { Lock, Alarms } from './theft.js';
 import { title } from './cars.js';
 const HOLD = 0.6;
+/** In the campaign only cars you have bought can be used. */
+const mine = (v, slot) => !!v && !v.locked && !v.stolen && slot.owned.includes(v.spec.id);
 export class Interact {
   constructor({ player, fleet, events, sound, save, toast, el }) { Object.assign(this, { player, fleet, events, save, toast }); this.lock = new Lock(el); this.alarms = new Alarms(sound); this.hold = 0; this.held = false; this.target = null; this.still = 0; }
   get busy() { return this.lock.on; }
@@ -17,7 +19,7 @@ export class Interact {
   begin(t) { const v = t.v || this.fleet.wake(t.s), P = this.player; this.up(); this.lock.start(v, (result) => { if (result === 'open') { v.locked = false; v.stolen = true; this.events.emit('theft', { car: v, tier: v.tier, x: v.sim.x, z: v.sim.z, mode: this.save.mode }); P.enter(v); } else if (result === 'failed') { this.alarms.ring(v); this.toast('That set off the alarm'); this.events.emit('alarm', { car: v, tier: v.tier, x: v.sim.x, z: v.sim.z, mode: this.save.mode }); } }); }
   update(dt, live) {
     const P = this.player, W = P.walker, at = P.body; this.alarms.update(dt, this.fleet, at.x, at.z, live); if (!live) return;
-    this.target = P.walking && !W.air ? this.fleet.closest(W.x, W.z, W.y, W.h) : null; if (this.lock.on) { this.lock.update(dt); return; } const t = this.target, shut = t && (!t.v || (t.v.locked && t.v.alarm <= 0)); if (this.held && shut) { this.hold += dt; if (this.hold >= HOLD) this.begin(t); } else this.hold = 0;
+    this.target = P.walking && !W.air ? this.fleet.closest(W.x, W.z, W.y, W.h) : null; if (this.target && this.save.mode === 'campaign' && !mine(this.target.v, this.save.slot)) this.target = null; if (this.lock.on) { this.lock.update(dt); return; } const t = this.target, shut = t && (!t.v || (t.v.locked && t.v.alarm <= 0)); if (this.held && shut) { this.hold += dt; if (this.hold >= HOLD) this.begin(t); } else this.hold = 0;
     if (P.driving) this.deliver(dt, P.car);
   }
   /** Stop a taken car in a garage bay and it is yours. */

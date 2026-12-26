@@ -1,6 +1,7 @@
 // Plays the game through the real UI. Needs a running server: node tests/play.mjs <url> <outdir>
+import { mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-const [url, out] = process.argv.slice(2), ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
+const [url = 'http://localhost:5173/', out = join(tmpdir(), 'northshore-play')] = process.argv.slice(2); mkdirSync(out, { recursive: true }); const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1440, height: 810 } }), errs = [];
 p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pageerror', (e) => errs.push(e.message)); p.on('requestfailed', (r) => errs.push(`failed ${r.url()}`)); const ext = new Set(); p.on('request', (r) => { const h = new URL(r.url()); if (/^http/.test(h.protocol) && h.hostname !== new URL(url).hostname) ext.add(h.hostname); });
 const num = async (s) => parseInt(await p.textContent(s)), text = (s) => p.textContent(s), shot = (n) => p.screenshot({ path: `${out}/${n}.png` }), wait = (ms) => p.waitForTimeout(ms), hold = async (k, ms) => { await p.keyboard.down(k); await wait(ms); await p.keyboard.up(k); }, ready = () => p.waitForFunction(() => /^(Start|Keep going)$/.test(document.querySelector('#go').textContent), null, { timeout: 30000 });

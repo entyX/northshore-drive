@@ -32,7 +32,7 @@ export class People {
     if (!this.todo) return; const w = this.w; for (let n = this.pool.length ? 60 : 1e9; n > 0 && this.todo.length; n--) { const i = this.todo.pop(), p = w.edges[i][9], m = Math.floor(p.length / 4) * 2, d = Math.hypot(p[m] / 10 - x, p[m + 1] / 10 - z); if (d > RANGE + 30) continue; let l = 0; for (let k = 2; k < p.length; k += 2) l += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]) / 1000; const v = l * this.net.density(i, this.time) * (w.edges[i][2] === 14 ? 0.15 : 1); this.sum += v; this.next.push([v, i]); }
     if (!this.todo.length) { this.todo = null; this.pool = this.next; this.total = this.sum; this.wanted = Math.min(this.max, Math.round(this.sum * this.scale)); }
   }
-  add(o) { const r = this.random, p = { id: ++this.id, x: 0, y: 0, z: 0, h: 0, v: 0, vx: 0, vz: 0, kind: 'walk', I: null, d: 1, s: 0, side: 0, shift: 0, dodge: 0, road: false, to: null, cross: null, wait: 0, flee: 0, fx: 0, fz: 0, hop: 0, vy: 0, watch: 0, rest: 0, stuck: 0, phase: r(), look: 0, act: 0, move: 0, run: 0, tag: Math.floor(r() * 1e6), ...o }; this.list.push(p); return p; }
+  add(o) { const r = this.random, p = { id: ++this.id, x: 0, y: 0, z: 0, h: 0, v: 0, vx: 0, vz: 0, kind: 'walk', I: null, d: 1, s: 0, side: 0, shift: 0, dodge: 0, road: false, to: null, cross: null, wait: 0, flee: 0, fx: 0, fz: 0, hop: 0, vy: 0, watch: 0, scare: 0, rest: 0, stuck: 0, phase: r(), look: 0, act: 0, move: 0, run: 0, tag: Math.floor(r() * 1e6), ...o }; this.list.push(p); return p; }
   /** Out of the viewer's sight, or too far away to notice. */
   unseen(x, z, eye) { const dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return d > 125 || d > 18 && (dx * Math.sin(eye.h) + dz * Math.cos(eye.h)) / d < 0.35; }
   spawn(eye, first) {
@@ -87,7 +87,7 @@ export class People {
     if (p.flee > 0) { p.flee -= dt; const x = p.x + p.fx * dt, z = p.z + p.fz * dt; if (!this.ground.hit(x, z, 0.2, p.y)) { p.x = x; p.z = z; } p.v = Math.hypot(p.fx, p.fz); if (p.from) this.turn(p, Math.atan2(p.fx, p.fz), dt * 9); this.stand(p, dt); return; }
     if (p.watch > 0) { p.watch -= dt; p.v = Math.max(0, p.v - 9 * dt); if (p.from) { this.turn(p, Math.atan2(p.from.x - p.x, p.from.z - p.z), dt * 6); } this.stand(p, dt); return; }
     if (p.kind === 'sit' || p.kind === 'stand') { p.v = 0; if ((p.rest -= dt) < 0) this.leave(p); else if (foot && p.kind === 'stand' && Math.hypot(foot.x - p.x, foot.z - p.z) < 0.6) this.aside(p, foot); this.gaze(p, foot, dt); this.stand(p, dt); return; }
-    const bike = p.kind === 'bike'; let want = p.pace, r = this.ahead(p); if (p.cross && (!r || r[0] !== p.cross) && this.over(p)) p.cross = null;
+    const bike = p.kind === 'bike'; if (p.scare > 0) p.scare -= dt; let want = p.scare > 0 && !bike ? Math.max(p.pace, 3.3) : p.pace, r = this.ahead(p); if (p.cross && (!r || r[0] !== p.cross) && this.over(p)) p.cross = null;
     if (r && r[0] !== p.cross) { const [c, m] = r, stop = bike ? 1.1 : 0.5; if (m < stop + (bike ? 7 : 1.2)) { const need = (c.len + Math.max(0, m)) / (bike ? 3.5 : Math.max(1.3, p.pace) * 1.1); if (this.safe(c, need, p.road || p.wait > 6)) { p.cross = c; p.wait = 0; } else { p.ask = c; want = m < stop ? 0 : Math.min(want, 0.35 + (m - stop) * (bike ? 0.7 : 1.4)); if (m < stop + 0.4) { p.wait += dt; if (p.wait > WAITS && !bike) { this.about(p); p.wait = 0; } } } } }
     if (p.cross) want = bike ? Math.max(3.4, want * 0.8) : Math.max(1.35, want * 1.12);
     if ((this.tick + p.id) % 5 === 0) this.room(p, foot, bike); if (p.hold > 0) { p.hold -= dt; want = Math.min(want, bike ? 1.6 : 0.5); }
@@ -116,6 +116,13 @@ export class People {
     }
     p.dodge += clamp(to - p.dodge, -0.25, 0.25);
   }
+  /** Someone is pushed by the player: they stumble back, look round, and hurry off the other way. People close by do the same. */
+  shove(p, dx, dz, by) {
+    const from = { x: by.x, z: by.z }; this.leave(p); p.fx = dx * 2.9; p.fz = dz * 2.9; p.flee = 0.34; p.watch = 0.7; p.scare = 9; p.from = from; p.vy = 1.1; p.hop = 0.001; this.away(p, by); p.with = null;
+    for (const q of this.list) { if (q === p || q.kind === 'bike' || Math.hypot(q.x - by.x, q.z - by.z) > 8 || Math.abs(q.y - by.y) > 3) continue; if (q.with === p) q.with = null; if (q.kind !== 'walk') this.leave(q); q.watch = 0.9 + this.random() * 0.8; q.scare = 5; q.from = from; this.away(q, by); }
+  }
+  /** Turn round if their way leads past `by`. */
+  away(p, by) { if (!p.I || p.cross) return; const q = this.net.at(p.I, p.d, p.s, 0, this.q); if ((by.x - p.x) * Math.sin(q[2]) + (by.z - p.z) * Math.cos(q[2]) > 0) this.about(p); }
   aside(p, foot) { const dx = p.x - foot.x, dz = p.z - foot.z, d = Math.hypot(dx, dz) || 0.01, m = 0.62 - d; if (m <= 0) return; const x = p.x + (dx / d) * m, z = p.z + (dz / d) * m; if (!this.ground.hit(x, z, 0.2, p.y)) { p.x = x; p.z = z; } }
 
   /**

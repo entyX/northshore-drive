@@ -16,7 +16,7 @@ const LAND = { residential: '#66803f', commercial: '#7d8567', industrial: '#8586
 
 function buildIndex() {
   C = w.chunk;
-  const at = (cx, cz) => { const k = cx * 4096 + cz; let c = chunks.get(k); if (!c) chunks.set(k, (c = { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [], ap: [] })); return c; };
+  const at = (cx, cz) => { const k = cx * 4096 + cz; let c = chunks.get(k); if (!c) chunks.set(k, (c = { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [], ap: [], sa: [] })); return c; };
   const box = (p, m, f, tag) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
     for (let x = Math.floor((Math.max(a / 10, w.x0) - m) / C); x <= Math.floor((Math.min(c / 10, w.x0 + w.w) + m) / C); x++) for (let z = Math.floor((Math.max(b / 10, w.z0) - m) / C); z <= Math.floor((Math.min(d / 10, w.z0 + w.h) + m) / C); z++) at(x, z)[f].push(tag); };
   w.areas.forEach((a, i) => box(a[1], 2, 'a', i)); w.edges.forEach((e, i) => box(e[9], 14, 'e', i)); w.streams.forEach((s, i) => box(s[1], 6, 'w', i));
@@ -27,7 +27,7 @@ function buildIndex() {
   w.ctl = new Map(); for (const c of w.control) if (c[2] < 4) (w.ctl.get(c[0]) || w.ctl.set(c[0], []).get(c[0])).push(c);
   w.stalls.forEach((s) => box([s[0], s[1]], 4, 'st', s));
   const T = w.treeBytes; for (let i = 0; i < T.length; i += 5) { const x = w.x0 + (T[i] | (T[i + 1] << 8)) / 4, z = w.z0 + (T[i + 2] | (T[i + 3] << 8)) / 4; at(Math.floor(x / C), Math.floor(z / C)).t.push(x, z, T[i + 4]); }
-  prepareRoads(w); prepare(w); for (const p of aprons()) box(p, 1, 'ap', p);
+  prepareRoads(w); prepare(w); for (const p of aprons()) box(p, 1, 'ap', p); for (const s of w.sites || []) for (const a of s.areas) box(a[1], 1, 'sa', a);
 }
 
 // ------------------------------------------------------------ growable mesh
@@ -55,10 +55,12 @@ function path(g, p) { g.moveTo(p[0] / 10, p[1] / 10); for (let i = 2; i < p.leng
 const NATURAL = new Set(['residential', 'commercial', 'industrial', 'school', 'farm', 'park', 'golf', 'grass', 'scrub', 'wetland', 'wood', 'garden', 'sand', 'dirt']); // shown by the photo instead
 function paint(g, src, detail) {
   g.lineJoin = 'round'; g.lineCap = 'round'; g.imageSmoothingQuality = 'high'; if (photo) g.drawImage(photo, w.x0, w.z0, w.w, w.h);
+  const own = src.sa || [], broad = own.filter((a) => wide(a)); if (photo && broad.length) groundsOf(g, broad, detail);
   for (const i of src.a) {
     const a = w.areas[i], k = w.kinds[a[0]]; if (photo && NATURAL.has(k)) continue; g.fillStyle = LAND[k]; g.beginPath(); for (let r = 1; r < a.length; r++) { path(g, a[r]); g.closePath(); } g.fill('evenodd');
     if (detail && (k === 'pitch' || k === 'court')) fieldLines(g, a[1], k);
   }
+  if (own.length) groundsOf(g, own.filter((a) => !wide(a)), detail);
   g.strokeStyle = LAND.water; for (const i of src.w) { const s = w.streams[i]; g.lineWidth = (s[0] / 10) * 2; g.beginPath(); path(g, s[1]); g.stroke(); }
   const layer = (test, col, add = 0) => { const by = new Map(); for (const i of src.e) { const e = w.edges[i]; if (e[8] & 1 || !test(e)) continue; if (!by.has(e[6])) by.set(e[6], []); by.get(e[6]).push(e[9]); } g.strokeStyle = col; for (const [hw, l] of by) { g.lineWidth = hw / 5 + add; g.beginPath(); for (const p of l) path(g, p); g.stroke(); } };
   if (src.ap?.length) { g.fillStyle = '#aaa6a0'; g.beginPath(); for (const p of src.ap) { path(g, p); g.closePath(); } g.fill('nonzero'); } // paving in front of shops
@@ -66,6 +68,19 @@ function paint(g, src, detail) {
   layer((e) => e[2] === 10 || e[2] === 13, '#a9a69c'); layer((e) => e[2] === 12, '#5b5c5e'); layer((e) => e[2] === 15, '#6b6258', 1.6);
   layer((e) => e[2] === 6 || e[2] === 7, '#5a5b5e'); layer((e) => e[2] <= 5, '#4b4c50');
   if (detail) { g.strokeStyle = '#d9d8d0'; g.lineWidth = 0.13; g.lineCap = 'butt'; g.beginPath(); for (const s of src.st) { const a = s[2] / 100, x = s[0] / 10, z = s[1] / 10, fx = Math.sin(a), fz = Math.cos(a); for (const d of [-1.37, 1.37]) { g.moveTo(x + fz * d - fx * 2.5, z - fx * d - fz * 2.5); g.lineTo(x + fz * d + fx * 2.5, z - fx * d + fz * 2.5); } } g.stroke(); }
+}
+// Campus grounds from site.json: lawns, beds, paving and courts, over the photo and under the paths.
+const GROUNDS = { lawn: '#6d8c45', meadow: '#7b8150', grove: '#54522f', bed: '#5b4634', hedge: '#4f5a34', rain: '#6f7347', wet: '#59603a', plaza: '#b1ada3', asphalt: '#5d5e60', rubber: '#8d4c42', courtgreen: '#4f8a55', tennis: '#5a4f96' };
+/** Lawns and woods over 100 m across lie under the mapped pitches and car parks; smaller beds and paving lie on top. */
+const wide = ([k, p]) => { if (!/lawn|meadow|wet|grove/.test(k)) return false; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); c = Math.min(c, p[i + 1]); d = Math.max(d, p[i + 1]); } return Math.max(b - a, d - c) > 1000; };
+function groundsOf(g, list, detail) {
+  for (const [k, p] of list) {
+    g.fillStyle = GROUNDS[k] || GROUNDS.lawn; g.beginPath(); path(g, p); g.closePath(); g.fill(); if (!detail) continue;
+    if (k === 'plaza') { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i] / 10); x1 = Math.max(x1, p[i] / 10); z0 = Math.min(z0, p[i + 1] / 10); z1 = Math.max(z1, p[i + 1] / 10); } // slabs in two greys, with joints between them
+      g.save(); g.clip(); g.fillStyle = '#a39f96'; for (let x = Math.floor(x0 / 6) * 6; x < x1; x += 6) for (let z = Math.floor(z0 / 6) * 6; z < z1; z += 6) if ((x / 6 + z / 6) & 1) g.fillRect(x, z, 6, 6); g.strokeStyle = '#8b887f'; g.lineWidth = 0.07; g.beginPath(); for (let x = Math.floor(x0 / 2) * 2; x < x1; x += 2) { g.moveTo(x, z0); g.lineTo(x, z1); } for (let z = Math.floor(z0 / 2) * 2; z < z1; z += 2) { g.moveTo(x0, z); g.lineTo(x1, z); } g.stroke(); g.restore(); }
+    else if (k === 'bed' || k === 'rain') { g.strokeStyle = k === 'bed' ? '#8f8c84' : '#8a8577'; g.lineWidth = k === 'bed' ? 0.16 : 0.4; g.stroke(); }
+    else if (k === 'tennis') { const x0 = p[0] / 10, z0 = p[1] / 10, x1 = p[4] / 10, z1 = p[5] / 10, m = (z0 + z1) / 2; g.strokeStyle = '#eceee8'; g.lineWidth = 0.09; g.strokeRect(x0, z0, x1 - x0, z1 - z0); g.beginPath(); for (const x of [x0 + 1.37, x1 - 1.37]) { g.moveTo(x, z0); g.lineTo(x, z1); } for (const z of [m - 6.4, m + 6.4]) { g.moveTo(x0 + 1.37, z); g.lineTo(x1 - 1.37, z); } g.moveTo((x0 + x1) / 2, m - 6.4); g.lineTo((x0 + x1) / 2, m + 6.4); g.stroke(); }
+  }
 }
 function fieldLines(g, r, k) {
   let best = 0, a = 0, x = 0, z = 0; const n = r.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = (r[2 * j] - r[2 * i]) / 10, dz = (r[2 * j + 1] - r[2 * i + 1]) / 10, l = Math.hypot(dx, dz); x += r[2 * i] / 10 / n; z += r[2 * i + 1] / 10 / n; if (l > best) { best = l; a = Math.atan2(dz, dx); } }
@@ -84,8 +99,8 @@ const tri = (B, a, b, c, col, style, ext) => { const ux = b[0] - a[0], uy = b[1]
 const slab = (B, a, b, c, d, col, style, ext) => { tri(B, a, b, c, col, style, ext); tri(B, a, c, d, col, style, ext); };
 const wall = (B, ax, az, bx, bz, y0, y1, base, col, style, ext) => { const l = Math.hypot(bx - ax, bz - az); if (l < 0.05) return; const n = [(bz - az) / l, 0, -(bx - ax) / l]; quad(B, [ax, y0, az], [ax, y1, az], [bx, y1, bz], [bx, y0, bz], n, col, [0, y0 - base, l, style, 0, y1 - base, l, style, l, y1 - base, l, style, l, y0 - base, l, style], ext); };
 function box(B, x, z, a, sx, sz, y0, y1, col, style, ext) { const c = Math.cos(a), s = Math.sin(a), P = [[-sx, -sz], [sx, -sz], [sx, sz], [-sx, sz]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]); for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; wall(B, p[0], p[1], q[0], q[1], y0, y1, y0, col, style, ext); } slab(B, [P[0][0], y1, P[0][1]], [P[3][0], y1, P[3][1]], [P[2][0], y1, P[2][1]], [P[1][0], y1, P[1][1]], col, style, ext); }
-function buildings(cx, cz, src, detail, signs) {
-  const B = new Geo(['color', 'bd', 'be']), T = new Geo(['color', 'bd', 'be']), size = { color: 3, bd: 4, be: 2 }; if (detail) near(B, T, src.b, cx * C, cz * C, signs); else far(B, src.b, cx * C, cz * C);
+function buildings(cx, cz, src, detail, signs, eaves) {
+  const B = new Geo(['color', 'bd', 'be']), T = new Geo(['color', 'bd', 'be']), size = { color: 3, bd: 4, be: 2 }; if (detail) near(B, T, src.b, cx * C, cz * C, signs, eaves); else far(B, src.b, cx * C, cz * C);
   bridges(B, cx, cz, src); return [B, T].map((g) => g.count ? g.out(size) : null);
 }
 function bridges(B, cx, cz, src) {
@@ -143,8 +158,8 @@ self.onmessage = async ({ data: q }) => {
     g.fillStyle = '#9a958b'; let n = 0; g.beginPath(); for (const b of w.buildings) { path(g, b[6]); g.closePath(); if (++n % 300 === 0) { g.fill(); g.beginPath(); } } g.fill(); // small batches: one huge path takes seconds
     const t = c.transferToImageBitmap(); postMessage({ id: q.id, tex: t }, [t]); return;
   }
-  const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [], ap: [] }, out = { id: q.id };
-  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(Geo, q.cx, q.cz, C, src.e); out.props = props(q.cx, q.cz, src); out.shops = []; [out.shells, out.parts] = buildings(q.cx, q.cz, src, true, out.shops); }
+  const src = chunks.get(q.cx * 4096 + q.cz) || { a: [], e: [], b: [], t: [], st: [], l: [], s: [], bus: [], bl: [], pl: [], w: [], ap: [], sa: [] }, out = { id: q.id };
+  if (q.near) { out.terrain = terrainMesh(q.cx, q.cz, 1); out.tex = texture(q.cx, q.cz, src, q.res, true); out.roads = roads(Geo, q.cx, q.cz, C, src.e); out.props = props(q.cx, q.cz, src); out.shops = []; out.eaves = []; [out.shells, out.parts] = buildings(q.cx, q.cz, src, true, out.shops, out.eaves); }
   else { out.terrain = terrainMesh(q.cx, q.cz, 4); out.tex = texture(q.cx, q.cz, src, 256, false); [out.buildings] = buildings(q.cx, q.cz, src); out.decks = decks(Geo, q.cx, q.cz, C, src.e); out.trees = trees(q.cx, q.cz, src); }
   const tr = [out.tex]; const grab = (g) => { if (!g) return; for (const k in g.attrs) tr.push(g.attrs[k][0].buffer); tr.push(g.index.buffer); }; grab(out.terrain); grab(out.roads); grab(out.buildings); grab(out.shells); grab(out.parts); grab(out.decks);
   postMessage(out, tr);
