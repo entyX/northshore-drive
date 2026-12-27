@@ -55,7 +55,7 @@ Choose the mode in the menu.
 - **Driving:** speeding, red lights, stop signs, crashes and taking cars count when an officer sees them or someone reports them. Stars go from 0 to 5. At one star, pull over for a ticket. Lose the patrol cars and the stars fade. If you are caught, you lose any car that is not yours and start again on foot.
 
 - **Campaign:** start on foot at Cascadia College with no money, job, home or car.
-  - Walk into a ring marked **$** and press **E** to work a shift: stop the marker in the yellow, fill to the line, or press the letters in order. Good work pays more. The same place has no hours three times in a row.
+  - Walk into a ring marked **$** and press **E** to work a shift. Every shift is the real work of that job, done with the mouse: make drinks to order, cook burgers, build sandwiches, shelve books by call number, check dates and stock shelves, scan a basket and count out change, seat and serve a dining room, find out what is wrong with a laptop, or patch network cables. Good work pays more, and it gets busier as you gain experience. Without a mouse, a gamepad stick or the arrow keys move a pointer. The same place has no hours three times in a row.
   - Carry bags on foot, then buy a car at the used car lot and deliver food, parcels and building supplies to real addresses. Being quick and careful earns a tip; a truck earns more on building supplies.
   - The clock runs, and the light follows it: a day takes 12 minutes, and a shift four hours of it. Food, energy and washing run down slowly. You can go days without a meal.
   - Every restaurant on the map takes orders. Stand in a ring with a knife and fork and press **E**, or stop a car beside a fast food place. Food is free for now.
@@ -127,14 +127,15 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `scripts/sites.mjs`, `scripts/build-site.mjs`, `src/site.js`, `src/kit.js` objects and planting on the two detailed campuses
 - `scripts/city-things.mjs` the city-wide layer: fences, shrubs, mailboxes, poles, playgrounds and sports fields, drawn by `src/site.js`
 - `src/weather.js`, `src/winter.js`, `src/lit.js` snow, blizzards, lights and decorations
-- `src/career.js`, `src/shift.js`, `src/campaign.js` campaign rules, shifts, and jobs in the world
+- `src/career.js`, `src/campaign.js` campaign rules, and jobs in the world
+- `src/work/` the work of each job: rules for each kind of station, what every job is made of (`kits.js`), and the 3D bench that shows it
 - `src/life-sim/` the campaign's clock and light, needs, and what restaurants serve
 - `src/punch.js` the punch
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
 
-`node tests/play.mjs <address>` plays Freeplay and Driving, and `node tests/campaign-play.mjs` plays the campaign in Chrome while `npm run dev` is running.
+`node tests/play.mjs <address>` plays Freeplay and Driving, and `node tests/campaign-play.mjs` plays the campaign and `node tests/work-play.mjs` every kind of job in Chrome while `npm run dev` is running.
 
 ## Credits
 

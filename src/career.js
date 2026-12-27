@@ -3,20 +3,19 @@
  * The shops are real places on the map; the jobs, wages and prices are made up for the game.
  */
 import { ALL_CARS, tierOf } from './cars.js';
-const T = (type, text) => ({ type, text });
 /**
- * kind 'shift': a short round of tasks at one place. kind 'run': carry something to one or more addresses.
+ * kind 'shift': the real work at one place, set up in work/kits.js. kind 'run': carry something to one or more addresses.
  * need: { shifts, car, home }. reach: how far a run goes, in metres. A better job is one that wants a home address.
  */
 export const JOBS = [
-  { id: 'coffee', kind: 'shift', place: 'Gold Brew', at: [27, 211], role: 'Barista', pay: 58, tasks: [T('stop', 'Pull the shot'), T('fill', 'Steam the milk to the line'), T('fill', 'Pour the cup, not too full'), T('stop', 'Stop the grinder'), T('keys', 'Call out the order')] },
-  { id: 'library', kind: 'shift', place: 'Campus Library', poi: 'Library 2', at: [38, 12], role: 'Shelving books', pay: 52, tasks: [T('keys', 'Sort by call number'), T('keys', 'Shelve the returns'), T('stop', 'Stop the book cart'), T('keys', 'Find the missing volume')] },
-  { id: 'kitchen', kind: 'shift', place: 'Food Lab', at: [-191, -256], role: 'Kitchen hand', pay: 64, tasks: [T('stop', 'Flip the patties'), T('keys', 'Plate the orders'), T('fill', 'Fill the soup to the line'), T('stop', 'Take the fries out in time'), T('keys', 'Clear the pass')] },
-  { id: 'market', kind: 'shift', place: 'Quad Market', at: [-240, -262], role: 'Stocker', pay: 60, tasks: [T('keys', 'Scan the boxes'), T('stop', 'Park the pallet jack'), T('keys', 'Face the shelves'), T('fill', 'Fill the ice bin')] },
-  { id: 'helpdesk', kind: 'shift', place: 'UW Bothell IT Helpdesk', at: [23, 18], role: 'Help desk', pay: 82, need: { shifts: 3 }, tasks: [T('keys', 'Reset a password'), T('stop', 'Catch the right log line'), T('keys', 'Talk someone through the menu'), T('stop', 'Restart it at the right moment'), T('keys', 'Close the ticket')] },
-  { id: 'deli', kind: 'shift', place: 'Bothell Deli & Grocery', at: [-778, 23], role: 'Counter help', pay: 70, tasks: [T('stop', 'Slice it just thick enough'), T('keys', 'Build the sandwich'), T('fill', 'Fill the coffee urn'), T('keys', 'Ring it up')] },
-  { id: 'games', kind: 'shift', place: "Zulu's Board Game Cafe", at: [-813, -22], role: 'Game host', pay: 74, tasks: [T('keys', 'Set up the board'), T('fill', 'Pour the hot chocolate'), T('keys', 'Explain the rules'), T('stop', 'Catch the rolling die')] },
-  { id: 'pub', kind: 'shift', place: 'Beardslee Public House', at: [-13, -678], role: 'Server', pay: 88, need: { shifts: 5 }, tasks: [T('fill', 'Pour the root beer to the line'), T('keys', 'Carry four plates'), T('stop', 'Balance the tray'), T('keys', 'Split the bill'), T('fill', 'Top up the water')] },
+  { id: 'coffee', kind: 'shift', place: 'Gold Brew', at: [27, 211], role: 'Barista', pay: 58 },
+  { id: 'library', kind: 'shift', place: 'Campus Library', poi: 'Library 2', at: [38, 12], role: 'Shelving books', pay: 52 },
+  { id: 'kitchen', kind: 'shift', place: 'Food Lab', at: [-191, -256], role: 'Kitchen hand', pay: 64 },
+  { id: 'market', kind: 'shift', place: 'Quad Market', at: [-240, -262], role: 'Stocker', pay: 60 },
+  { id: 'helpdesk', kind: 'shift', place: 'UW Bothell IT Helpdesk', at: [23, 18], role: 'Help desk', pay: 82, need: { shifts: 3 } },
+  { id: 'deli', kind: 'shift', place: 'Bothell Deli & Grocery', at: [-778, 23], role: 'Counter help', pay: 70 },
+  { id: 'games', kind: 'shift', place: "Zulu's Board Game Cafe", at: [-813, -22], role: 'Game host', pay: 74 },
+  { id: 'pub', kind: 'shift', place: 'Beardslee Public House', at: [-13, -678], role: 'Server', pay: 88, need: { shifts: 5 } },
   { id: 'bags', kind: 'run', place: 'P.O.D Provisions On Demand', at: [29, 84], role: 'Bag delivery on foot', item: 'grocery bag', foot: true, pay: 18, rate: 34, reach: [180, 650] },
   { id: 'subs', kind: 'run', place: 'Tubs Gourmet Subs', at: [-662, -5], role: 'Sandwich delivery', item: 'box of subs', need: { car: true }, pay: 34, rate: 15, reach: [900, 2600] },
   { id: 'teriyaki', kind: 'run', place: 'Bento Teriyaki', at: [-1480, -596], role: 'Dinner delivery', item: 'dinner order', need: { car: true }, pay: 36, rate: 15, reach: [1000, 3400] },
@@ -25,8 +24,8 @@ export const JOBS = [
   { id: 'post', kind: 'run', place: 'Bothell Post Office', at: [-618, -107], role: 'Parcel round, four stops', item: 'parcels', need: { car: true, home: true }, pay: 96, rate: 17, reach: [500, 1500], stops: 4 },
   { id: 'depot', kind: 'run', place: 'The Home Depot', at: [1002, 56], role: 'Building supplies', item: 'building supplies', need: { car: true, home: true }, pay: 104, rate: 19, reach: [2500, 6500], truck: true },
   { id: 'medical', kind: 'run', place: 'Northshore Medical Center', at: [806, -923], role: 'Lab courier', item: 'cooler of samples', need: { car: true, home: true, shifts: 6 }, pay: 138, rate: 20, reach: [2500, 7000], hurry: 0.82 },
-  { id: 'tech', kind: 'shift', place: 'Cascadia College', at: [-53, -63], role: 'Campus IT technician', pay: 158, need: { home: true, shifts: 6 }, tasks: [T('keys', 'Patch the switch'), T('stop', 'Swap the drive between writes'), T('keys', 'Trace the cable'), T('stop', 'Bring the server back up'), T('keys', 'Write it all down')] },
-  { id: 'lead', kind: 'shift', place: 'Beardslee Public House', at: [-13, -678], role: 'Shift lead', pay: 172, need: { home: true, job: ['pub', 2] }, tasks: [T('keys', 'Seat a party of twelve'), T('stop', 'Time the kitchen'), T('fill', 'Change the keg'), T('keys', 'Handle a complaint'), T('keys', 'Close out the till')] },
+  { id: 'tech', kind: 'shift', place: 'Cascadia College', at: [-53, -63], role: 'Campus IT technician', pay: 158, need: { home: true, shifts: 6 } },
+  { id: 'lead', kind: 'shift', place: 'Beardslee Public House', at: [-13, -678], role: 'Shift lead', pay: 172, need: { home: true, job: ['pub', 2] } },
 ];
 export const jobOf = (id) => JOBS.find((j) => j.id === id) || null, better = (j) => !!j.need?.home;
 /** Rent is due every `every` days. */

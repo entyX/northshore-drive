@@ -2,7 +2,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JOBS, HOME, STOCK, CHEAPEST, jobOf, closed, shiftPay, offer, tip, finish, payRent, buy, rent, rest, price, objective, newCareer, cleanCareer, worked } from '../src/career.js';
-import { Shift } from '../src/shift.js';
 import { Save, upgrade, newSlot, KEY } from '../src/save.js';
 import { newLife } from '../src/life-sim/needs.js';
 import { ALL_CARS, specOf } from '../src/cars.js';
@@ -30,13 +29,6 @@ test('pay, tips and rent', () => {
   c.last = ['coffee', 'coffee']; assert.match(closed(c, j, 0), /hours/); rest(c); assert.equal(closed(c, j, 0), '');
 });
 test('the lot sells every car but the buses, once each, and the cheapest comes first', () => { assert.equal(STOCK.length, ALL_CARS.filter((c) => !c.bus).length); assert.ok(STOCK.every((c, i) => price(c) > 0 && (!i || price(c) >= price(STOCK[i - 1])))); const s = { ...newSlot() }, c = { ...newCareer(), cash: CHEAPEST * 2 }; assert.ok(buy(c, s, STOCK[0])); assert.ok(!buy(c, s, STOCK[0])); assert.equal(c.cash, CHEAPEST); });
-test('shifts: good hands score high, idle ones score nothing, and all of them end', () => {
-  for (const j of JOBS.filter((q) => q.kind === 'shift')) for (const simple of [false, true]) {
-    const good = new Shift(j, { rnd: seeded(7), simple }), idle = new Shift(j, { rnd: seeded(9), simple }); let t = 0;
-    for (; t < 60 * 120 && !good.over; t++) { const { gap: [a, b], task } = good; if (good.pause <= 0) { if (task.type === 'stop') { if (Math.abs(good.at - (a + b) / 2) < 0.03) good.press('E'); } else if (task.type === 'fill') { if (!good.down) good.press('E'); else if (good.at > (a + b) / 2 - 0.02) good.release('E'); } else if (t % 12 === 0) good.press(good.keys[good.i]); } good.update(1 / 60); }
-    assert.ok(good.over && good.score > 0.9, `${j.id} ${good.score}`); for (t = 0; t < 60 * 120 && !idle.over; t++) idle.update(1 / 60); assert.ok(idle.over && idle.score === 0, j.id); if (simple) assert.ok(!good.list.some((q) => q.type === 'keys'));
-  }
-});
 test('the campaign survives a reload, keeps apart from the other modes, and starts over cleanly', () => {
   const s = store(), a = new Save(s); a.mode = 'campaign'; Object.assign(a.slot.career, { cash: 321, home: HOME.id, rentDay: 4, jobs: { coffee: 3 }, run: { job: 'subs', stops: [{ x: 10, z: 20, name: '1 Main St' }], done: 0, pay: 44, par: 200, t: 12.4, bumps: 1 } }); a.slot.owned.push('versa12'); a.write();
   const b = new Save(s); assert.equal(b.mode, 'campaign'); assert.equal(b.slot.career.cash, 321); assert.equal(b.slot.career.run.stops[0].name, '1 Main St'); assert.deepEqual(b.slot.owned, ['versa12']); b.mode = 'freeplay'; assert.deepEqual(b.slot, newSlot()); b.mode = 'campaign'; b.reset(); assert.deepEqual(b.slot, { ...newSlot(), career: newCareer(), life: newLife() });

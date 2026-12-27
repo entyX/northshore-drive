@@ -5,7 +5,7 @@ import { arriveOnFoot, standable } from './arrive.js';
 import { loadAddresses } from './address.js';
 import { specOf, title } from './cars.js';
 import { JOBS, HOME, LOT, jobOf, better, closed, shiftPay, offer, tip, finish, payRent, buy, rent, rest, price, dollars, objective, worked } from './career.js';
-import { Shift, praise } from './shift.js';
+import { workFor } from './work/kits.js';
 import { PACE, HOUR, dayOf, dateText, timeText } from './life-sim/clock.js';
 import { NEEDS, LOW, WEAK, HINTS, PLACES, CLINIC, pass, weak, spent, tidy, eat, wash, sleep, collapse } from './life-sim/needs.js';
 import { menuFor, driveThru, listed } from './life-sim/food.js';
@@ -17,9 +17,9 @@ function badge(kind) { const c = document.createElement('canvas'); c.width = c.h
   return c; }
 
 export class Campaign {
-  /** tools: { game, save, w, ground, roads, scene, player, cams, fleet, sound, toast, events, setRoute, openLot, openOrder, putAt, pad } */
+  /** tools: { game, save, w, ground, roads, scene, player, cams, fleet, sound, toast, events, setRoute, openLot, openOrder, openWork, putAt, pad } */
   constructor(tools) {
-    Object.assign(this, tools); this.target = null; this.shift = null; this.t = 0; this.goal = ''; this.badges = Object.fromEntries(Object.keys(LOOKS).map((k) => { const c = badge(k), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return [k, { c, m: new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false }) }]; })); this.group = new THREE.Group(); this.group.visible = false; this.scene.add(this.group);
+    Object.assign(this, tools); this.target = null; this.t = 0; this.goal = ''; this.badges = Object.fromEntries(Object.keys(LOOKS).map((k) => { const c = badge(k), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return [k, { c, m: new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false }) }]; })); this.group = new THREE.Group(); this.group.visible = false; this.scene.add(this.group);
     const spot = ([x, z], poi, name) => { const p = this.w.pois.filter((q) => q[0] === (poi || name) && Math.hypot(q[2] - x, q[3] - z) < 60)[0], [a, b] = p ? [p[2], p[3]] : [x, z], s = arriveOnFoot(this.w, this.ground, this.roads, a, b); return { x: s.x, z: s.z, h: s.h }; }, places = new Map();
     for (const j of JOBS) { const k = `${j.place}`; let p = places.get(k); if (!p) places.set(k, (p = { id: j.id, name: j.place, kind: j.kind, jobs: [], ...spot(j.at, j.poi, j.place) })); p.jobs.push(j); } this.places = [...places.values(), { id: 'lot', name: LOT.name, kind: 'lot', jobs: [], ...spot(LOT.at) }, { id: 'home', name: HOME.name, kind: 'home', jobs: [], ...spot(HOME.at, null, HOME.name) }, ...PLACES.map((p) => ({ ...p, jobs: [], ...spot(p.at, p.place) }))]; this.clinic = spot(CLINIC.at, CLINIC.name);
     this.eats = this.w.pois.filter((p) => p[1] === 'food').map((p) => ({ id: `food:${p[0]}`, kind: 'food', name: p[0], jobs: [], x: p[2], z: p[3], drive: driveThru(p[0]) })); this.near = []; this.hold = 0;
@@ -28,7 +28,7 @@ export class Campaign {
     const ring = new THREE.RingGeometry(0.85, 1.1, 40).rotateX(-Math.PI / 2), beam = new THREE.CylinderGeometry(0.9, 0.9, 60, 20, 1, true).translate(0, 30, 0); const mark = this.makeMark = (p, kind) => { const g = new THREE.Group(), y = terrain(this.w, p.x, p.z), hex = LOOKS[kind][0], r = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide })), s = new THREE.Sprite(this.badges[kind].m); r.position.y = 0.16; s.position.y = 2.7; s.scale.setScalar(0.95); g.add(r, s); g.position.set(p.x, y, p.z); g.userData.s = s; this.group.add(g); return g; };
     for (const p of this.places) p.mark = mark(p, p.kind); this.drop = mark({ x: 0, z: 0 }, 'drop'); this.drop.add(new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ color: LOOKS.drop[0], transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false }))); this.drop.visible = false;
     const bag = (this.bag = new THREE.Group()); bag.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.24), new THREE.MeshLambertMaterial({ color: '#b08a5b' })), new THREE.Mesh(new THREE.BoxGeometry(0.345, 0.06, 0.245), new THREE.MeshLambertMaterial({ color: '#8a6a44' }))); bag.children[1].position.y = 0.1; bag.position.set(0, 1.12, 0.36); bag.visible = false; this.player.figure.root.add(bag);
-    this.events.on('collision', ({ speed }) => { const r = this.c?.run; if (r && speed > 3 && this.player.driving) { r.bumps++; this.toast('Careful! That knock costs you some of the tip'); } }); this.events.on('state', ({ to }) => { if (to !== 'walking' && this.shift) this.quit(); }); $('#c-gain').onanimationend = () => $('#c-gain').classList.remove('on'); $('#jobs-close').onclick = () => this.closeBoard(); $('#jobs').onpointerdown = (e) => { if (e.target.id === 'jobs') this.closeBoard(); };
+    this.events.on('collision', ({ speed }) => { const r = this.c?.run; if (r && speed > 3 && this.player.driving) { r.bumps++; this.toast('Careful! That knock costs you some of the tip'); } }); $('#c-gain').onanimationend = () => $('#c-gain').classList.remove('on'); $('#jobs-close').onclick = () => this.closeBoard(); $('#jobs').onpointerdown = (e) => { if (e.target.id === 'jobs') this.closeBoard(); };
   }
   /** Move a marker off any other one it stands on. */
   apart(a, others) { for (const b of others) { if (Math.hypot(a.x - b.x, a.z - b.z) > 5) continue; for (let r = 6; r < 16; r += 2) { const n = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => [b.x + Math.sin(q * 0.785) * r, b.z + Math.cos(q * 0.785) * r]).find(([x, z]) => standable(this.w, this.ground, this.roads, x, z) && others.every((o) => Math.hypot(o.x - x, o.z - z) > 5)); if (n) { [a.x, a.z] = n; return; } } } }
@@ -39,10 +39,9 @@ export class Campaign {
   get life() { return this.on ? this.save.slot.life : undefined; }
   /** Too hungry or tired to run. */
   get weak() { const l = this.life; return !!l && weak(l); }
-  get busy() { return !!this.shift; }
   get carrying() { return !!this.c?.run && this.player.walking; }
   get cars() { return this.save.slot.owned.length; }
-  leave() { this.shift = null; this.target = null; this.goal = ''; this.orderAt = null; $('#shift').hidden = true; this.bag.visible = false; }
+  leave() { this.job = null; this.target = null; this.goal = ''; this.orderAt = null; this.bag.visible = false; }
   /** Why the player may not jump across the map in this mode. Moving a few steps, as when a car is brought round, is fine. */
   refuse(trip) { const b = this.player.body; if (this.on && trip.driving && !this.cars) return 'You do not have a car yet'; return this.on && Math.hypot(trip.x - b.x, trip.z - b.z) > 60 ? 'No shortcuts in the campaign. Walk there, or drive' : ''; }
 
@@ -54,16 +53,15 @@ export class Campaign {
   /** The job to offer at a place: the best one that is open, or else the first with a reason why not. */
   jobAt(p) { const open = p.jobs.filter((j) => !closed(this.c, j, this.cars)); return open.sort((a, b) => b.pay - a.pay)[0] || p.jobs.find((j) => !better(j)) || p.jobs[0]; }
   prompt() {
-    const t = this.target, c = this.c; if (!t || !c || this.shift) return null; if (t.kind === 'food') return this.player.driving && this.game.pad.used ? null : { key: 'E', text: this.player.driving ? 'Order at the drive-through' : 'Order food', sub: t.name }; if (!this.player.walking) return null; if (t.kind === 'bed' || t.kind === 'wash') return { key: 'E', text: t.act, sub: t.cost ? `${t.name}, ${dollars(t.cost)}${c.cash < t.cost ? `. You have ${dollars(c.cash)}` : ''}` : 'Free for students' }; if (t === 'drop') return { key: 'E', text: `Hand over the ${jobOf(c.run.job).item}`, sub: c.run.stops[c.run.done].name };
+    const t = this.target, c = this.c; if (!t || !c) return null; if (t.kind === 'food') return this.player.driving && this.game.pad.used ? null : { key: 'E', text: this.player.driving ? 'Order at the drive-through' : 'Order food', sub: t.name }; if (!this.player.walking) return null; if (t.kind === 'bed' || t.kind === 'wash') return { key: 'E', text: t.act, sub: t.cost ? `${t.name}, ${dollars(t.cost)}${c.cash < t.cost ? `. You have ${dollars(c.cash)}` : ''}` : 'Free for students' }; if (t === 'drop') return { key: 'E', text: `Hand over the ${jobOf(c.run.job).item}`, sub: c.run.stops[c.run.done].name };
     if (t.kind === 'lot') return { key: 'E', text: 'Look at the used cars', sub: `You have ${dollars(c.cash)}` }; if (t.kind === 'home') return c.home ? { key: 'E', text: 'Go home and sleep', sub: 'With a bed and a shower of your own' } : { key: 'E', text: `Rent an apartment, ${dollars(HOME.movein)}`, sub: c.cash < HOME.movein ? `You have ${dollars(c.cash)}` : `Then ${dollars(HOME.rent)} rent every week` };
     const j = this.jobAt(t), why = closed(c, j, this.cars); return { key: 'E', text: j.kind === 'shift' ? `Work a shift: ${j.role}` : j.role, sub: why || (j.kind === 'shift' ? `${t.name}, about ${dollars(shiftPay(j, 0.7))}` : `${t.name}, from ${dollars(j.pay)}`) };
   }
   /** Returns true when the key was used here. */
   down() {
-    const t = this.target, c = this.c; if (!c) return false; if (this.shift) { this.key('E'); return true; } if (t?.kind === 'food') { this.orderAt = t; this.openOrder(); return true; } if (!t || !this.player.walking) return false; if (t.kind === 'bed') { this.bed(t); return true; } if (t.kind === 'wash') { this.report(wash(this.life)); this.dark(); this.toast('Clean again'); this.save.write(); return true; } if (t === 'drop') { this.handOver(); return true; } if (t.kind === 'lot') { this.openLot(); return true; } if (t.kind === 'home') { this.homeKey(); return true; }
+    const t = this.target, c = this.c; if (!c) return false; if (t?.kind === 'food') { this.orderAt = t; this.openOrder(); return true; } if (!t || !this.player.walking) return false; if (t.kind === 'bed') { this.bed(t); return true; } if (t.kind === 'wash') { this.report(wash(this.life)); this.dark(); this.toast('Clean again'); this.save.write(); return true; } if (t === 'drop') { this.handOver(); return true; } if (t.kind === 'lot') { this.openLot(); return true; } if (t.kind === 'home') { this.homeKey(); return true; }
     const j = this.jobAt(t), why = closed(c, j, this.cars); if (why) this.toast(why); else if (j.kind === 'shift') this.begin(j); else this.load(j, t); return true;
   }
-  key(k) { this.shift?.press(k); } release(k) { this.shift?.release(k); }
   homeKey() {
     const c = this.c; if (!c.home) { if (!rent(c, dayOf(this.life.minute))) return this.toast(`You need ${dollars(HOME.movein)} to move in`); this.chime(true); this.toast('Welcome home. Better jobs are open to you now'); this.save.write(); return; }
     this.bed({ energy: 100, wash: true, cost: 0 });
@@ -100,14 +98,11 @@ export class Campaign {
   }
 
   // ---------------------------------------------------------- shifts
-  begin(j) { this.shift = new Shift(j, { simple: this.game.pad.used }); this.target = null; if (!this.c.jobs[j.id]) this.toast(`${j.place} takes you on as ${j.role.toLowerCase()}`); $('#shift').hidden = false; $('#shift-title').textContent = `${j.role}, ${j.place}`; $('#shift-dots').replaceChildren(...j.tasks.map(() => document.createElement('i'))); this.shown = -1; }
-  quit() { if (!this.shift) return; this.leave(); this.toast('You left early, so there is no pay'); }
-  drawShift() {
-    const s = this.shift, k = s.task, bar = $('#shift-bar'), dots = [...$('#shift-dots').children]; dots.forEach((d, i) => { const m = s.marks[i]; d.className = m === undefined ? (i === s.n ? 'now' : '') : m >= 0.7 ? 'good' : m > 0 ? 'fair' : 'bad'; }); bar.className = k.type; const pad = this.game.pad.used;
-    $('#shift-task').textContent = s.pause > 0 ? praise(s.marks.at(-1)) : k.text; $('#shift-task').classList.toggle('done', s.pause > 0); if (k.type === 'keys') { const l = $('#shift-keys'); if (l._k !== s.keys) { l._k = s.keys; l.replaceChildren(...s.keys.map((q) => { const b = document.createElement('kbd'); b.textContent = q; return b; })); } [...l.children].forEach((b, i) => { b.className = i < s.i ? 'ok' : i === s.i ? 'now' : ''; }); }
-    else { const g = $('#shift-gap'); g.style.left = `${s.gap[0] * 100}%`; g.style.width = `${(s.gap[1] - s.gap[0]) * 100}%`; if (k.type === 'fill') $('#shift-level').style.width = `${s.at * 100}%`; else $('#shift-mark').style.left = `${s.at * 100}%`; }
-    $('#shift-help').textContent = k.type === 'stop' ? `Press ${pad ? 'X' : 'E'} when the marker is inside the yellow` : k.type === 'fill' ? `Hold ${pad ? 'X' : 'E'}, and let go inside the yellow` : 'Press the letters in order'; $('#shift-leave').textContent = pad ? 'B' : 'F';
-  }
+  /** Start work: the bench shows it, and nothing else in the city moves until it is over. */
+  begin(j) { if (!this.c.jobs[j.id]) this.toast(`${j.place} takes you on as ${j.role.toLowerCase()}`); this.job = j; this.target = null; this.openWork(workFor(j.id, this.c.jobs[j.id] || 0), `${j.role}, ${j.place}`); }
+  quit() { if (!this.job) return; this.job = null; this.toast('You left early, so there is no pay'); }
+  /** The shift ran to its end: four hours pass and the pay comes in. */
+  worked({ score }) { const j = this.job, l = this.life; if (!j) return; this.job = null; this.c.best[j.id] = Math.max(this.c.best[j.id] || 0.01, score); const pay = Math.round(shiftPay(j, score) * tidy(l)); this.dark(); this.report(pass(l, SHIFT)); this.paid(j, pay, `${score > 0.9 ? 'Great shift' : score > 0.6 ? 'Good shift' : 'Shift done'}, ${Math.round(score * 100)}%.`); }
   paid(j, amount, line) { const r = finish(this.c, j, amount); this.chime(amount > 80); let t = `${line} ${dollars(amount)}`; if (r.back) t += `, ${dollars(r.back)} of it for rent you owed`; this.toast(t); this.save.write(); this.flash(amount); this.events.emit('paid', { job: j.id, amount }); }
   flash(n) { const e = $('#c-gain'); e.textContent = `+${dollars(n)}`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   chime(big) { const c = this.sound.ctx; if (!c) return; [659, 880, ...(big ? [1319] : [])].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.09; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); o.connect(g).connect(this.sound.comp); o.start(t); o.stop(t + 0.42); }); }
@@ -143,9 +138,9 @@ export class Campaign {
   map(g, at, far = 195, cx = 220, cy = 220) { const b = this.player.body; for (const [x, z, k] of this.pins()) { let [px, py] = at(x, z); const dx = px - cx, dy = py - cy, m = Math.max(Math.abs(dx), Math.abs(dy)), edge = m > far; if (edge && k !== 'drop' && (k === 'food' || Math.hypot(x - b.x, z - b.z) > 700)) continue; if (edge) { px = cx + (dx * far) / m; py = cy + (dy * far) / m; } const q = edge ? 24 : 32; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.badges[k].c, px - q / 2, py - q / 2, q, q); } }
   update(dt, live) {
     const c = this.c; this.group.visible = !!c; if ($('#career').hidden === !!c) $('#career').hidden = !c; if (!c) { if (this.bag.visible) this.bag.visible = false; return; } const P = this.player, b = P.body; this.bag.visible = !!c.run && P.walking; if (!live) return;
-    const l = this.life, gone = pass(l, dt * PACE); if (gone.days || gone.low.length) this.report(gone); this.hold = Math.max(0, this.hold - dt); if (!this.shift && (P.walking || P.driving) && !this.hold) { const why = spent(l); if (why) return this.faint(why); }
-    if (c.run) c.run.t += dt; if (this.shift) { this.shift.update(dt); if (this.shift.over) { const { job, score } = this.shift; this.c.best[job.id] = Math.max(this.c.best[job.id] || 0.01, score); const pay = Math.round(shiftPay(job, score) * tidy(l)); this.leave(); this.dark(); this.report(pass(l, SHIFT)); this.paid(job, pay, score > 0.9 ? 'Great shift.' : score > 0.6 ? 'Good shift.' : 'Shift done.'); } else this.drawShift(); }
-    const T = (this.clock = (this.clock || 0) + dt), s = c.run?.stops[c.run.done]; this.drop.visible = !!s; if (s) { this.drop.position.set(s.x, terrain(this.w, s.x, s.z), s.z); this.drop.userData.s.position.y = 2.7 + Math.sin(T * 2) * 0.12; } this.target = null; let bd = REACH; if (P.walking && !P.walker.air && !this.shift) { if (s) { if (Math.hypot(s.x - b.x, s.z - b.z) < REACH + 0.6) this.target = 'drop'; } if (!this.target) for (const p of s ? this.near : [...this.places, ...this.near]) { const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < bd) { bd = d; this.target = p; } } } else if (P.driving && b.speed < 0.6) { bd = WINDOW; for (const p of this.near) { const d = p.drive ? Math.hypot(p.x - b.x, p.z - b.z) : 99; if (d < bd) { bd = d; this.target = p; } } }
+    const l = this.life, gone = pass(l, dt * PACE); if (gone.days || gone.low.length) this.report(gone); this.hold = Math.max(0, this.hold - dt); if ((P.walking || P.driving) && !this.hold) { const why = spent(l); if (why) return this.faint(why); }
+    if (c.run) c.run.t += dt;
+    const T = (this.clock = (this.clock || 0) + dt), s = c.run?.stops[c.run.done]; this.drop.visible = !!s; if (s) { this.drop.position.set(s.x, terrain(this.w, s.x, s.z), s.z); this.drop.userData.s.position.y = 2.7 + Math.sin(T * 2) * 0.12; } this.target = null; let bd = REACH; if (P.walking && !P.walker.air) { if (s) { if (Math.hypot(s.x - b.x, s.z - b.z) < REACH + 0.6) this.target = 'drop'; } if (!this.target) for (const p of s ? this.near : [...this.places, ...this.near]) { const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < bd) { bd = d; this.target = p; } } } else if (P.driving && b.speed < 0.6) { bd = WINDOW; for (const p of this.near) { const d = p.drive ? Math.hypot(p.x - b.x, p.z - b.z) : 99; if (d < bd) { bd = d; this.target = p; } } }
     if ((this.t -= dt) > 0) return; this.t = 0.2; this.eatsNear(b); for (const p of [...this.places, ...this.near]) { const d = Math.hypot(p.x - b.x, p.z - b.z), open = !p.jobs.length || p.jobs.some((j) => !closed(c, j, this.cars)); p.mark.visible = p.kind === 'food' || (d < 420 && !c.run && open); p.mark.userData.s.position.y = 2.7; p.mark.userData.s.scale.setScalar(Math.min(4.5, Math.max(0.7, d * 0.035))); p.mark.userData.s.visible = d > (P.driving ? 16 : 5); } if (s) { const d = Math.hypot(s.x - b.x, s.z - b.z), q = this.drop.userData.s; q.scale.setScalar(Math.min(7, Math.max(0.7, d * 0.035))); q.visible = d > 5; } this.show(c, b, s);
   }
   show(c, b, s) {

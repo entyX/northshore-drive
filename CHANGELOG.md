@@ -2,6 +2,11 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.2 – Real Work (26 December 2026)
+
+- **Jobs:** shifts are now the job itself, close up and in 3D, instead of pressing letters. Pull shots and pour milk to the line, flip patties before they burn, build sandwiches, shelve books, stock a shop, count change, run a dining room, fix laptops and patch cables.
+- **Experience:** the more shifts you have worked at a place, the busier and trickier they get.
+
 ## 2.1 – Days and Needs (26 December 2026)
 
 - **Clock:** the campaign has a running clock and date, and the light moves from dawn to night with it.
