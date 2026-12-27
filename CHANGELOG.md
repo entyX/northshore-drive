@@ -2,6 +2,13 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.9 – Side by Side (26 December 2026)
+
+- **Work a shift together:** in a multiplayer campaign, when a friend starts a shift, go into the same place and ask at the counter: "Work with Sam". You stand at the same bench, see every order and cup move, and each have your own hands. It gets busier with two. Everybody gets full pay for the job, and 10% extra for the team.
+- **Share a delivery:** friends standing close by when you take a delivery get the same one. Split up or ride along; whoever hands it over counts for both, and both are paid.
+- **See each other inside:** friends walk, sit and work in the same rooms as you.
+- **One clock:** everybody in a shared campaign follows the time of the player whose game it is. Everyone in a shared game needs this version.
+
 ## 2.8 – Town Map (26 December 2026)
 
 - **All the work in town on one map:** press **M** in a campaign. Every place that hires wears its pay, in the colour of its kind of work, and close neighbours join into one number. Click it to move closer. There are more than 400 places, from Kenmore to Mill Creek.

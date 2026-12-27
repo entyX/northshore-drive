@@ -158,6 +158,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/parks.js`, `scripts/build-parks.mjs`, `scripts/miners-corner.mjs`, `scripts/build-canopy.mjs` parks and real woods
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
+- `src/together.js`, `src/work/shared.js` friends at one counter, shared deliveries, friends inside buildings
 - `src/townmap.js` the campaign's pins, lists and place pages on the map
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
 

@@ -3,7 +3,7 @@ import { Station } from './station.js';
 const LETTERS = ['BF', 'DS', 'E', 'GV', 'HD', 'ML', 'PN', 'PS', 'QA', 'QH', 'TK', 'TX'], cmp = (a, b) => (a.a === b.a ? a.n - b.n || (a.c < b.c ? -1 : a.c > b.c ? 1 : 0) : a.a < b.a ? -1 : 1);
 export class Books extends Station {
   constructor(cfg, o) {
-    super({ n: 8, limit: 130, ...cfg }, o); const all = new Map(); while (all.size < 18 + this.goal) { const a = this.pick(LETTERS.slice(0, 7 + this.rank)), n = 10 + Math.floor(this.rnd() * (this.rank ? 40 : 380)), c = this.rank ? `.${String.fromCharCode(65 + Math.floor(this.rnd() * 26))}${1 + Math.floor(this.rnd() * 9)}` : ''; all.set(a + n + c, { a, n, c, text: `${a} ${n}${c}`, color: this.pick(['#7a3b32', '#2f5470', '#4b6b46', '#8a6a2f', '#5a4773', '#a5532f', '#3d3f45', '#96835f']), h: 0.2 + this.rnd() * 0.05 }); }
+    super({ n: 8, limit: 130, ...cfg }, o); this.own = ['hand']; const all = new Map(); while (all.size < 18 + this.goal) { const a = this.pick(LETTERS.slice(0, 7 + this.rank)), n = 10 + Math.floor(this.rnd() * (this.rank ? 40 : 380)), c = this.rank ? `.${String.fromCharCode(65 + Math.floor(this.rnd() * 26))}${1 + Math.floor(this.rnd() * 9)}` : ''; all.set(a + n + c, { a, n, c, text: `${a} ${n}${c}`, color: this.pick(['#7a3b32', '#2f5470', '#4b6b46', '#8a6a2f', '#5a4773', '#a5532f', '#3d3f45', '#96835f']), h: 0.2 + this.rnd() * 0.05 }); }
     const l = [...all.values()].sort(cmp).map((b, i) => ({ ...b, id: `k${i}` })), out = new Set(this.mix(l.slice(1, -1)).slice(0, this.goal)); this.shelf = l.filter((b) => !out.has(b)); this.cart = this.mix([...out]).map((b) => ({ ...b, tries: 0 })); this.hand = null; this.view = { eye: [-0.24, 1.2, 2.2], at: [-0.24, 0.3, -0.3], half: 1.62 };
   }
   act(id, phase) {
@@ -20,7 +20,7 @@ export class Books extends Station {
 
 /** cfg: bins [{ id, name, color }], goods [{ name, bin, color, shape }], stale: some goods are past their date and go in the bin 'off'. */
 export class Sort extends Station {
-  constructor(cfg, o) { super({ n: 14, limit: 100, ...cfg }, o); this.belt = []; this.k = 0; this.wait = 0; this.hand = null; this.today = 12; }
+  constructor(cfg, o) { super({ n: 14, limit: 100, ...cfg }, o); this.own = ['hand']; this.belt = []; this.k = 0; this.wait = 0; this.hand = null; this.today = 12; }
   step(dt) {
     const speed = 0.13 * (1 + this.rank * 0.12); this.wait -= dt; if (this.k < this.goal && this.wait <= 0) { const g = this.pick(this.cfg.goods), old = this.cfg.stale && this.rnd() < 0.22, day = old ? 1 + Math.floor(this.rnd() * 11) : 13 + Math.floor(this.rnd() * 15); this.belt.push({ ...g, id: `g${this.k++}`, x: -1.25, bin: old ? 'off' : g.bin, text: this.cfg.stale ? `Dec ${day}` : g.text?.(this) || '' }); this.wait = 5 / (1 + this.rank * 0.12); }
     for (const g of [...this.belt]) { if (g === this.hand) continue; g.x += speed * dt; if (g.x > 1.2) { this.belt = this.belt.filter((q) => q !== g); this.mark(0, `${g.name} went past you`); } }

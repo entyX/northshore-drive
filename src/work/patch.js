@@ -2,7 +2,7 @@
 import { Station } from './station.js';
 export class Patch extends Station {
   constructor(cfg, o) {
-    super({ n: 7, limit: 120, ...cfg }, o); this.cables = []; this.colour = null; this.from = null; this.k = 0; const N = 8, c = Object.keys(this.cfg.cables), tops = this.mix([...Array(N).keys()]), low = this.mix([...Array(N).keys()]); this.rooms = [...Array(N).keys()].map((i) => this.cfg.rooms[i]); this.orders = [];
+    super({ n: 7, limit: 120, ...cfg }, o); this.own = ['from']; this.cables = []; this.colour = null; this.from = null; this.k = 0; const N = 8, c = Object.keys(this.cfg.cables), tops = this.mix([...Array(N).keys()]), low = this.mix([...Array(N).keys()]); this.rooms = [...Array(N).keys()].map((i) => this.cfg.rooms[i]); this.orders = [];
     const bad = this.goal > 3 ? 2 : 0; for (let i = 0; i < this.goal; i++) this.orders.push({ a: tops[i % N], b: low[i % N], color: this.pick(c), done: false, fault: i < bad }); for (const q of this.orders) if (q.fault) this.cables.push({ id: `w${this.k++}`, a: q.a, b: q.b, color: q.color, dead: true }); this.orders = this.mix(this.orders); this.view = { eye: [-0.24, 1.2, 2.2], at: [-0.24, 0.3, -0.3], half: 1.6 };
   }
   act(id, phase) {

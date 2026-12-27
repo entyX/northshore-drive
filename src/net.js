@@ -5,7 +5,7 @@ import { CARS } from './vehicles.js';
 import { ALL_CARS } from './cars.js';
 import { packLook, readLook } from './looks.js';
 
-export const VERSION = 4, MAX_PLAYERS = 8;
+export const VERSION = 5, MAX_PLAYERS = 8;
 const PREFIX = 'northshore-drive-v1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 const SEND_MS = 50, DELAY_MS = 110, SILENCE_MS = 12000, CONNECT_MS = 20000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -52,7 +52,7 @@ export function overlap(a, A, b, B) {
 export function shove(sim, dx, dz, arm) { const f = Math.sin(sim.h), g = Math.cos(sim.h); sim.vf += dx * f + dz * g; sim.vl += dx * g - dz * f; sim.r += clamp((arm * (g * dx - f * dz)) / (sim.spec.wb * 5), -1.6, 1.6); sim.impact = Math.max(sim.impact, Math.hypot(dx, dz)); }
 
 export class Room {
-  /** api: me() -> {name, car, paint}, state() -> pose array, world() -> {time, t}, and callbacks change(), joined(host), setWorld(w), message(text), hit(dx, dz, arm) */
+  /** api: me() -> {name, car, paint}, state() -> pose array, world() -> {time, t}, and callbacks change(), joined(host), setWorld(w), message(text), hit(dx, dz, arm), job(m, player) */
   constructor(api) { this.api = api; this.players = new Map(); this.status = 'off'; this.code = ''; this.run = 0; this.links = new Map(); }
   get active() { return this.status === 'on'; }
   set(status) { this.status = status; this.api.change(); }
@@ -81,6 +81,7 @@ export class Room {
       const link = this.links.get(id); if (!link) return; link.heard = performance.now();
       if (m.k === 's') { const d = cleanState(m.d); if (d) { this.players.get(id)?.push(d, link.heard); this.relay({ k: 's', id, d }, id, true); } }
       else if (m.k === 'me') { this.add(id, m); this.relay({ k: 'me', id, ...cleanPlayer(m) }, id); }
+      else if (m.k === 'job') this.passOn({ k: 'job', id, to: m.to, m: m.m });
       else if (m.k === 'hit') { const h = { k: 'hit', id, to: m.to, v: m.v }; if (m.to === 0) this.onHit(h); else this.post(this.links.get(m.to), h); }
       else if (m.k === 'blow') { const h = { k: 'blow', id, to: m.to, v: m.v, hit: m.hit, down: !!m.down }; if (m.to === 0) this.onBlow(h); else this.post(this.links.get(m.to), h); } });
     const gone = () => { clearTimeout(early); if (live() && id > 0) this.drop(id); }; c.on('close', gone); c.on('error', gone);
@@ -97,7 +98,7 @@ export class Room {
       else if (m.k === 'in' && !this.active && Array.isArray(m.players)) { this.id = m.id; for (const p of m.players.slice(0, MAX_PLAYERS)) if (Number.isInteger(p?.id) && p.id !== m.id) { this.add(p.id, p, true); this.players.get(p.id).push(p.d, link.heard); } this.go(); this.api.setWorld(m.world); this.api.joined(this.players.get(0)); }
       else if (m.k === 's') this.players.get(m.id)?.push(m.d, link.heard);
       else if (m.k === 'me' && Number.isInteger(m.id) && m.id !== this.id) this.add(m.id, m);
-      else if (m.k === 'bye') this.remove(m.id); else if (m.k === 'hit') this.onHit(m); else if (m.k === 'blow') this.onBlow(m); else if (m.k === 'world') this.api.setWorld(m.world); });
+      else if (m.k === 'bye') this.remove(m.id); else if (m.k === 'hit') this.onHit(m); else if (m.k === 'blow') this.onBlow(m); else if (m.k === 'job') this.onJob(m); else if (m.k === 'world') this.api.setWorld(m.world); });
     const gone = () => live() && this.fail(this.active ? 'The host left, so the game ended' : 'Could not connect. The game may have ended, or a network is blocking it'); c.on('close', gone); c.on('error', gone);
   }
 
@@ -110,6 +111,10 @@ export class Room {
     if (this.isHost && this.api.world().time !== this.sentTime) { const world = this.api.world(); this.sentTime = world.time; this.relay({ k: 'world', world }); }
     this.relay({ k: 's', id: this.id, d: this.api.state() }, undefined, true);
   }
+  /** Something for one other player, or for all of them: what together.js says. */
+  job(m, to = -1) { const o = { k: 'job', id: this.id, to, m }; if (this.isHost) this.passOn(o); else this.post(this.links.get(0), o); }
+  passOn(o) { if (o.to === 0) return this.onJob(o); if (o.to > 0) return this.post(this.links.get(o.to), o); this.relay({ ...o, to: -1 }, o.id); if (o.id !== this.id) this.onJob({ ...o, to: -1 }); }
+  onJob(o) { const p = this.players.get(o.id); if (p && (o.to === -1 || o.to === this.id) && o.m && typeof o.m === 'object') this.api.job?.(o.m, p); }
   /** Another player's fist, foot or car has caught this one. Everything is limited, whatever they send. */
   onBlow(m) {
     const p = this.players.get(m.id), now = performance.now(), ok = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite); if (!p || m.k !== 'blow' || m.to !== this.id || now < (p.blowUntil || 0) || !ok(m.v, 3) || !ok(m.hit, 4)) return; p.blowUntil = now + 250; const l = Math.hypot(...m.v), k = l > 14 ? 14 / l : 1, i = Math.hypot(m.hit[1], m.hit[2], m.hit[3]), q = i > 120 ? 120 / i : 1; this.api.blow?.({ v: m.v.map((x) => x * k), hit: [clamp(Math.round(m.hit[0]), 0, 12), m.hit[1] * q, m.hit[2] * q, m.hit[3] * q], down: !!m.down }, p);
