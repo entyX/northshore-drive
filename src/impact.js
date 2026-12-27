@@ -12,6 +12,7 @@ import { Falls } from './falls.js';
 import { Bits } from './bits.js';
 import { Crumple } from './crumple.js';
 import { ready } from './vehicles.js';
+import { harmOf } from './vitals.js';
 import { stallKey } from './cars.js';
 import { terrain } from './data.js';
 import { overlap, shove } from './net.js';
@@ -105,6 +106,7 @@ export class Impact {
   /** Contacts of the last step, hardest first. */
   damage() {
     const l = this.jobs.sort((a, b) => b.rel - a.rel); this.jobs = []; let n = 0; const you = this.player.driving ? this.player.car.sim : null;
+    for (const h of l) { if (h.rel < 7) break; for (const [t, o] of [[h.a, h.b], [h.b, h.a]]) if (t.kind === 'body' && t.who && t.part < 3 && o.kind !== 'body' && o.kind !== 'bit' && !h.pass) { if (t.who.slam > this.t) break; t.who.slam = this.t + 0.5; const n = harmOf(h.rel, 6.5) * (t.part === 2 ? 0.8 : 0.5); if (t.who.isPlayer) this.on.slam?.(n); else if (t.who.tag !== undefined && !t.who.dead) this.people.wound(t.who, n, t.who.lastBy || null); break; } } // a body thrown against a wall or the road
     for (const h of l) {
       const A = h.a, B = h.b; if (A.kind !== 'car' && B.kind !== 'car' || h.rel < 2 || h.pass) continue; if (n++ > 10) break; let deep = 0; const ma = A.still ? 1e5 : A.mass || 1e5, mb = B.still ? 1e5 : B.mass || 1e5;
       for (const [t, o, s, me, other] of [[A, B, -1, ma, mb], [B, A, 1, mb, ma]]) { if (t.kind !== 'car') continue; if (o.kind === 'bit' || o.kind === 'body') continue; const dv = (h.rel * other) / (me + other); deep = Math.max(deep, this.bend(t, h, [h.nx * s, h.ny * s, h.nz * s], dv, o.kind === 'car' ? 0.8 : o.wide || (o.kind === 'tree' ? 0.35 : 1), o.kind)); }
@@ -117,11 +119,11 @@ export class Impact {
   /** Bends a car whose crash was worked out elsewhere, as between two players. n points into the car; arm: metres ahead of its middle. */
   dent(v, s, spec, nx, nz, dv, arm = 0) { if (dv < 1.6) return; const f = Math.sin(s.h), g = Math.cos(s.h), a = -(nx * f + nz * g), l = -(nx * g - nz * f), k = Math.min(spec.L / 2 / Math.max(Math.abs(a), 1e-3), spec.W / 2 / Math.max(Math.abs(l), 1e-3)), along = Math.abs(a) > 0.75 ? a * k : Math.max(-spec.L / 2, Math.min(spec.L / 2, arm)), x = s.x + f * along + g * l * k, z = s.z + g * along - f * l * k; this.bend({ v, o: s, spec, x: s.x, y: s.y, z: s.z, q: carTurn(s.h, s.pitch || 0, s.roll || 0) }, { x, y: s.y + 0.55, z }, [nx, 0, nz], dv, 0.8, 'car'); }
   /** A patrol car that gets bent needs a body of its own: undamaged ones share one (patrol.js). */
-  dress(u) { u.spec = u.sim.spec; u.vis = this.fleet.model(u.spec, '#f4f5f3'); (this.dressed ||= new Set()).add(u); this.fleet.pose(u); }
+  dress(u) { u.spec = u.sim.spec; u.vis = this.fleet.model(u.spec, u.spec.coat || '#f4f5f3'); (this.dressed ||= new Set()).add(u); this.fleet.pose(u); }
   /** Folds a car's body at a contact. n points into the car. */
   bend(t, h, n, dv, wide, by) {
     const v = t.v || t.u; if (t.u && !t.u.vis && dv > 2.4 && this.bits) this.dress(t.u); const vis = v?.vis || t.u?.vis; if (!vis || dv < 1.6) return 0; qa.fromArray(t.q).invert(); const p = va.set(h.x - t.x, h.y - t.y, h.z - t.z).applyQuaternion(qa).toArray(), d = vb.set(...n).applyQuaternion(qa).toArray(), c = t.spec; if (by === 'ground' && (p[1] < c.sill + 0.12 && Math.abs(d[1]) > 0.5 || dv < 3)) return 0; if (Math.abs(d[1]) < 0.75 && by !== 'ground') { d[1] *= 0.25; p[1] = clamp(p[1], 0.35, c.belt); }
-    const C = (v.crumple ||= new Crumple(c)), deep = C.hit(p, d, dv, wide); if ((v.bends ||= []).length < 24) v.bends.push([...p, ...d, dv, wide].map((k) => Math.round(k * 1000) / 1000)); v.shook = Math.max(v.shook || 0, dv); (this.torn ||= new Set()).add(v); v.last = { vis, v: h.va && (t === h.a ? h.va : h.vb), d }; return deep;
+    const C = (v.crumple ||= new Crumple(c)), deep = C.hit(p, d, dv, wide); if ((v.bends ||= []).length < 24) v.bends.push([...p, ...d, dv, wide].map((k) => Math.round(k * 1000) / 1000)); v.shook = Math.max(v.shook || 0, dv); this.on.jolt?.(v, dv, d, p); (this.torn ||= new Set()).add(v); v.last = { vis, v: h.va && (t === h.a ? h.va : h.vb), d }; return deep;
   }
   /** The same dent on another player's screen. b: where, which way, how hard and how wide, in the car's own frame. */
   fold(v, vis, spec, b) { const d = b.slice(3, 6); v.spec = spec; (v.crumple ||= new Crumple(spec)).hit(b.slice(0, 3), d, b[6], b[7]); v.shook = Math.max(v.shook || 0, b[6]); v.last = { vis, v: [0, 0, 0], d }; (this.torn ||= new Set()).add(v); }
@@ -154,7 +156,7 @@ export class Impact {
   /** The player on foot can be caught by a car as well. */
   walkers() {
     const P = this.player, W = P.riding ? P.ride.sim : P.walker; if (!P.walking && !P.riding) return; for (const t of this.cars.values()) { if (t.s || t.gone) continue; const v = t.how === 'free' ? this.R.speed(t) : t.asked; if (!v) continue; const sp = hyp(v[0], v[2]); if (sp < 2.4 || Math.abs(t.y - W.y) > 1.8) continue; const c = t.spec, q = va.set(0, 0, 1).applyQuaternion(qa.fromArray(t.q)), h = Math.atan2(q.x, q.z), f = Math.sin(h), g = Math.cos(h), dx = W.x - t.x - v[0] * 0.03, dz = W.z - t.z - v[2] * 0.03, a = dx * f + dz * g, l = dx * g - dz * f; if (Math.abs(a) > c.L / 2 + 0.3 || Math.abs(l) > c.W / 2 + 0.3) continue;
-      if ((dx * v[0] + dz * v[2]) / sp < 0) continue; const k = c.L / 2 + 0.36 - Math.abs(a); if (Math.abs(l) < c.W / 2) { W.x += f * Math.sign(a) * k; W.z += g * Math.sign(a) * k; } const o = { v: [v[0] * 0.8, Math.min(3.4, sp * 0.2), v[2] * 0.8], hits: [[8, v[0] * 4, 0, v[2] * 4], [11, v[0] * 4, 0, v[2] * 4]], wait: 0.8 };
+      if ((dx * v[0] + dz * v[2]) / sp < 0) continue; const k = c.L / 2 + 0.36 - Math.abs(a); if (Math.abs(l) < c.W / 2) { W.x += f * Math.sign(a) * k; W.z += g * Math.sign(a) * k; } const o = { v: [v[0] * 0.8, Math.min(3.4, sp * 0.2), v[2] * 0.8], hits: [[8, v[0] * 4, 0, v[2] * 4], [11, v[0] * 4, 0, v[2] * 4]], wait: 0.8, under: !P.riding };
       if (P.riding ? P.thrown(o.v, { ...o, bike: [v[0] * 0.9, Math.min(4, sp * 0.22), v[2] * 0.9] }) : P.fall(o)) this.on.hurt?.(sp); return; }
   }
   /** Someone walking into loose things shoves them along: light ones roll away, heavy ones barely move. */

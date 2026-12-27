@@ -9,6 +9,7 @@ import { siteMaterial, plantMaterial, cardMaterial } from './materials.js';
 import { Kit, Cards } from './kit.js';
 import { Breakables, PANEL, fenceKey } from './breakable.js';
 import { PARK, PARK_SMALL, parkSpot, parkSolids, parkWords } from './parks.js';
+import { STREET, STREET_SMALL, streetSolids, streetWords } from './streets.js';
 const CELL = 80, SHOW = 430, STONE = '#b7b3a8', CURB = '#a5a196', BRICK = '#85786d', STEEL = '#8d9597', DARK = '#33383b', WOOD = '#8f6c49', OLD = '#7a6a57', TAU = Math.PI * 2;
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 /** Points every `step` metres or less along a line, each with its direction. */
@@ -57,7 +58,7 @@ export function addSite(ground, sites, way = ways(ground.w)) {
     for (const p of T.boardwalk || []) { const l = boards(w, p); for (let i = 1; i < l.length; i++) deck(l[i - 1][0], l[i - 1][1], l[i][0], l[i][1], l[i - 1][4], l[i][4], 1.15); }
     for (const [x, z, h, hx, hz] of T.deck || []) if (hx) { const y = deckLevel(w, T, x, z); deck(x - Math.cos(h) * hx, z + Math.sin(h) * hx, x + Math.cos(h) * hx, z - Math.sin(h) * hx, y, y, hz); }
   }
-  for (const { things: T } of sites) parkSolids(T, w, { add, wall, slab, deck, tag });
+  for (const { things: T } of sites) { parkSolids(T, w, { add, wall, slab, deck, tag }); streetSolids(T, w, { add, slab, tag }); }
   const yards = sites.flatMap((q) => q.things.cedar || []); if (yards.length) ground.solid = new Yards(S, yards, way, B); return way;
 }
 /** A viewing deck joins its boardwalk without a step. */
@@ -68,8 +69,8 @@ export function roofAt(ground, x, z) { const w = ground.w; for (const i of groun
 // ------------------------------------------------------------ shapes: each gets a kit already standing at the object
 const RAIL = (k, l, h = 1) => { for (let i = 0; i < l.length; i++) { const [x, y, z] = l[i]; k.post(x, y, z, h, 0.03, DARK, 5); if (i) { const [a, b, c] = l[i - 1]; k.bar(a, b + h, c, x, y + h, z, 0.028, DARK, 5); k.bar(a, b + h * 0.55, c, x, y + h * 0.55, z, 0.016, DARK, 4); } } };
 /** Yard and street things too small to matter from afar. */
-const CLOSE = 210, SMALL = new Set(['cedar', 'hut', 'trampoline', 'wheelie', 'stack', 'mailbox', 'postbox', 'cabinet', 'seat', 'swings', 'climber', 'seesaw', 'spring', 'corral', 'plates', 'hydrant', 'bins', 'cafe', 'meter', ...PARK_SMALL]);
-export const DRAW = { ...PARK,
+const CLOSE = 250, SMALL = new Set(['cedar', 'hut', 'trampoline', 'wheelie', 'stack', 'mailbox', 'postbox', 'cabinet', 'seat', 'swings', 'climber', 'seesaw', 'spring', 'corral', 'plates', 'hydrant', 'bins', 'cafe', 'meter', ...PARK_SMALL, ...STREET_SMALL]);
+export const DRAW = { ...PARK, ...STREET,
   planter(k, [r], { y }) {
     const cx = r.reduce((a, p) => a + p[0], 0) / r.length, cz = r.reduce((a, p) => a + p[1], 0) / r.length, top = Math.max(...r.map((p) => y(p[0], p[1]))) + 0.46; k.at(0, 0, 0);
     for (let i = 0; i < r.length; i++) { const [ax, az] = r[i], [bx, bz] = r[(i + 1) % r.length], l = Math.hypot(bx - ax, bz - az), h = Math.atan2(bx - ax, bz - az), lo = Math.min(y(ax, az), y(bx, bz)) - 0.3; k.at((ax + bx) / 2, 0, (az + bz) / 2, h).box(0.32, top - lo, l + 0.3, 0, (top + lo) / 2, 0, STONE).box(0.42, 0.07, l + 0.42, 0, top + 0.03, 0, '#c6c2b7'); if (l > 2.6) { const out = (Math.cos(h) * ((ax + bx) / 2 - cx) - Math.sin(h) * ((az + bz) / 2 - cz)) > 0 ? 1 : -1, n = Math.floor(l / 2.8); for (let j = 0; j < n; j++) for (const s of [-0.13, 0, 0.13]) k.box(0.11, 0.05, 1.9, out * 0.02 + s, top + 0.1, (j - (n - 1) / 2) * 2.7, WOOD); } }
@@ -188,7 +189,7 @@ export class Site {
   }
   /** Every text of the campuses on one picture. */
   words(aniso) {
-    const T = new Set(); for (const { things: t } of this.w.sites || []) { for (const q of t.sign || []) { T.add(q[3]); T.add(q[4]); } for (const q of t.letters || []) T.add(q[3]); for (const q of parkWords(t)) T.add(q); for (const q of t.scoreboard || []) { T.add(q[3]); T.add('NORTH CREEK'); T.add('HOME  21   4:07   14  GUEST'); } }
+    const T = new Set(); for (const { things: t } of this.w.sites || []) { for (const q of t.sign || []) { T.add(q[3]); T.add(q[4]); } for (const q of t.letters || []) T.add(q[3]); for (const q of [...parkWords(t), ...streetWords(t)]) T.add(q); for (const q of t.scoreboard || []) { T.add(q[3]); T.add('NORTH CREEK'); T.add('HOME  21   4:07   14  GUEST'); } }
     const c = document.createElement('canvas'); c.width = 1024; c.height = Math.max(64, T.size * 64); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = '700 50px Overpass, sans-serif'; g.textBaseline = 'middle'; this.rows = new Map(); [...T].forEach((t, i) => { const m = Math.min(1000, g.measureText(t).width); g.fillText(t, 8, i * 64 + 35, 1000); this.rows.set(t, [i, m + 16]); });
     const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = aniso; this.wordH = c.height; this.wordMat = cardMaterial(m);
   }

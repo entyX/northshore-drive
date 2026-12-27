@@ -32,7 +32,7 @@ await p.keyboard.down('w'); await wait(2600); await p.keyboard.up('w'); await p.
 
 // map
 await p.keyboard.press('m'); ok(await p.isVisible('#map'), 'M opens the map'); await p.fill('#q', 'inglemoor'); await p.click('#results button'); ok(/Inglemoor/i.test(await text('#pin em')), 'search finds Inglemoor'); await p.click('[data-a=route]'); await wait(700); ok(await p.isVisible('#guide'), `route sign: ${await text('#guide span')}`); await shot('route');
-await p.keyboard.press('m'); await p.fill('#q', '18115 campus way ne'); await wait(300); ok(/18115 Campus Way/.test(await text('#results')), 'the map search knows addresses'); await p.fill('#q', 'bothell high'); await p.click('#results button'); await p.click('[data-a=jump]'); await wait(3500); await shot('jump');
+await p.keyboard.press('m'); await p.fill('#q', '18115 campus way ne'); await wait(300); ok(/18115 Campus Way/.test(await text('#results')), 'the map search knows addresses'); await p.fill('#q', 'bothell high'); await p.click('#results button'); await p.click('[data-a=go]'); await wait(3500); await shot('jump');
 await p.keyboard.press('g'); ok(/Ultra|Low|Medium|High/.test(await text('#toast')), 'G cycles graphics'); await p.keyboard.press('v'); ok(/Model/.test(await text('#toast')), 'V changes style'); await p.keyboard.press('Escape'); ok(await p.isVisible('#menu'), 'Esc opens the menu');
 
 // opening a parked car: only the dev server exposes the handle used to stand next to one

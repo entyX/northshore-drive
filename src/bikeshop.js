@@ -22,6 +22,7 @@ export const STOCK = [
   ...[-1.5, -3.35, -5.2, -7.05].map((z, i) => [['road', 'trail', 'road', 'hybrid'][i], ['#c3161c', '#1f4e79', '#e8e6df', '#2f6f6a'][i], 6.18, z, i % 2 ? Math.PI : 0, 1.75, false]),
   ...[-1.5, -3.35, -5.2].map((z, i) => [['hybrid', 'ebike', 'city'][i], ['#23272b', '#7a8a94', '#7fa9a3'][i], 5.9, z, i % 2 ? 0 : Math.PI, 0, true]),
   ...[-1.9, -3.0, -4.1, -5.2, -6.3].map((z, i) => [['ebike', 'ebike', 'hybrid', 'trail', 'road'][i], ['#2f6f6a', '#b9bdc0', '#1f4e79', '#d9611e', '#20242a'][i], 3.0, z, Math.PI / 2 + 0.25, 0, true]),
+  ...[-7.1, -7.75].map((z, i) => ['scooter', ['#23272b', '#c3161c'][i], 1.9 - i * 0.05, z, Math.PI / 2 + 0.2, 0, true]),
   ['trail', '#30a45b', -5.1, -1.25, Math.PI / 2, 0.3, false], ['ebike', '#c3161c', 2.6, -0.95, Math.PI / 2, 0.3, false], ['road', '#1f4e79', -3.1, -7.15, Math.PI / 2, 0.62, false], ['hybrid', '#d9a21e', -5.0, -7.55, -1.35, 0.62, false],
 ];
 export const stock = () => STOCK.map(([kind, paint, x, z, turn, up, free]) => { const [X, Z] = out(x, z); return { kind, paint, x: X, y: O[1] + 0.07 + up, z: Z, h: H + turn, tilt: free ? 0.03 : 0, wall: !free, shop: true }; });

@@ -4,6 +4,7 @@ import { Character } from './character.js';
 import { terrain } from './data.js';
 import { restyle } from './restyle.js';
 import { ridePose, blend } from './riding.js';
+import { swimPose } from './boating.js';
 import { BIKES } from './bikeshapes.js';
 import { N, turns } from './rig.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
@@ -27,29 +28,33 @@ export class Player {
    */
   fall(o = {}) {
     if (!this.falls || !this.walking) return false; const W = this.walker, F = this.figure, own = [W.vx, W.vy, W.vz], v = (o.v || [0, 0, 0]).map((k, i) => k + own[i]); F.root.position.y = W.y - this.sole;
-    this.fallen = this.falls.start({ world: F.spread(o.from || { x: W.x, y: W.y - this.sole, z: W.z, h: W.h }), v, hits: o.hits, owner: this, wait: o.wait || 0, up: (r) => { this.fallen = null; W.place(r.x, r.z, r.h, r.y); F.move = F.run = F.airT = F.crouch = 0; this.set('walking'); } }); if (!this.fallen) return false; W.stop(); this.hurt = null; this.set('fallen'); return true;
+    this.fallen = this.falls.start({ world: F.spread(o.from || { x: W.x, y: W.y - this.sole, z: W.z, h: W.h }), v, hits: o.hits, owner: this, wait: o.wait || 0, under: o.under, up: (r) => { this.fallen = null; W.place(r.x, r.z, r.h, r.y); F.move = F.run = F.airT = F.crouch = 0; this.set('walking'); } }); if (!this.fallen) return false; W.stop(); this.hurt = null; this.set('fallen'); return true;
   }
+  /** A leap forward with no plan for the landing. */
+  dive() { const W = this.walker, s = Math.sin(W.h), c = Math.cos(W.h), k = 1.6 + Math.min(1.8, W.speed * 0.35); if (W.wade > 0.5) return false; return this.fall({ v: [s * k, W.air ? 0.8 : 2.7, c * k], hits: [[1, s * 26, 10, c * 26]], wait: -0.6 }); }
   /** Struck but still standing. */
   flinch(side, vx, vz) { if (!this.walking) return; this.hurt = { name: 'flinch', t: 0, side }; this.walker.vx += vx; this.walker.vz += vz; }
   // ---- bikes, e-bikes and e-scooters
-  /** t: what cycles.closest() found. */
+  /** t: what closest() of the bikes, the boats or the helicopters found; `keeper` says whose it is. */
   mount(t) {
-    if (!this.walking || !this.cycles) return false; const W = this.walker, q = this.cycles.take(t), s = q.sim; q.rider = this; s.place(q.x, q.z, q.h, W.y); this.ride = q; this.k = 0; this.from = [W.x, this.figure.root.position.y, W.z, W.h, this.figure.P.slice()]; W.stop(); this.hurt = null; this.set('riding'); this.events.emit('mount', { kind: q.kind }); return true;
+    const K = t.keeper || this.cycles; if (!this.walking || !K) return false; const W = this.walker, q = K.take(t); if (!q) return false; const s = q.sim; q.rider = this; if (q.craft) K.place(q); else s.place(q.x, q.z, q.h, W.y); this.ride = q; this.k = 0; this.from = [W.x, this.figure.root.position.y, W.z, W.h, this.figure.P.slice()]; if (q.kind === 'chute') this.k = 1; W.stop(); this.hurt = null; this.set('riding'); this.events.emit('mount', { kind: q.kind }); return true;
   }
   /** Off the bike and beside it. Returns '' or why not. */
   dismount() {
-    if (!this.riding) return 'Not on a bike'; const q = this.ride, s = q.sim; if (s.speed > 3.2 || s.air) return 'Slow down first'; for (const [a, b] of [[0.62, 0], [-0.62, 0], [0.5, -0.6], [-0.5, -0.6], [0, -1.3], [0, 1.3]]) { const x = s.x + Math.cos(s.h) * a + Math.sin(s.h) * b, z = s.z - Math.sin(s.h) * a + Math.cos(s.h) * b, y = this.ground.height(x, z, s.y); if (Math.abs(y - s.y) > 0.6 || touch(this.ground, x, z, 0.33, y)) continue; this.ride = null; this.cycles.park(q); this.walker.place(x, z, s.h, y); this.set('walking'); return ''; } return 'No room to get off here';
+    if (!this.riding) return 'Not on a bike'; const q = this.ride, s = q.sim; if (q.craft) { const at = q.keeper.leave(q); if (typeof at === 'string') return at; if (at.jump) { this.ride = null; q.rider = null; q.keeper.park(q); this.set('walking'); this.mount({ keeper: q.keeper, kind: 'chute', chute: at.jump }); return ''; } this.ride = null; q.rider = null; q.keeper.park(q); this.walker.place(at.x, at.z, at.h, at.y); if (at.swim) this.walker.wade = 1; this.set('walking'); return ''; } if (s.speed > 3.2 || s.air) return 'Slow down first'; for (const [a, b] of [[0.62, 0], [-0.62, 0], [0.5, -0.6], [-0.5, -0.6], [0, -1.3], [0, 1.3]]) { const x = s.x + Math.cos(s.h) * a + Math.sin(s.h) * b, z = s.z - Math.sin(s.h) * a + Math.cos(s.h) * b, y = this.ground.height(x, z, s.y); if (Math.abs(y - s.y) > 0.6 || touch(this.ground, x, z, 0.33, y)) continue; this.ride = null; this.cycles.park(q); this.walker.place(x, z, s.h, y); this.set('walking'); return ''; } return 'No room to get off here';
   }
   /** The ride ends whether the rider wants it or not. v: speed of the body; o as for fall(). */
   thrown(v, o = {}) {
-    const q = this.ride; if (!q) return false; const s = q.sim, f = Math.sin(s.h), c = Math.cos(s.h), own = [f * s.vf + c * s.vl, 0, c * s.vf - f * s.vl]; this.ride = null; s.crash = null; this.walker.place(s.x, s.z, s.h, s.y); this.set('walking'); const down = this.fall({ v, ...o, from: this.stance(s) }); this.cycles.spill(q, o.bike || [own[0] * 0.5, 0.6, own[2] * 0.5]); return down;
+    const q = this.ride; if (!q) return false; if (q.craft) return this.overboard(v, o); const s = q.sim, f = Math.sin(s.h), c = Math.cos(s.h), own = [f * s.vf + c * s.vl, 0, c * s.vf - f * s.vl]; this.ride = null; s.crash = null; this.walker.place(s.x, s.z, s.h, s.y); this.set('walking'); const down = this.fall({ v, ...o, from: this.stance(s) }); this.cycles.spill(q, o.bike || [own[0] * 0.5, 0.6, own[2] * 0.5]); return down;
   }
+  /** Out of a boat or a helicopter with speed v: into the water, or onto whatever is below. */
+  overboard(v = [0, 0, 0], o = {}) { const q = this.ride, s = q.sim, W = this.walker, at = o.at || [s.x, s.z, s.y]; this.ride = null; q.rider = null; s.crash = null; q.keeper.park(q, true); W.place(at[0], at[1], s.h, at[2] + 1); this.set('walking'); const wet = this.ground.kind(W.x, W.z, W.y) === 3 && at[2] - W.y < 4; if (wet) { W.vx = v[0] * 0.4; W.vz = v[2] * 0.4; W.wade = 1; W.swim = 1; return true; } if (at[2] - W.y > 0.6) W.y = at[2]; return this.fall({ ...o, v }); }
   /** Where the body is on a moving bike, for the fall that follows. */
   stance(s) { return { x: s.x, y: s.y - 0.02, z: s.z, h: s.h }; }
   /** Puts the bike down without anyone falling: a jump across the map. */
-  unride() { const q = this.ride; if (!q) return; this.ride = null; this.cycles.park(q); }
+  unride() { const q = this.ride; if (!q) return; this.ride = null; q.rider = null; (q.keeper || this.cycles).park(q); }
   riderStep(dt) {
-    const q = this.ride, s = q.sim, F = this.figure, S = BIKES[q.kind], r = F.root; F.t += dt; this.cycles.carry(q); this.k = Math.min(1, this.k + dt / 0.42); const P = ridePose((this.RP ||= new Float32Array(N)), S, { turn: s.turn, steer: s.steer, lean: s.lean, stand: s.stand, effort: s.effort, air: s.air ? 1 : 0, look: clampTurn(s.r * 0.22), t: F.t }), e = ease(this.k); let x = s.x, y = s.y - 0.02, z = s.z, h = s.h; if (e < 1) { const a = this.from; blend(P, a[4], P, e); x = mix(a[0], x, e); y = mix(a[1], y, e) + Math.sin(e * Math.PI) * 0.12; z = mix(a[2], z, e); h = a[3] + wrap(h - a[3]) * e; } F.P.set(P); F.chest.scale.set(1, 1, 1); F.set(turns(P, F.q), P); r.position.set(x, y, z); r.rotation.set(-s.pitch * e, h, -s.roll * e); this.walker.x = s.x; this.walker.y = s.y; this.walker.z = s.z; this.walker.h = s.h;
+    const q = this.ride, s = q.sim, F = this.figure, S = BIKES[q.kind], r = F.root; F.t += dt; (q.keeper || this.cycles).carry(q); this.k = Math.min(1, this.k + dt / 0.42); const P = q.craft ? q.keeper.pose(q, (this.RP ||= new Float32Array(N)), F.t) : ridePose((this.RP ||= new Float32Array(N)), S, { turn: s.turn, steer: s.steer, lean: s.lean, stand: s.stand, effort: s.effort, air: s.air ? 1 : 0, look: clampTurn(s.r * 0.22), t: F.t }), e = ease(this.k); let x = s.x, y = s.y - (q.craft ? 0 : 0.02), z = s.z, h = s.h; if (e < 1) { const a = this.from; blend(P, a[4], P, e); x = mix(a[0], x, e); y = mix(a[1], y, e) + Math.sin(e * Math.PI) * 0.12; z = mix(a[2], z, e); h = a[3] + wrap(h - a[3]) * e; } F.P.set(P); F.chest.scale.set(1, 1, 1); F.set(turns(P, F.q), P); r.position.set(x, y, z); r.rotation.order = 'YXZ'; r.rotation.set(-s.pitch * e, h, -s.roll * e); r.visible = !q.hidden; this.walker.x = s.x; this.walker.y = s.y; this.walker.z = s.z; this.walker.h = s.h;
   }
 
   walk(x, z, h, y) { if (this.car) this.leaveCar(); this.unride(); this.falls?.drop(this.fallen); this.fallen = null; this.walker.place(x, z, h, y); this.set('walking'); }
@@ -73,7 +78,7 @@ export class Player {
     const W = this.walker, F = this.figure, r = F.root; r.visible = !this.driving; if (this.driving) return; if (this.riding) { this.riderStep(dt); return; } r.rotation.x = r.rotation.z = 0;
     if (this.state === 'fallen') { const f = this.fallen; if (!f) { this.set('walking'); return; } W.x = f.x; W.z = f.z; const y = this.ground.height(f.x, f.z, f.y + 0.4); W.y = Math.max(y, f.y - 0.95); W.vx = W.vz = 0; F.show(f.joints()); return; }
     if (this.hurt && (this.hurt.t += dt) > 0.55) this.hurt = null; this.sore = Math.max(0, (this.sore || 0) - dt);
-    if (this.walking) { W.step(dt, input); if (W.landed > 9.5 && this.fall({ v: [W.vx * 0.5, -1, W.vz * 0.5], wait: 0.6 })) return; F.pose(dt, { speed: W.speed, air: W.air, landed: W.landed, reach: input.reach || 0, act: input.act || this.hurt, grade: W.grade }); this.sole += (this.sink(W.x, W.z, W.y) - this.sole) * Math.min(1, dt * 10); r.position.set(W.x, W.y - this.sole - W.wade * 0.45, W.z); r.rotation.y = W.h; return; }
+    if (this.walking) { W.step(dt, input); if (W.landed > 9.5 && this.fall({ v: [W.vx * 0.5, -1, W.vz * 0.5], wait: 0.6 })) return; F.pose(dt, { speed: W.speed, air: W.air, landed: W.landed, reach: input.reach || 0, act: this.hurt || input.act, stance: input.stance, sit: input.sit || 0, low: input.sit ? 0.5 : undefined, grade: W.grade }); this.sole += (this.sink(W.x, W.z, W.y) - this.sole) * Math.min(1, dt * 10); const deep = W.swim || 0; r.position.set(W.x, W.y - this.sole - W.wade * 0.45 * (1 - deep), W.z); r.rotation.y = W.h; if (deep > 0.02) { const go = Math.min(1, W.speed / 0.9); this.crawl = ((this.crawl || 0) + dt * (0.35 + W.speed * 0.42)) % 1; const P = swimPose((this.RP ||= new Float32Array(N)), this.crawl, this.go = (this.go || 0) + (go - (this.go || 0)) * Math.min(1, dt * 5), F.t); blend(P, F.P, P, deep); F.P.set(P); F.set(turns(P, F.q), P); } return; }
     const v = this.car, s = v.sim, inn = this.state === 'entering', side = this.side; this.k = Math.min(1, this.k + dt / (inn ? IN : OUT)); const t = this.k, seat = [s.x + Math.cos(s.h) * side * v.spec.W * 0.2, s.z - Math.sin(s.h) * side * v.spec.W * 0.2];
     // First walk to the door, then turn, crouch and slide across the sill. Leaving runs it backwards.
     const a = inn ? Math.min(1, t / 0.4) : 1, b = inn ? ease(Math.max(0, (t - 0.4) / 0.6)) : 1 - ease(t), from = inn ? this.from : [...this.at, W.h], dx = mix(from[0], this.at[0], ease(a)), dz = mix(from[1], this.at[1], ease(a)), x = mix(dx, seat[0], b), z = mix(dz, seat[1], b), out = s.h + (side * Math.PI) / 2; const y = mix(this.ground.height(dx, dz, s.y) - 0.07, s.y + (v.spec.bus ? 0.8 : v.spec.sill * 0.6), b);

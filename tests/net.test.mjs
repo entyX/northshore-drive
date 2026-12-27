@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { packLook, newLook, anyLook } from '../src/looks.js';
-import { newCode, readCode, cleanPlayer, cleanState, Remote, Room, overlap } from '../src/net.js';
+import { newCode, readCode, cleanPlayer, cleanState, Remote, Room, overlap, WALK, RIDE } from '../src/net.js';
 import { CARS } from '../src/vehicles.js';
 const S = (t, x, z, o = {}) => [t, x, 0, z, o.h ?? 0, 0, 0, o.vf ?? 0, 0, 0, 0], near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} vs ${b}`);
 
@@ -39,4 +39,9 @@ test('a punch or a car knocks a friend down, within limits, and moves travel wit
   const { b, blows } = pair('wren', 'wren'); b.blow(0, { v: [2, 1, 0], hit: [2, 20, 0, 0], down: true }); assert.equal(blows.length, 1); assert.ok(blows[0][1].down); b.blow(0, { v: [2, 1, 0], hit: [2, 20, 0, 0], down: true }); assert.equal(blows.length, 1, 'not twice at once');
   const q = pair('wren', 'wren'); q.b.blow(0, { v: [900, 0, 0], hit: [99, 1e6, 0, 0] }); assert.ok(Math.hypot(...q.blows[0][1].v) < 15 && q.blows[0][1].hit[0] <= 12 && q.blows[0][1].hit[1] <= 121); for (const bad of [{ v: 'x', hit: [1, 1, 1, 1] }, { v: [1, 1, 1], hit: [1, NaN, 1, 1] }]) { const r = pair('wren', 'wren'); r.b.blow(0, bad); assert.equal(r.blows.length, 0); }
   const r = pair('wren', 'wren'), me = sim('wren', 0, 0, 9), P = r.b.players.get(0); P.pose = { x: 0, y: 0, z: 1.8, h: 0, vf: 0, vl: 0, flags: WALK }; r.b.collide(me); assert.equal(r.blows.length, 1); assert.ok(r.blows[0][1].v[2] > 5); P.pose.flags |= DOWN; P.hitUntil = 0; r.b.collide(me); assert.equal(r.blows.length, 1, 'not while lying down');
+});
+test('a bike or scooter knocks a friend down, walking or riding, and stops at their car', () => {
+  const R = new Room({ me: () => ({}), change() {}, message() {}, ran: (p, v, b, car) => { R.last = [p.id, v, car]; } }), sent = []; R.isHost = true; R.blow = (to, b) => sent.push([to, b]); R.add(3, { name: 'F' }, true); const p = R.players.get(3), sim = { x: 0, y: 0, z: 0, h: 0, vf: 6, vl: 0, spec: { L: 1.75, W: 0.6, wb: 1.05, bike: true } };
+  for (const flags of [WALK, WALK | RIDE]) { p.hitUntil = 0; p.pose = { x: 0.2, y: 0, z: 0.9, h: 1, vf: 0, vl: 0, flags }; const m = R.brush(sim); assert.ok(m && !m.car && m.v === 6); assert.equal(R.last[2], false); assert.ok(sent.at(-1)[1].down && sent.at(-1)[1].v[2] > 1); } assert.equal(R.brush(sim), null, 'not twice at once');
+  p.hitUntil = 0; p.pose = { ...p.pose, z: -1.2 }; assert.equal(R.brush(sim), null, 'not someone already passed'); p.pose = { x: 0, y: 0, z: p.spec.L / 2 + 0.4, h: 0, vf: 0, vl: 0, flags: 0 }; const c = R.brush(sim); assert.ok(c.car && c.v > 5 && c.nz < 0, JSON.stringify(c));
 });

@@ -14,14 +14,14 @@ const CELL = 40, SIGHT = 120, FINE = 12, NEAR = 14, MANY = 90, hash = (x, z) => 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
 /** What stands in a rack: ordinary bikes, a row of share scooters, a dock of share e-bikes, or the shop's own. */
 export const STAND = { RACK: 0, SCOOTERS: 1, DOCK: 2 };
-const FULL = { 0: 0.62, 1: 0.86, 2: 0.8 };
+const FULL = { 0: 0.62, 1: 0.86, 2: 0.8, 3: 1 };
 
 /** Places for bikes from life.json: [{ x, z, h, kind, paint, tilt }] and the hoops they lean on [x, z, h]. */
 export function slotsOf(life) {
   const out = [], hoops = [], docks = []; for (const [x, z, a, n, type = 0] of [...life.racks, ...(life.stands || [])]) {
     const h = a / 100, gap = type === 1 ? 0.62 : type === 2 ? 0.85 : 0.9; for (let i = 0; i < n; i++) {
       const s = (i - (n - 1) / 2) * gap, px = x / 10 + Math.sin(h) * s, pz = z / 10 + Math.cos(h) * s, k = hash(px, pz), k2 = hash(pz, px + 3); if (type === 0) hoops.push([px, pz, h + Math.PI / 2]); if (type === 2) docks.push([px, pz, h + Math.PI / 2]); if (k > FULL[type]) continue;
-      const kind = type === 1 ? 'scooter' : type === 2 ? 'ebike' : pickKind(k / FULL[0], 0.05), face = h + Math.PI / 2 + (type === 0 && k2 < 0.5 ? Math.PI : 0) + (k2 - 0.5) * (type === 0 ? 0.16 : 0.08), o = type === 0 ? 0.17 : 0; out.push({ x: px + Math.sin(h) * o, z: pz + Math.cos(h) * o, h: face, kind, paint: type === 0 ? paintOf(kind, k2 * 97) : type === 1 ? paintOf(kind, hash(x, z) * 97) : '#2f6f6a', tilt: type === 0 ? 0.05 : type === 1 ? 0.12 : 0 });
+      const kind = type === 3 ? 'trail' : type === 1 ? 'scooter' : type === 2 ? 'ebike' : pickKind(k / FULL[0], 0.05), face = h + Math.PI / 2 + (type === 0 && k2 < 0.5 ? Math.PI : 0) + (k2 - 0.5) * (type === 0 ? 0.16 : 0.08), o = type === 0 ? 0.17 : 0; out.push({ x: px + Math.sin(h) * o, z: pz + Math.cos(h) * o, h: face, kind, paint: type === 0 ? paintOf(kind, k2 * 97) : type === 1 ? paintOf(kind, hash(x, z) * 97) : '#2f6f6a', tilt: type === 0 ? 0.05 : type === 1 ? 0.12 : 0 });
     }
   } return { slots: out, hoops, docks };
 }
@@ -44,11 +44,11 @@ export class Cycles {
   // ---------------------------------------------------------- taking, riding, dropping
   /** The bike someone on foot could take: { slot } or { ride }. The one they face wins. */
   closest(x, z, y, h, r = 1.35) {
-    let best = null, bd = 1e9; const see = (o, k) => { const d = hyp(o.x - x, o.z - z); if (d > r || Math.abs(o.y - y) > 1.4) return; const f = d + 0.6 * (1 - Math.cos(Math.atan2(o.x - x, o.z - z) - h)); if (f < bd) { bd = f; best = { [k]: o, kind: o.kind, d }; } }; for (const s of this.near(x, z, r)) if (!s.item.broken && !s.wall) see(s, 'slot'); for (const q of this.rides) if (!q.rider) see(q, 'ride'); return best;
+    let best = null, bd = 1e9; const see = (o, k) => { const d = hyp(o.x - x, o.z - z); if (d > r || Math.abs(o.y - y) > 1.4) return; const f = d + 0.6 * (1 - Math.cos(Math.atan2(o.x - x, o.z - z) - h)); if (f < bd) { bd = f; best = { [k]: o, kind: o.kind, d }; } }; for (const s of this.near(x, z, r)) if (!s.item.broken && !s.wall) see(s, 'slot'); for (const q of this.rides) if (!q.rider && !q.carried) see(q, 'ride'); return best;
   }
   title(t) { return BIKES[t.kind].name; }
   /** A bike of its own from now on: { kind, paint, sim, model }. */
-  make(kind, paint, at, slot = null) { const q = { kind, paint, slot, x: at.x, y: at.y, z: at.z, h: at.h, q: null, t: null, age: 0, rider: null, sim: new BikeSim(this.ground, BIKES[kind]), model: this.scene ? bikeModel(kind, paint, this.mat) : null }; q.sim.place(at.x, at.z, at.h, at.y); if (q.model) this.scene.add(q.model.root); this.rides.push(q); this.pose(q); if (this.rides.length > 14) { const old = this.rides.find((r) => !r.rider && r !== q && !r.kept); if (old) this.remove(old); } return q; }
+  make(kind, paint, at, slot = null) { const q = { kind, paint, slot, x: at.x, y: at.y, z: at.z, h: at.h, q: null, t: null, age: 0, rider: null, sim: new BikeSim(this.ground, BIKES[kind]), model: this.scene ? bikeModel(kind, paint, this.mat) : null }; q.sim.place(at.x, at.z, at.h, at.y); if (q.model) this.scene.add(q.model.root); this.rides.push(q); this.pose(q); if (this.rides.length > 14) { const old = this.rides.find((r) => !r.rider && r !== q && !r.kept && !r.carried); if (old) this.remove(old); } return q; }
   gone(s) { const o = s.item; o.broken = true; o.taken = true; this.F.fallen.set(`cycle${o.id}`, o); this.unpost(o); this.told?.(o); }
   /** A bike that a friend left somewhere: only its picture. */
   guest(kind, paint) { const model = bikeModel(kind, paint, this.mat); this.scene.add(model.root); return { kind, paint, model }; }
@@ -69,6 +69,8 @@ export class Cycles {
   scatter(s, hit) { const q = this.make(s.kind, s.paint, s, s), r = () => Math.random() - 0.5; q.sim.roll = s.tilt || 0; this.spill(q, [hit.v[0] * 0.8 + r(), 1.2 + Math.random() * 1.6, hit.v[2] * 0.8 + r()]); return q; }
   /** A hoop or dock torn out of the ground. */
   uproot(o, hit) { const I = this.impact, R = I?.R; if (!R || !I.bits || !this.scene) return; const src = o.kind === 'hoop' ? this.loops : this.posts, m = new THREE.Mesh(src.geometry, src.material), root = new THREE.Group(); m.position.y = -0.42; root.add(m); const r = () => Math.random() - 0.5, f = 0.5, t = R.add({ shape: R.box(o.kind === 'hoop' ? 0.03 : 0.1, 0.42, o.kind === 'hoop' ? 0.36 : 0.08), x: o.x, y: o.y + 0.45, z: o.z, q: [0, Math.sin(o.turn / 2), 0, Math.cos(o.turn / 2)], mass: o.mass, layer: LAYER.bits, friction: 0.6, spin: 0.4, v: [hit.v[0] * f, 1.5, hit.v[2] * f], w: [r() * 6, r() * 4, r() * 6], tag: { kind: 'bit', light: true } }); if (t) I.bits.loose(root, t, { life: 70 }); }
+  /** Back to its place in the shop or rack. */
+  back(q) { const o = q.slot?.item; this.remove(q); if (o) { o.broken = o.taken = false; this.F.fallen.delete(`cycle${o.id}`); this.at = null; } }
   remove(q) { this.still(q); if (q.model) { this.scene.remove(q.model.root); q.model.dispose(); } this.rides = this.rides.filter((r) => r !== q); }
   /** Back to how it was in the morning. */
   reset() { for (const q of [...this.rides]) this.remove(q); this.at = null; }
@@ -77,7 +79,7 @@ export class Cycles {
   carry(q) { const s = q.sim, m = q.model; q.x = s.x; q.y = s.y; q.z = s.z; q.h = s.h; if (!m) return; m.root.position.set(s.x, s.y - 0.02, s.z); m.root.rotation.set(-s.pitch, s.h, -s.roll); m.pose({ spin: s.spin, turn: s.turn, steer: s.steer, up: true }); }
   update(dt, b) {
     this.clock += dt; for (const q of [...this.rides]) {
-      if (q.rider) { q.age = 0; continue; } q.age += dt; if (q.t) { const t = q.t; if (t.gone) q.t = null; else { q.x = t.x; q.y = t.y; q.z = t.z; q.q = [...t.q]; if (q.slip !== t.asleep) this.pose(q); if (!t.body.IsActive() && q.age > 1.5) { P.set(0, 0, 1).applyQuaternion(Q.fromArray(q.q)); q.h = Math.atan2(P.x, P.z); } } }
+      if (q.rider || q.carried) { q.age = 0; continue; } q.age += dt; if (q.t) { const t = q.t; if (t.gone) q.t = null; else { q.x = t.x; q.y = t.y; q.z = t.z; q.q = [...t.q]; if (q.slip !== t.asleep) this.pose(q); if (!t.body.IsActive() && q.age > 1.5) { P.set(0, 0, 1).applyQuaternion(Q.fromArray(q.q)); q.h = Math.atan2(P.x, P.z); } } }
       const d = hyp(q.x - b.x, q.z - b.z); if (d > (q.kept ? 400 : 110) && q.age > 20) { const o = q.slot?.item; this.remove(q); if (o) { o.broken = o.taken = false; this.F.fallen.delete(`cycle${o.id}`); } }
     }
   }

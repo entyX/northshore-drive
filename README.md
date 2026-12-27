@@ -23,10 +23,13 @@ You start on foot on campus. Walk up to a car and get in, or take one from the *
 | Shift | Run | |
 | Space | Jump | Handbrake |
 | E | Get in, ride a bike or scooter, or hold to try a parked car | Gear up, with manual gears on |
-| Q | | Gear down, with manual gears on |
+| Q | Block | Gear down, with manual gears on |
+| Z / C | | Signal left / right |
+| X | Dive out of the way | Radio on / off |
+| , / . | | Radio station |
 | F | Leave a lock | Get out, once stopped |
 | P / K | Punch / kick | |
-| R | Back to a clear spot | Back to the road |
+| R | Back to a clear spot | Repair, and back to the road |
 | L / H | | Lights / horn |
 
 | Key | Anywhere |
@@ -35,6 +38,7 @@ You start on foot on campus. Walk up to a car and get in, or take one from the *
 | M | Map, search, routes. In the campaign also work, food, beds and your resume |
 | Tab | Show or hide the list of keys |
 | C | Camera |
+| Shift + C | Save a screenshot, without the panels, to your downloads |
 | G / V / T | Graphics quality / visual style / time and weather |
 | Esc | Menu |
 
@@ -42,18 +46,36 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 
 ## Cars, garage and saves
 
-- There are 23 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
+- There are 27 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
+- In the campaign, boats, jet skis and helicopters are rented for a day or bought: walk up to one and press **E**. In the other modes they are free.
+- Andy, at Bicycle Centers of Bothell, pays for adventures in the campaign. Ask for work, then ride a trail, run the rapids or jump out of a helicopter.
 - Rare cars are only found among the parked ones, mostly in big, busy lots, and in different places in every world. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
 - Garage figures are measured from the driving model. Each mode and each campaign has its own progress, saved in your browser. **Save to a file** under Settings exports it to a file and imports it again. **Log in** at the top of the menu saves it online under a username and password, to carry on from any computer. There is no email and no password reset, so write the password down.
+- Garages have a tall green **G** sign. The nearest one is always on the small map with its distance, and a car you have just taken gets a route to it.
+
+## Getting about quickly
+
+Press **M** and choose **Go** beside a key place, or click its badge on the map, to be there at once, on foot or in your car. The key places are the campus, Bicycle Centers of Bothell, Kenmore Shores, the rapids and bike trails, Main Street, the high schools, the larger parks and the town centres. The nearest garages are in the same list. The campaign has no shortcuts.
 
 ## Bikes and scooters
 
 Bikes, e-bikes and electric scooters stand in racks, docks and rows all over town, most of all round Beardslee Boulevard and downtown. Press **E** beside one to ride and **F** to get off. Pedal bikes slow down on hills; e-bikes and scooters help you up. Other people ride too, and stop at red lights. Walk into **Bicycle Centers of Bothell** to look round the shop and take a test ride.
 
+## Boats, helicopters and trails
+
+- Press **E** beside a boat to get in and **F** to get out. The keys for each one are shown on the left. Small boats can tip over; in a kayak, **Space** rolls you up again.
+- **Rapids:** rafts wait at the top of Juanita Creek Rapids and Saint Edward Rapids.
+- **Helicopters** stand on one roof in downtown Bothell, Kenmore and Woodinville. Take the lift by the door. **Space** climbs, **Shift** descends, and **F** in the air jumps out; **Space** then opens the parachute.
+- **Trails** start at a wooden sign, with mountain bikes beside it. To bring your own bike, ride it slowly to the back of any unlocked car and press **E**. A car carries three.
+
+## Radio
+
+**X** turns it on. The five built-in stations are original music made in code. The last choice opens Spotify's own player with public playlists; without a Spotify login it plays short previews, and it needs the internet.
+
 ## Crashes and fights
 
-Cars crumple where they are hit, lose glass, bumpers and wheels, roll over, and drive worse afterwards. Bins, signs, benches, picnic tables, letter boxes and wooden fences break or fly off; trees and walls do not move. A kick sends a bin over. People who are hit, or thrown from a bike, tumble and then get up again. About one in four people you hit fights back.
+Cars crumple where they are hit, lose glass, bumpers and wheels, roll over, and drive worse afterwards. Damage follows the change of speed, so the heavier car comes off better; a wrecked engine smokes, stops or burns. Get away from a burning car. Bins, signs, benches, picnic tables, letter boxes and wooden fences break or fly off; trees and walls do not move. A kick sends a bin over. People who are hit, or thrown from a bike, tumble and then get up again, unless they were hit too hard or too often. About one in four people you hit fights back. The bar at the bottom shows your health, which comes back after a few quiet seconds.
 
 ## Parks
 
@@ -64,7 +86,7 @@ Every named park with room for one has a sign at its entrance, and the larger on
 Choose the mode in the menu.
 
 - **Freeplay:** no traffic laws. Slides earn drift points.
-- **Driving:** speeding, red lights, stop signs, crashes and taking cars count when an officer sees them or someone reports them. Stars go from 0 to 5. At one star, pull over for a ticket. Lose the patrol cars and the stars fade. If you are caught, you lose any car that is not yours and start again on foot.
+- **Driving:** speeding, red lights, stop signs, crashes and taking cars count when an officer sees them or someone reports them. Stars go from 0 to 5. At one star, pull over for a ticket. Lose the patrol cars and the stars fade. Five stars bring SWAT and a helicopter, and after ten minutes the National Guard. If you are caught, you lose any car that is not yours and start again on foot.
 
 - **Campaign:** start on foot at Cascadia College with no money, job, home or car. Keep up to eight campaigns, each **Independent** or **Multiplayer**. A multiplayer campaign keeps one 6-character code: friends who make a file with the same code play in the same town.
   - Walk into a ring marked **$** and press **E** to work a shift. Every shift is the real work of that job, done with the mouse: make drinks to order, cook burgers, build sandwiches, shelve books by call number, check dates and stock shelves, scan a basket and count out change, seat and serve a dining room, find out what is wrong with a laptop, or patch network cables. More than 400 real places offer work: cafés, restaurants, shops, garages, tire shops, car washes, pharmacies, clinics, vets, banks, labs and offices. At a restaurant, press **E** and choose **Work here**. Good work pays more, and it gets busier as you gain experience. Without a mouse, a gamepad stick or the arrow keys move a pointer. The same place has no hours three times in a row.
@@ -92,6 +114,7 @@ In the menu, open **Friends** and choose **Host a game** and send the invite lin
 - There is no game server. Browsers connect directly to the host's browser, so the game ends when the host leaves. Players' browsers can see each other's IP address, as with any direct connection.
 - The free PeerJS service introduces the players, and may relay the connection if a network blocks direct ones. It is only contacted when you host or join.
 - Everybody sees the same street: traffic, police, people, wrecks, dents, dropped bikes, broken signs and traffic lights. Each thing is run by one player, and another takes over if they leave. The host sets the time and weather.
+- You can knock friends down with a car, bike or scooter, whether they are walking or riding. They get up again.
 
 ## What is real and what is estimated
 
@@ -101,9 +124,11 @@ In the menu, open **Friends** and choose **Host a game** and send the invite lin
 - Real, from OpenStreetMap, aerial photos and published descriptions: benches, courts, fences, planters, canopies and planting at Cascadia College / UW Bothell and North Creek High School. The kind of each object and where the large ones stand are real; small ones such as shrubs, bins and some benches are placed by eye.
 - Real, measured from the near-infrared aerial photo, north of the laser scans: where trees stand. Their heights and kinds are estimated.
 - Parks: outlines, paths, shelters, mapped fountains, boards and grills are real. The signs' look, most benches, fences, plants and fallen logs are placed by rule. At Miner's Corner the layout follows the photo; the sizes and details of the equipment are our own.
+- Lanterns, banners, planters, sandwich boards, café tables, park gateways, wash houses, carvings and many of the picnic shelters are placed by rule beside the real shops, streets and parks. They are not copies of what stands there.
 - Bicycle Centers of Bothell is a real shop at its real address, but its interior, stock, staff and prices are made up. Most bike racks and all share docks are placed by rule.
 - Real, from OpenStreetMap, across the rest of the city: about 370 fences, 75 walls, the hedges, flagpoles, post boxes, litter bins and charging points, and where playgrounds, courts and sports fields are. Only about 90 fire hydrants and 20 street cabinets are mapped.
 - Placed by rule across the rest of the city, to look right rather than to match each spot: power poles and wires, nearly all hydrants and street cabinets, yard fences, shrubs, mailboxes, wheelie bins, sheds, trampolines, garden tables and trolley shelters, and the equipment on playgrounds, courts and fields. The rules follow the real homes, roads, parking lots and fields, and keep everything off roads and paths.
+- Made up for the game: the Kenmore Shores dock, the helipads, all bike trails, and where boats and share scooters stand. The two rapids follow real creeks, but are much wider and wetter than the real ones. SWAT and National Guard vehicles have estimated figures.
 - Estimated: heights of buildings that have no height in OpenStreetMap (most of them, including the campus storeys), facades, colours, yard trees, some street lamps, and bridge heights.
 
 ## Updating the map
@@ -119,6 +144,8 @@ npm run canopy:fetch  # near-infrared photo of the north
 npm run canopy:build  # real tree positions there
 npm run parks:build # every park; run after canopy:build
 npm run rides:build # bike racks, docks and scooters; run after parks:build
+npm run streets:build # lanterns, planters, cafe tables, park gateways and shelters; run after rides:build
+npm run adventure:build # boats, rapids, bike trails, helipads and share scooters; run after streets:build
 npm run addresses:build   # rebuild the address list; add -- --fetch to download it again
 npm test            # map and driving checks
 ```
@@ -156,6 +183,11 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/pursuit.js`, `src/police.js`, `src/officers.js`, `src/uniform.js` chases, officers on foot and their looks
 - `src/riding.js`, `src/bikeshapes.js`, `src/cycles.js`, `src/bikeshop.js`, `scripts/build-rides.mjs` riding, bikes and scooters, racks and docks, the bike shop
 - `src/parks.js`, `scripts/build-parks.mjs`, `scripts/miners-corner.mjs`, `scripts/build-canopy.mjs` parks and real woods
+- `src/streets.js`, `scripts/build-streets.mjs` lanterns, planters, café tables and what stands along the parks; `src/places.js` key places and garages
+- `scripts/build-adventure.mjs`, `src/adventure.js`, `src/trails.js` where boats, rapids, trails, helipads and share scooters are, and what they do to the ground
+- `src/water.js`, `src/boating.js`, `src/boatshapes.js`, `src/boats.js` lakes and currents, how boats handle, their shapes; `src/flying.js`, `src/helis.js` helicopters and parachutes
+- `src/vitals.js`, `src/wear.js`, `src/signals.js`, `src/rack.js`, `src/radio.js`, `src/fx.js` health, car damage, turn signals, bike racks, radio, smoke and fire
+- `src/arms.js`, `src/skyunit.js` police weapons and helicopters
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
 - `src/shared-road.js` traffic and police that all players see

@@ -2,6 +2,39 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.15 – Adventure and More (27 December 2026)
+
+- **In the campaign:** boats, jet skis and helicopters have to be rented for a day or bought for good. The price is on the prompt.
+- **Work from Andy:** ask Andy for work in the campaign and get paid for adventures: ride a trail, run the rapids, paddle, jet ski, or jump out of a helicopter.
+- **Windows:** from inside a building the city now fills the whole window from every angle, and moves as you walk up to the glass.
+
+- **On the water:** three yachts at the new Kenmore Shores dock, and over 1,100 kayaks, canoes, paddleboards, rowing boats, pedal boats, jet skis, motor boats and sail boats on shores all over the map. Each handles in its own way: paddling turns the boat, canoes tip over, and a jet ski only steers under power.
+- **White water:** two rapids to raft, on Juanita Creek and in Saint Edward State Park.
+- **In the air:** a helicopter on a roof in downtown Bothell, Kenmore and Woodinville. Jump out and land by parachute.
+- **Mountain biking:** nine signed trails with jumps in the hills near the edges of the map. Any car carries up to three bikes on a rack at the back.
+- **Fights:** health, blocking, dodging, and strangers who fight back or fall out with each other. Enough blows, or one fast car, can kill.
+- **Cars:** damage depends on speed and weight. A bad crash costs engine power, bends the steering and can start a fire. Turn signals on Z and C, brakes that fade, and wet roads that float the tyres.
+- **Radio:** five stations of original music in every car, and a Spotify player for real playlists.
+- **Police:** detailed uniforms, SWAT with armoured trucks and a helicopter at five stars, and the National Guard after ten minutes of it.
+- **Around town:** many Teslas of five models around North Creek, and twelve times as many share scooters.
+- **Screenshots:** press Shift + C.
+- **Menus:** start at Bicycle Centers of Bothell or Kenmore Shores, and go to the dock, rapids and trails from the map.
+
+### Pop Keeney Stadium and Andy
+
+- **Pop Keeney Stadium:** two roofed grandstands, the entrance arch, turf, scoreboard, floodlights and crowd. Walk in, climb the stands, take a seat, or buy food at the snack stand.
+- **Football:** two made-up teams, the Herons and the Loggers, play full games. Watch, or join as quarterback to snap, throw, run and kick.
+- **Andy:** the salesperson at Bicycle Centers of Bothell stands too close and never stops selling. Leave with nothing and he may fight you; take a bike without paying and he chases you on his own.
+- **Shop:** bikes, e-bikes, scooters and a helmet are for sale.
+
+### Quick Travel and Livelier Streets
+
+- **Teleport:** pick a key place on the map, such as Bicycle Centers of Bothell or Miner's Corner, and go there at once.
+- **Streets and parks:** lanterns with banners, planters, café tables, timber park gateways, picnic shelters, wash houses, carvings and planted beds, with finer wood and stone up close.
+- **Scooters:** electric scooters are now nearly as common as bikes, and more people ride them.
+- **Garages:** many more of them, with tall signs, and the nearest is always on the small map.
+- **Falls and friends:** people put their hands out and tuck in as they fall. You can run over friends by car, bike or scooter, even when they are riding.
+
 ## 2.14 – Sign In (27 December 2026)
 
 - **Log in:** the button is at the top of the menu. Pick a username and a password, and your progress is saved online and opens on any computer. No email needed, which also means a lost password cannot be reset. Old backup codes still work.

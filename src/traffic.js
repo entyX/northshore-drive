@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { terrain } from './data.js';
-import { TRAFFIC, crowdOf, pickTraffic } from './crowd.js';
+import { TRAFFIC, crowdOf, pickTraffic, pickVolt } from './crowd.js';
 import { signalPole, signalArm, signalHead } from './shapes.js';
 import { furnitureOf } from './furniture.js';
 import { lanesIn } from './lanes.js';
@@ -91,7 +91,7 @@ export class Traffic {
   }
   spawn(px, pz, any) {
     for (let t = 0; t < 12; t++) { const a = Math.random() * TAU, r = any ? 40 + Math.random() * 300 : 210 + Math.random() * 150, n = this.roads.nearest(px + Math.sin(a) * r, pz + Math.cos(a) * r, 5, 0); if (!n) continue; const e = this.w.edges[n.e]; if (e[2] === 5 && Math.random() < 0.6 || this.roads.len[n.e] < 14) continue; const dir = e[5] || Math.random() < 0.5 ? 1 : -1; if (this.ends(n.e, dir)) continue; const li = Math.min(Math.floor(Math.random() * 3), this.per(n.e, dir) - 1, this.taper(n.e, dir)), L = this.lane(n.e, dir, li), s = L[L.length - 1][2] * (0.15 + Math.random() * 0.5), q = this.at(L, s); if (Math.hypot(q[0] - px, q[1] - pz) < 38 || this.foci?.some((f) => Math.hypot(q[0] - f.x, q[1] - f.z) < 60) || this.list.some((c) => Math.hypot(c.x - q[0], c.z - q[1]) < (c.hl > 3.2 ? 19 : 13)) || this.still.some((o) => Math.hypot(o.x - q[0], o.z - q[1]) < 45)) continue;
-      const kind = pickTraffic(Math.random(), e[2] === 5 || this.list.some((q) => q.hl > 5)); // buses keep to the through roads, one at a time: two that meet on a narrow street can block it
+      const volt = pickVolt(Math.random(), q[0], q[1], 0.32), kind = volt ? TRAFFIC.indexOf(volt) : pickTraffic(Math.random(), e[2] === 5 || this.list.some((q) => q.hl > 5)); // buses keep to the through roads, one at a time: two that meet on a narrow street can block it
       if (this.kinds[kind].spec.L > 6.4 && this.list.some((c) => Math.hypot(c.x - q[0], c.z - q[1]) < 25)) continue; // room for its length
       this.enter(n.e, dir, li, L, s, kind); return; }
   }
@@ -430,6 +430,10 @@ export class Traffic {
       if (c.blk?.detour && !c.detour) body -= Math.min(c.hl > 3.2 ? 6 : 4.5, Math.max(0, body)); // hang back to see what the car in front is going round, with room to follow it
       if (c.detour) want = Math.min(want, 5); if (over && !c.arc && !(c.legs[0].ok && c.legs[0].len - c.s < 18) && c.s > c.legs[0].in + 2 * c.hl) { want = Math.min(want, Math.max(Math.abs(c.aim - c.nudge) < 0.2 ? 0 : 5, c.v - 4 * dt)); }
       if (over) c.calm = Math.max(c.calm, this.t + 0.3);
+      if (c.v > 6 && !c.arc) for (const o of P) { // two lanes that become one: whoever is a little behind lets the other in, before the doors touch
+        const x = o.x - c.x, z = o.z - c.z; if (o === c || o.stun > 0 || x * x + z * z > 80 || Math.abs(o.y - c.y) > 2 || Math.cos(o.h - c.h) < 0.94) continue; const A = c.legs[1], B = o.legs[1]; if (!(o.e === c.e && o.dir === c.dir || A && B && A.e === B.e && A.li === B.li)) continue; const f = x * Math.sin(c.h) + z * Math.cos(c.h), s = Math.abs(x * Math.cos(c.h) - z * Math.sin(c.h));
+        if (s < c.hw + o.hw + 0.75 && s > 0.7 && Math.abs(f) < c.hl + o.hl + 1 && (f > 0.05 || f > -0.05 && c.id > o.id)) want = Math.min(want, Math.max(5, o.v - 4));
+      }
       let lead = c.blk && c.blk.v > 1 && Math.cos(c.blk.h - c.h) > 0.8 ? c.blk.v : 0; if (gap < 1e8) want = Math.min(want, Math.sqrt(Math.max(0, gap) * 5.2)); if (body < gap) gap = body; else { c.blk = held; lead = 0; }
       if (c.zip) { const { o, gap: room, line } = c.zip, stop = Math.max(0, line), v = room > 0 ? Math.max(Math.sqrt(5.2 * stop), Math.sqrt(o.v * o.v * 0.85 + 5.2 * room)) : Math.min(Math.sqrt(5.2 * stop), Math.max(o.v * 0.85, 4)); if (v < want) { want = v; if (v < 0.5) { gap = Math.min(gap, 1); lead = 0; c.blk = o; } } } // merging: fall in behind the car whose turn it is first
       if (c.wait > 4 && c.blk?.blk === c && Math.cos(c.blk.h - c.h) < -0.6) c.squeeze = c.blk.squeeze = this.t + 8; if (c.aim === null) c.nudge += clamp((c.squeeze > this.t ? 1 : 0) - c.nudge, -0.2 * dt, 0.4 * dt); else { const most = this.slope(c) * c.v * dt * clamp(Math.abs(c.aim - c.nudge) / 0.9, 0.25, 1); c.nudge += clamp(c.aim - c.nudge, -most, most); if (c.aim === 0 && Math.abs(c.nudge) < 0.02) { c.aim = null; c.nudge = 0; } } // nose to nose: both keep right and squeeze past

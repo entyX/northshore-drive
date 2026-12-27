@@ -1,5 +1,8 @@
 // World data shared by the main thread and the chunk workers.
 import { addParks } from './parks.js';
+import { addStreets } from './streets.js';
+import { addAdventure } from './adventure.js';
+import { clearStadium } from './stadium-plan.js';
 export const CLS = { ROAD_MAX: 10, FOOT: 10, PATH: 11, CYCLE: 12, STEPS: 13, CROSS: 14, RAIL: 15 };
 
 async function gunzip(url, type, keep, given) {
@@ -13,12 +16,12 @@ async function gunzip(url, type, keep, given) {
 
 /** `files` holds already downloaded files by name, so workers do not fetch the map again. */
 export async function loadWorld(base, onProgress = () => {}, files = {}) {
-  let done = 0; const raw = {}; const tick = (v) => { onProgress(Math.min(1, ++done / 9)); return v; };
+  let done = 0; const raw = {}; const tick = (v) => { onProgress(Math.min(1, ++done / 11)); return v; };
   const get = (n, t) => gunzip(`${base}data/${n}.gz`, t, (b) => { raw[n] = b; }, files[n]).then(tick);
-  const [w, buildings, height, surface, trees, measured, site, city, parks] = await Promise.all([get('world.json', 'json'), get('buildings.json', 'json'), get('height.bin'), get('surface.bin'), get('trees.bin'), get('measured.json', 'json'), get('site.json', 'json'), get('city.json', 'json'), get('parks.json', 'json')]);
+  const [w, buildings, height, surface, trees, measured, site, city, parks, streets, adventure] = await Promise.all([get('world.json', 'json'), get('buildings.json', 'json'), get('height.bin'), get('surface.bin'), get('trees.bin'), get('measured.json', 'json'), get('site.json', 'json'), get('city.json', 'json'), get('parks.json', 'json'), get('streets.json', 'json'), get('adventure.json', 'json')]);
   // Measured wall heights replace the estimates, so collisions match what is drawn.
   measured.forEach((m, i) => { if (m && m[1] && buildings[i]) buildings[i][1] = m[1]; });
-  return addParks(levelStalls(Object.assign(w, { raw, buildings, measured, sites: [...site.sites, { name: 'Bothell', box: [0, 0, 0, 0], areas: [], things: city }], H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) })), parks);
+  return addAdventure(addStreets(addParks(levelStalls(clearStadium(Object.assign(w, { raw, buildings, measured, sites: [...site.sites, { name: 'Bothell', box: [0, 0, 0, 0], areas: [], things: city }], H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) }))), parks), streets), adventure);
 }
 /** Nobody parks across a bank: a mapped stall on ground steeper than about 11 degrees stays empty. */
 export function levelStalls(w) { for (const s of w.stalls) if (s[3] && steep(w, s)) s[3] = 0; return w; }

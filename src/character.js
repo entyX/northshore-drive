@@ -40,6 +40,9 @@ export class Character {
     this.joints = BONES.map(() => new THREE.Bone()); BONES.forEach(([p, x, y, z], i) => { const b = this.joints[i]; b.position.set(x, p < 0 ? STAND : y, z); (p < 0 ? this.root : this.joints[p]).add(b); }); [this.hips, this.chest, this.head] = this.joints; this.root.updateMatrixWorld(true);
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), this.mat); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.raycast = touched; this.root.add(this.mesh); this.mesh.bind(new THREE.Skeleton(this.joints)); this.dress(look);
   }
+  /** Where things are held or worn: hands and shins that move with the body. k: 1 on the left, -1 on the right. */
+  get arms() { return (this.arms_ ||= [[1, 3], [-1, 5]].map(([k, i]) => { const hand = new THREE.Group(); hand.position.y = -0.235; this.joints[i + 1].add(hand); return { k, up: this.joints[i], low: this.joints[i + 1], hand }; })); }
+  get legs() { return (this.legs_ ||= [7, 10].map((i) => ({ up: this.joints[i], low: this.joints[i + 1], foot: this.joints[i + 2] }))); }
   /** Puts on a look from looks.js. */
   dress(look) { const L = cleanLook(look), [w, h] = SIZES[L.height]; this.mesh.geometry.dispose(); this.mesh.geometry = shape(L); this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.2); this.tall = h; this.root.scale.set(w, h, w); }
   dispose() { this.mesh.geometry.dispose(); this.mesh.skeleton.dispose(); this.mat.dispose(); }
@@ -50,6 +53,7 @@ export class Character {
     // leaning into a start, back from a stop, and into a turn; shifting weight every now and then when waiting
     const h = this.root.rotation.y, w = this.was || { sp, h }, on = dt > 1e-4 && dt < 0.1; this.push += ((on ? clamp((sp - w.sp) / dt, -9, 9) : 0) * 0.022 - this.push) * k(7); this.bank += ((on ? clamp(wrap(h - w.h) / dt, -4, 4) * sp : 0) * 0.012 - this.bank) * k(7); this.was = { sp, h }; const c = (this.t / 7.3) % 2, side = c < 0.12 ? smooth(c / 0.12) * 2 - 1 : c < 1 ? 1 : c < 1.12 ? 1 - smooth((c - 1) / 0.12) * 2 : -1; this.rest += (side - this.rest) * k(5);
     this.phase = (this.phase + (sp * dt) / stride(this.move, this.run)) % 1; const br = Math.sin(this.t * 1.7), P = gait(this.P, { phase: this.phase, M: this.move, R: this.run, A: this.airT, S: this.sit, crouch: this.crouch, grade: a.grade, reach: a.reach, br, t: this.t, low: a.low === undefined ? undefined : a.low / this.tall, rest: this.rest }); const up = (1 - this.airT) * (1 - this.sit); P[6] += this.push * up; P[9] -= this.push * 0.7 * up; P[8] += -this.bank * up; P[11] += this.bank * 0.6 * up; a.over?.(P);
+    if (a.stance) overlay(P, a.stance.name, a.stance.t, a.stance.side || -1, this.move);
     if (a.act) overlay(P, a.act.name, a.act.t, a.act.side, this.move); this.chest.scale.set(1 + br * 0.004, 1, 1 + br * 0.012 * (1 - this.move)); this.set(turns(P, this.q), P);
   }
   /** Local turns of all joints, and where the hips are above the root. */

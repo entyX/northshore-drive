@@ -10,9 +10,9 @@ import { U, propMaterial } from './materials.js';
 
 const CAR = new Map([...CARS, ...MORE_CARS].map((c) => [c.id, c]));
 /** Rough shares for a Seattle suburb, our own estimate: many small all-wheel-drive cars, hybrids left out, few sports cars. */
-const SHARE = { crv17: 13, outback18: 12, civic16: 10, corolla14: 9, model3: 9, alder: 9, hauler: 8, impreza12: 6, cascade: 6, wren: 5, versa12: 4, ranger10: 3 };
+const SHARE = { crv17: 13, outback18: 12, civic16: 10, corolla14: 9, model3: 9, modely: 8, alder: 9, hauler: 8, impreza12: 6, cascade: 6, wren: 5, versa12: 4, ranger10: 3 };
 /** On the road only. The better ones are never common in a parking lot, because finding one there is part of the game. */
-const ROAD = { ...SHARE, rx350: 5, wrx18: 2, m3: 1.5, heron: 1.5, camaro16: 0.7, transit15: 4, npr: 1, shuttle: 2, schoolbus: 0.5 }, BUSES = ['shuttle', 'schoolbus'];
+const ROAD = { ...SHARE, rx350: 5, wrx18: 2, m3: 1.5, heron: 1.5, models: 1, modelx: 0.8, cybertruck: 0.6, camaro16: 0.7, transit15: 4, npr: 1, shuttle: 2, schoolbus: 0.5 }, BUSES = ['shuttle', 'schoolbus'];
 const LOT = { ...SHARE, transit15: 2 };
 /** Work vehicles come in one colour. */
 const LIVERY = { transit15: '#f1f1ee', npr: '#f1f1ee', schoolbus: '#f2a900', shuttle: '#2f5d62' };
@@ -23,6 +23,11 @@ const pickFrom = (list, share) => { const sum = list.reduce((n, c) => n + share[
 const road = pickFrom(TRAFFIC, ROAD), street = pickFrom(TRAFFIC.filter((c) => !BUSES.includes(c.id)), ROAD), lots = Object.keys(LOT).map((id) => CAR.get(id)), lot = pickFrom(lots, LOT);
 /** Index into TRAFFIC for a number from 0 to 1. */
 export const pickTraffic = (t, noBus) => (noBus ? street(t) : road(t));
+/** North Creek and Canyon Park, with their offices and new houses, are full of Teslas: [x, z, how far]. */
+const VOLTS = [[1102, -293, 1500], [-84, -3406, 1300], [771, -7183, 1500], [300, -1700, 1100]], TESLA = { model3: 5, modely: 7, models: 2, modelx: 2, cybertruck: 1.6 }, volts = Object.keys(TESLA).map((id) => CAR.get(id)), volt = pickFrom(volts, TESLA);
+export const isVolts = (x, z) => VOLTS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r);
+/** A Tesla for this place, or null. t: a number from 0 to 1; most: how many out of all cars. */
+export const pickVolt = (t, x, z, most = 0.36) => (t < most && isVolts(x, z) ? volts[volt(t / most)] : null);
 /** The everyday car for a number from 0 to 1, for a parking stall. */
 export const pickParked = (t) => lots[lot(t)];
 export const liveryOf = (c) => LIVERY[c.id];

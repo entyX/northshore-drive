@@ -37,7 +37,7 @@ export const jobOf = (id) => ALL_JOBS.find((j) => j.id === id) || null, better =
 export const HOME = { id: 'edition', name: 'The Edition', at: [-894, -158], movein: 900, rent: 300, every: 7 };
 export const LOT = { id: 'lot', name: 'Used car lot', at: [-1517, 247] };
 const TRUCKS = ['hauler', 'ranger10', 'transit15', 'npr', 'crestline'];
-const PRICES = { versa12: 700, ranger10: 1100, impreza12: 1250, corolla14: 1400, wren: 1500, civic16: 1650, alder: 2700, crv17: 2900, outback18: 3200, transit15: 3400, cascade: 4200, npr: 4500, hauler: 4800, model3: 5200, wrx18: 7800, rx350: 8600, heron: 9800, camaro16: 10900, m3: 13500, crestline: 14800, marlow: 24000, charger69: 29500, corvette20: 32000, osprey: 58000 };
+const PRICES = { versa12: 700, ranger10: 1100, impreza12: 1250, corolla14: 1400, wren: 1500, civic16: 1650, alder: 2700, crv17: 2900, outback18: 3200, transit15: 3400, cascade: 4200, npr: 4500, hauler: 4800, model3: 5200, modely: 6400, models: 12800, modelx: 13900, cybertruck: 14600, wrx18: 7800, rx350: 8600, heron: 9800, camaro16: 10900, m3: 13500, crestline: 14800, marlow: 24000, charger69: 29500, corvette20: 32000, osprey: 58000 };
 export const price = (c) => PRICES[c.id] ?? Math.round((c.power / c.mass) * 1000) * tierOf(c) ** 2 * 15;
 /** What the lot sells, cheapest first. Nobody sells buses. */
 export const STOCK = ALL_CARS.filter((c) => !c.bus).sort((a, b) => price(a) - price(b));

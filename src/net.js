@@ -5,7 +5,7 @@ import { CARS } from './vehicles.js';
 import { ALL_CARS } from './cars.js';
 import { packLook, readLook } from './looks.js';
 
-export const VERSION = 8, MAX_PLAYERS = 8;
+export const VERSION = 9, MAX_PLAYERS = 8;
 const PREFIX = 'northshore-drive-v1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 const SEND_MS = 50, DELAY_MS = 110, SILENCE_MS = 12000, CONNECT_MS = 20000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -132,10 +132,15 @@ export class Room {
       const k = -rel * 1.15; shove(sim, nx * k * share, nz * k * share, arm); p.hitUntil = now + 350; const m = { k: 'hit', id: this.id, to: p.id, v: [-nx * k * (1 - share), -nz * k * (1 - share), arm2] }; this.post(this.links.get(this.isHost ? p.id : 0), m); this.api.crash?.(p, nx, nz, -rel, arm, arm2); }
     this.at = [sim.x, sim.z];
   }
-  /** A friend on foot in the way of this car: they fall on their own screen, and everybody sees it. The car is not slowed. */
+  /** The same for someone on a bike or scooter: people go down, and a car in the way stops the bike. Returns what was met: { nx, nz, v, car } or null. */
+  brush(sim) {
+    const now = performance.now(); let met = null; for (const p of this.players.values()) { const o = p.pose; if (!o) continue; if (o.flags & WALK) { if (this.runDown(sim, p, o, now)) met = { nx: -Math.sin(sim.h), nz: -Math.cos(sim.h), v: Math.hypot(sim.vf, sim.vl) }; continue; } if (Math.abs(o.y - sim.y) > 1.8) continue;
+      const s = p.spec, f = Math.sin(o.h), g = Math.cos(o.h), x = sim.x + Math.sin(sim.h) * 0.6 - o.x, z = sim.z + Math.cos(sim.h) * 0.6 - o.z, a = x * f + z * g, l = x * g - z * f; if (Math.abs(a) > s.L / 2 + 0.15 || Math.abs(l) > s.W / 2 + 0.15) continue; const end = s.L / 2 - Math.abs(a) < s.W / 2 - Math.abs(l), k = Math.sign(end ? a : l) || 1, nx = (end ? f : g) * k, nz = (end ? g : -f) * k, rel = (Math.sin(sim.h) * sim.vf - f * o.vf) * nx + (Math.cos(sim.h) * sim.vf - g * o.vf) * nz, deep = end ? s.L / 2 + 0.15 - Math.abs(a) : s.W / 2 + 0.15 - Math.abs(l); sim.x += nx * deep; sim.z += nz * deep; if (rel < 0) { met = { nx, nz, v: -rel, car: true }; sim.vf *= 0.3; } } return met;
+  }
+  /** A friend on foot or on a bike in the way: they fall on their own screen, and everybody sees it. A car is not slowed. Several points along this step are tried, so nobody is jumped over. */
   runDown(sim, p, o, now) {
-    const v = Math.hypot(sim.vf, sim.vl), f = Math.sin(sim.h), g = Math.cos(sim.h), dx = o.x - sim.x, dz = o.z - sim.z, c = sim.spec; if (v < 2.5 || o.flags & DOWN || now < p.hitUntil || Math.abs(o.y - sim.y) > 2 || Math.abs(dx * f + dz * g) > c.L / 2 + 0.35 || Math.abs(dx * g - dz * f) > c.W / 2 + 0.3) return;
-    p.hitUntil = now + 1500; const x = f * sim.vf + g * sim.vl, z = g * sim.vf - f * sim.vl, m = Math.min(110, v * 8); this.blow(p.id, { v: [x * 0.8, Math.min(3.4, v * 0.2), z * 0.8], hit: [8, (x / v) * m, 0, (z / v) * m], down: true }); this.api.ran?.(p, v);
+    const v = Math.hypot(sim.vf, sim.vl), f = Math.sin(sim.h), g = Math.cos(sim.h), dx = o.x - sim.x, dz = o.z - sim.z, c = sim.spec, small = !!c.bike, ride = o.flags & RIDE ? 0.45 : 0, along = dx * f + dz * g, back = v * 0.05; if (v < (small ? 1.8 : 2.2) || o.flags & DOWN || now < p.hitUntil || Math.abs(o.y - sim.y) > 2 || along > c.L / 2 + 0.35 + ride || along < -c.L / 2 - 0.35 - back || Math.abs(dx * g - dz * f) > c.W / 2 + 0.3 + ride) return false;
+    p.hitUntil = now + 1500; const x = f * sim.vf + g * sim.vl, z = g * sim.vf - f * sim.vl, m = Math.min(110, v * (small ? 5 : 8)), k = small ? 0.5 : 0.8; if (x * dx + z * dz < -0.4 * v) return false; const b = { v: [x * k, Math.min(3.4, v * 0.2), z * k], hit: [small ? 1 : 8, (x / v) * m, 0, (z / v) * m], down: true }; this.blow(p.id, b); this.api.ran?.(p, v, b, !small); return true;
   }
   fail(text) {
     const was = this.active; this.leave(); if (!this.keep) { this.api.message(text); return; } if (was) this.tries = 0; if (++this.tries > 8) { this.keep = ''; this.api.message(text); return; }

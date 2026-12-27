@@ -17,7 +17,11 @@ export const STARTS = [
   { name: 'North Creek High School', note: '35th Ave SE', at: [47.8249, -122.1812], bay: true },
   { name: 'Innovation Lab High School', note: 'Canyon Park', at: [47.7942, -122.2031], bay: true },
   { name: 'I-405 northbound', note: 'In a car, full speed ahead', at: [47.7702, -122.1857], freeway: true },
+  { name: 'Bicycle Centers of Bothell', note: 'On the front steps', key: true },
+  { name: 'Kenmore Shores', note: 'Boats, jet skis and yachts', key: true },
 ];
+/** Where the map can take you at once, by name; `keyPlaces` knows the spot. */
+export const placed = STARTS.filter((s) => !s.key);
 STARTS[0].bay = true;
 export const HELPS = { off: 'Off', light: 'Light', full: 'Full' };
 const FIRST = { local: false, name: '', start: 0, time: 'day', snow: 'auto', lights: true, quality: 'high', look: 'natural', shadows: true, trees: true, traffic: 1, people: 1, view: 1, scale: 1, auto: true, labels: true, hints: true, meter: false, sound: 0.6, mouse: 1, detail: true, help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true };
