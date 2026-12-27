@@ -3,11 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { SNOWFALL, SPELL, spell, weatherAt, cover, gripOf } from '../src/weather.js';
+import { SNOWFALL, SPELL, spell, weatherAt, cover, gripOf, icy } from '../src/weather.js';
 import { lit } from '../src/lit.js';
 import { addSite, fencePieces, ways } from '../src/site.js';
 import { Walker, RADIUS } from '../src/walker.js';
 import { w, game } from './city.mjs';
+import { CarSim } from '../src/physics.js';
+import { CARS } from '../src/vehicles.js';
 const file = JSON.parse(gunzipSync(readFileSync(new URL('../public/data/site.json.gz', import.meta.url)))), sites = file.sites, dt = 1 / 60;
 const indoors = (g, x, z) => [...g.near(x, z)].some((i) => w.buildings[i][0] !== 9 && g.inside(w.buildings[i][6], x * 10, z * 10));
 
@@ -33,4 +35,10 @@ test('nothing in the city-wide layer stands on a road or a path', () => {
 test('fenced courts can be walked into through their gate', () => { const p = [[0, 0], [30, 0], [30, 15], [0, 15], [0, 0]], all = fencePieces(p), len = all.reduce((a, [x, z, u, v]) => a + Math.hypot(u - x, v - z), 0); assert.ok(len > 80 && len < 89, `${len}`); const crossed = fencePieces(p, (x, z) => (Math.abs(x - 10) < 2 && z < 1 ? 0 : 9)); assert.ok(crossed.length < all.length); assert.equal(typeof ways(w), 'function'); });
 test('the wetland boardwalk at North Creek can be walked from end to end', () => {
   const g = game().ground; addSite(g, sites); let done = 0, n = 0; for (const s of sites) for (const line of s.things.boardwalk || []) { n++; const p = new Walker(g); p.place(...line[0], 0, g.height(...line[0], 1e4)); let k = 1, t = 0; for (; t < 60 * 240 && k < line.length; t++) { const [x, z] = line[k]; if (Math.hypot(x - p.x, z - p.z) < 0.7) { k++; continue; } p.step(dt, { mx: x - p.x, mz: z - p.z }); } if (k >= line.length) done++; } console.log('boardwalks walked', done, '/', n); assert.ok(n > 0 && done === n);
+});
+test('black ice gives a hint of a skid and no more: nothing on a straight, a few degrees at full lock, the car stays on its line', () => {
+  let n = 0, t = 0; for (let x = 0; x < 400; x += 1.7) for (let z = 0; z < 400; z += 1.7) { t++; if (icy(x, z) > 0.3) n++; } assert.ok(n / t > 0.08 && n / t < 0.3, `${n / t} of the road is icy`);
+  const g = Object.create(game().ground); g.height = () => 0; g.kind = () => 1; g.hit = () => null; g.grip = 0.94;
+  const run = (ice, x, steer) => { const s = new CarSim(g); s.spec = CARS[2]; s.place(x, 300, 0, 0); s.ice = ice; s.body = true; s.vf = 14; let slide = 0; const path = []; for (let k = 0; k < 360; k++) { s.step(dt, { throttle: 0.35, brake: 0, steer: steer * (Math.floor(k / 90) % 2 ? -1 : 1) }); slide = Math.max(slide, Math.abs(Math.atan2(s.vl, s.vf))); path.push(s.h); } return { slide, path, x: s.x }; };
+  let felt = 0; for (let q = 0; q < 8; q++) { const x = 200 + q * 13; assert.equal(run(1, x, 0).slide, 0); const a = run(0, x, 0.9), b = run(1, x, 0.9); felt = Math.max(felt, b.slide - a.slide); assert.ok(b.slide - a.slide < 0.1, `slides ${b.slide}`); assert.ok(a.path.every((h, i) => Math.abs(h - b.path[i]) < 0.16), 'thrown off its line'); } assert.ok(felt > 0.01, `not felt at all: ${felt}`);
 });

@@ -1,26 +1,33 @@
 /** Playing with friends: the menu panel, and the other players' cars, figures and name tags. The connection is in net.js. */
 import * as THREE from 'three';
-import { Room, readCode, readLook, packLook, shove, BRAKE, LIGHTS, WALK, JUMP } from './net.js';
+import { Room, readCode, readLook, packLook, packAct, readAct, shove, BRAKE, LIGHTS, WALK, JUMP, DOWN, RIDE, packRide, readRide } from './net.js';
 import { TIMES } from './materials.js';
 import { buildCar } from './vehicles.js';
 import { Character } from './character.js';
+import { BIKES, KINDS, bikeModel, paintOf } from './bikeshapes.js';
+import { ridePose } from './riding.js';
+import { N, turns } from './rig.js';
 import { arriveOnFoot, arriveByCar, standable, within } from './arrive.js';
 import { terrain } from './data.js';
-const $ = (s) => document.querySelector(s), v3 = new THREE.Vector3(), look = new THREE.Vector3(), round = (v) => Math.round(v * 1e4) / 1e4;
+const $ = (s) => document.querySelector(s), v3 = new THREE.Vector3(), look = new THREE.Vector3(), round = (v) => Math.round(v * 1e4) / 1e4, clamp = (v, m) => Math.min(m, Math.max(-m, v));
 
 export class Friends {
   /** g: shared objects, plus carNow() -> {id, color}, moved(spot), setTime(id), play(), playing(), lights(), view(), env() */
   constructor(g) {
     this.g = g; this.seen = new Map(); this.home = null; this.clock = 0; this.t = 0;
-    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (!host || this.near(host)) g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); else $('#f-msg').textContent = `Joined ${host.name}'s game. You stayed where you were.`; }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm) => { if (g.playing() && g.player.driving) shove(g.player.car.sim, dx, dz, arm); }, change: () => this.show() });
+    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (!host || this.near(host)) g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); else $('#f-msg').textContent = `Joined ${host.name}'s game. You stayed where you were.`; }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm, p) => { if (!g.playing() || !g.player.driving) return; const s = g.player.car.sim, l = Math.hypot(dx, dz) || 1; shove(s, dx, dz, arm); this.dent(p, dx / l, dz / l, l, arm, 0); }, crash: (p, nx, nz, rel, arm, arm2) => this.dent(p, nx, nz, rel * 0.6, arm, arm2), blow: (b) => { const P = g.player, l = Math.hypot(b.v[0], b.v[2]) || 1; if (!g.playing() || !P.walking) return; g.struck?.(b); if (!b.down || !P.fall({ v: b.v, hits: [b.hit], wait: 0.3 })) P.flinch(b.hit[1] * Math.cos(P.walker.h) - b.hit[3] * Math.sin(P.walker.h) > 0 ? 1 : -1, (b.v[0] / l) * 2.4, (b.v[2] / l) * 2.4); }, ran: (p, v) => g.ran?.(p, v), change: () => this.show() });
     this.build();
   }
   /** What the others see. On foot the speed is the walking speed and the flags say how the player looks. */
   state() {
-    const { player: P, playing, lights, save } = this.g, t = performance.now(), live = playing(); if (!P.driving) { const W = P.walker; return [t, W.x, W.y, W.z, W.h, 0, 0, live ? W.speed : 0, 0, 0, WALK | (W.air ? JUMP : 0) | packLook(save.slot.look)].map(round); }
+    const { player: P, playing, lights, save } = this.g, t = performance.now(), live = playing(); if (P.riding) { const s = P.ride.sim; return [t, s.x, s.y, s.z, s.h, s.pitch, s.roll, live ? s.vf : 0, live ? s.vl : 0, s.steer, WALK | (s.air ? JUMP : 0) | packRide(BIKES[P.ride.kind].net) | packLook(save.slot.look)].map(round); } if (!P.driving) { const W = P.walker, a = this.g.act?.() || P.hurt; return [t, W.x, W.y, W.z, W.h, a ? a.t : 0, 0, live ? W.speed : 0, 0, 0, WALK | (W.air ? JUMP : 0) | (P.state === 'fallen' ? DOWN : 0) | packAct(a) | packLook(save.slot.look)].map(round); }
     const s = P.car.sim; return [t, s.x, s.y, s.z, s.h, s.pitch, s.roll, ...(live ? [s.vf, s.vl] : [0, 0]), s.steer, (live && s.braking ? BRAKE : 0) | (lights() ? LIGHTS : 0)].map(round);
   }
   setWorld(m) { const { S, setTime } = this.g; this.home ??= S.time; if (typeof m?.time === 'string' && Object.hasOwn(TIMES, m.time) && m.time !== S.time) setTime(m.time); if (Number.isFinite(m?.t)) this.clock = m.t - performance.now() / 1000; }
+  /** Friends on foot, as people that can be struck: for punch.js. */
+  *targets() { if (this.room.active) for (const p of this.room.players.values()) { const q = p.pose; if (q && q.flags & WALK && !(q.flags & DOWN) && !this.seen.get(p.id)?.fall) yield Object.assign(p.mark ||= { friend: true, id: p.id }, { x: q.x, y: q.y, z: q.z, h: q.h, name: p.name }); } }
+  /** Two players' cars have met. n points into this player's car. Both cars bend on this screen. */
+  dent(p, nx, nz, dv, arm, arm2) { const I = this.g.impact?.(), P = this.g.player, f = p && this.seen.get(p.id), q = p?.pose; if (!I || !P.driving) return; I.dent(P.car, P.car.sim, P.car.spec, nx, nz, dv, arm); if (f?.vis && q) { f.spec = p.spec; I.dent(f, q, p.spec, -nx, -nz, dv, arm2); } I.on.crash?.({ x: P.car.sim.x, y: P.car.sim.y, z: P.car.sim.z, power: dv * 1.6, mine: true, kind: 'car' }); }
   poses() { return [...this.room.players.values()].filter((p) => p.pose).map((p) => ({ ...p.pose, name: p.name })); }
   cars() { return [...this.room.players.values()].filter((p) => p.pose && !(p.pose.flags & WALK)).map((p) => ({ x: p.pose.x, z: p.pose.z, h: p.pose.h, spec: p.spec })); }
   collide(sim) { if (this.room.active) this.room.collide(sim); }
@@ -50,16 +57,30 @@ export class Friends {
   }
 
   // ---- drawing
-  drop(id, f) { const { scene } = this.g; if (f.vis) { scene.remove(f.vis.root); f.vis.dispose(); } if (f.who) { scene.remove(f.who.root); f.who.root.traverse((o) => o.geometry?.dispose()); f.who.mat.dispose(); } f.tag.remove(); this.seen.delete(id); }
+  drop(id, f) { const { scene } = this.g; this.g.falls?.()?.drop(f.fall); if (f.vis) { scene.remove(f.vis.root); f.vis.dispose(); } if (f.who) { scene.remove(f.who.root); f.who.root.traverse((o) => o.geometry?.dispose()); f.who.mat.dispose(); } this.unbike(f); f.tag.remove(); this.seen.delete(id); }
   setEnv(tex) { for (const f of this.seen.values()) { f.who?.setEnv(tex); for (const m of Object.values(f.vis?.mats || {})) { m.envMap = tex; m.needsUpdate = true; } } }
   draw() {
-    const { room, g } = this; for (const [id, f] of this.seen) { const p = room.players.get(id); if (!p) this.drop(id, f); else if (f.vis && p.car !== f.car) { g.scene.remove(f.vis.root); f.vis.dispose(); f.vis = null; } } if (!room.active) return; const now = performance.now(); g.traffic.t = this.clock + now / 1000;
+    const { room, g } = this; for (const [id, f] of this.seen) { const p = room.players.get(id); if (!p) this.drop(id, f); else if (f.vis && p.car !== f.car) { g.scene.remove(f.vis.root); f.vis.dispose(); f.vis = f.crumple = f.off = null; } } if (!room.active) return; const now = performance.now(); g.traffic.t = this.clock + now / 1000;
     for (const p of room.players.values()) {
       const q = p.sample(now); if (!q) continue; let f = this.seen.get(p.id); if (!f) { f = { now, spin: 0, tag: document.createElement('div') }; f.tag.className = 'player'; $('#labels').append(f.tag); this.seen.set(p.id, f); } const dt = Math.min(0.1, (now - f.now) / 1000), walk = !!(q.flags & WALK), shown = Math.hypot(q.x - g.cam.position.x, q.z - g.cam.position.z) < g.view(); f.now = now; if (f.tag.textContent !== p.name) f.tag.textContent = p.name;
-      if (walk) { const l = q.flags >> 4; if (!f.who) { f.who = new Character(readLook(q.flags)); f.who.setEnv(g.env()); f.look = l; g.scene.add(f.who.root); } else if (f.look !== l) { f.look = l; f.who.dress(readLook(q.flags)); } f.who.pose(dt, { speed: q.vf, air: !!(q.flags & JUMP) }); f.who.root.position.set(q.x, q.y - 0.07, q.z); f.who.root.rotation.y = q.h; }
+      if (walk) { const l = (q.flags >> 4) & 127; if (!f.who) { f.who = new Character(readLook(q.flags)); f.who.setEnv(g.env()); f.look = l; g.scene.add(f.who.root); } else if (f.look !== l) { f.look = l; f.who.dress(readLook(q.flags)); } if (q.flags & RIDE && !f.fall) this.ride(f, q, dt, p.id); else { if (f.bike) this.unbike(f, q.flags & DOWN); this.move(f, q, dt); } } else if (f.bike) this.unbike(f);
+      if (walk) { if (f.bike) f.bike.root.visible = shown; }
       else { if (!f.vis) { f.car = p.car; f.vis = buildCar({ ...p.spec, color: p.paint }, g.env(), 1); g.scene.add(f.vis.root); } f.spin += (q.vf / p.spec.r) * dt; f.vis.mats.paint.color.set(p.paint); const r = f.vis.root; r.position.set(q.x, q.y, q.z); r.rotation.order = 'YXZ'; r.rotation.set(-q.pitch, q.h, -q.roll); for (const k of f.vis.wheels) { k.steer.rotation.y = k.front ? q.steer : 0; k.spin.rotation.x = f.spin; } f.vis.mats.tail.emissiveIntensity = q.flags & BRAKE ? 3 : q.flags & LIGHTS ? 0.9 : 0.1; f.vis.mats.head.emissiveIntensity = q.flags & LIGHTS ? 3 : 0.15; }
       f.top = walk ? 2.05 : p.spec.roof + 0.7; if (f.who) f.who.root.visible = walk && shown; if (f.vis) f.vis.root.visible = !walk && shown;
     }
+  }
+  /** A friend on a bike, e-bike or scooter. */
+  ride(f, q, dt, id) {
+    const n = readRide(q.flags); if (f.bike && f.bike.net !== n) this.unbike(f); if (!f.bike) { const kind = ['hybrid', 'ebike', 'scooter'][n] || KINDS[0], mat = this.g.bikes(), paint = paintOf(kind, [...String(id)].reduce((a, c) => a + c.charCodeAt(0), 7)); f.bike = Object.assign(bikeModel(kind, paint, mat), { net: n, kind, paint }); this.g.scene.add(f.bike.root); }
+    const S = f.bike.spec, F = f.who, r = F.root, v = q.vf; f.spin = (f.spin + (v / S.r) * dt) % 6.2832; if (v > 0.6 && !S.small) f.turn = ((f.turn || 0) + Math.min(8.6, Math.max(2.4, v)) * dt) % 6.2832; const P = ridePose((f.RP ||= new Float32Array(N)), S, { turn: f.turn || 0, steer: q.steer, lean: q.roll, stand: 0, effort: v > 1 ? 0.5 : 0, air: q.flags & JUMP ? 1 : 0, t: (f.age = (f.age || 0) + dt) });
+    F.P.set(P); F.chest.scale.set(1, 1, 1); F.set(turns(P, F.q), P); r.position.set(q.x, q.y - 0.02, q.z); r.rotation.order = 'YXZ'; r.rotation.set(-q.pitch, q.h, -q.roll); const b = f.bike.root; b.position.set(q.x, q.y - 0.02, q.z); b.rotation.set(-q.pitch, q.h, -q.roll); f.bike.pose({ spin: f.spin, turn: f.turn || 0, steer: q.steer, up: true }); f.at = [q.x, q.z]; f.was = false; f.rode = { x: q.x, y: q.y, z: q.z, h: q.h, v };
+  }
+  unbike(f, thrown) { if (thrown && f.bike && f.rode) { const a = f.rode; this.g.dropBike?.(f.bike.kind, f.bike.paint, a, [Math.sin(a.h) * a.v * 0.8, 0.8, Math.cos(a.h) * a.v * 0.8]); } if (f.bike) { this.g.scene.remove(f.bike.root); f.bike.dispose(); f.bike = null; } if (f.who) f.who.root.rotation.set(0, 0, 0); }
+  /** A friend on foot: walking, in the middle of a move, or lying where they were knocked down. */
+  move(f, q, dt) {
+    const F = this.g.falls?.(), root = f.who.root; if (q.flags & DOWN && !f.fall && !f.was && F) { const s = Math.sin(q.h), c = Math.cos(q.h), v = f.at && dt > 0 ? [clamp((q.x - f.at[0]) / dt, 8), 0.8, clamp((q.z - f.at[1]) / dt, 8)] : [0, 0, 0]; if (Math.hypot(v[0], v[2]) < 1) { v[0] = -s * 1.8; v[2] = -c * 1.8; } root.position.set(q.x, q.y - 0.07, q.z); root.rotation.y = q.h; f.fall = F.start({ world: f.who.spread({ x: q.x, y: q.y - 0.07, z: q.z, h: q.h }), v, hits: [[2, v[0] * 8, 4, v[2] * 8]], owner: f, wait: 0.4, up: () => { f.fall = null; } }); }
+    f.was = !!(q.flags & DOWN); f.at = [q.x, q.z]; if (f.fall) { if (!f.was && f.fall.doll) F.rise(f.fall); f.who.show(f.fall.joints()); return; }
+    f.who.pose(dt, { speed: q.vf, air: !!(q.flags & JUMP), act: readAct(q.flags, q.pitch) }); root.position.set(q.x, q.y - 0.07, q.z); root.rotation.y = q.h;
   }
   /** While the full map is open, keep friends' arrows moving. */
   mapTick(dt, map) { if (map && this.room.active && (this.t -= dt) < 0) { this.t = 0.2; map.dirty(); } }

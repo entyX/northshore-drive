@@ -70,7 +70,7 @@ function paint(g, src, detail) {
   if (detail) { g.strokeStyle = '#d9d8d0'; g.lineWidth = 0.13; g.lineCap = 'butt'; g.beginPath(); for (const s of src.st) { const a = s[2] / 100, x = s[0] / 10, z = s[1] / 10, fx = Math.sin(a), fz = Math.cos(a); for (const d of [-1.37, 1.37]) { g.moveTo(x + fz * d - fx * 2.5, z - fx * d - fz * 2.5); g.lineTo(x + fz * d + fx * 2.5, z - fx * d + fz * 2.5); } } g.stroke(); }
 }
 // Campus grounds from site.json: lawns, beds, paving and courts, over the photo and under the paths.
-const GROUNDS = { lawn: '#6d8c45', meadow: '#7b8150', grove: '#54522f', bed: '#5b4634', hedge: '#4f5a34', rain: '#6f7347', wet: '#59603a', plaza: '#b1ada3', asphalt: '#5d5e60', rubber: '#8d4c42', courtgreen: '#4f8a55', tennis: '#5a4f96' };
+const GROUNDS = { lawn: '#6d8c45', meadow: '#7b8150', grove: '#54522f', bed: '#5b4634', hedge: '#4f5a34', rain: '#6f7347', wet: '#59603a', plaza: '#b1ada3', asphalt: '#5d5e60', rubber: '#8d4c42', courtgreen: '#4f8a55', tennis: '#5a4f96', sand: '#cdb98f', chips: '#7f6449', gravel: '#a2957d', concrete: '#b3b0a7' };
 /** Lawns and woods over 100 m across lie under the mapped pitches and car parks; smaller beds and paving lie on top. */
 const wide = ([k, p]) => { if (!/lawn|meadow|wet|grove/.test(k)) return false; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); c = Math.min(c, p[i + 1]); d = Math.max(d, p[i + 1]); } return Math.max(b - a, d - c) > 1000; };
 function groundsOf(g, list, detail) {

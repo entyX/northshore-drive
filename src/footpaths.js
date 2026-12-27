@@ -3,6 +3,8 @@ import { terrain } from './data.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), CELL = 100, cell = (i, j) => (i + 512) * 1024 + j + 512;
 /** People per 100 m of path, by time of day. School hours follow the daytime settings. */
 export const HOURS = { day: { all: 1, food: 1, school: 1, trail: 1 }, golden: { all: 0.6, food: 1.1, school: 0.25, trail: 0.8 }, rain: { all: 0.55, food: 0.6, school: 1, trail: 0.3 }, night: { all: 0.07, food: 0.22, school: 0, trail: 0.03 } };
+/** Bicycle Centres of Bothell, on Beardslee Boulevard. */
+export const SHOP = [-3, -667];
 export const schoolHours = (time) => (HOURS[time] || HOURS.day).school > 0.5;
 
 export class FootNet {
@@ -45,6 +47,8 @@ export class FootNet {
     for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) for (const q of this.spots.get(cell(a + j, b + k)) || []) { const d = Math.hypot(q[2] - x, q[3] - z), near = (r) => Math.max(0, 1 - d / r); if (q[1] === 'campus') campus += near(170); else if (q[1] === 'school') school += near(200); else if (q[1] === 'food' || q[1] === 'shop') food += near(90); else if (q[1] === 'park') park += near(180); else if (q[1] === 'civic') food += near(80); }
     v = { all: 0.14 + Math.min(1, park) * 0.7, food: Math.min(3.2, food * 0.45), school: Math.min(3.4, campus * 1.15) + Math.min(1.2, school), trail: this.isTrail(i) ? 0.55 : 0 }; this.busyAt.set(i, v); return v;
   }
+  /** The share of people here who are on wheels: most on trails, round the bike shop, and by schools and campuses. */
+  wheels(i) { let v = (this.wheelsAt ||= new Map()).get(i); if (v !== undefined) return v; const e = this.w.edges[i][9], m = Math.floor(e.length / 4) * 2, d = Math.hypot(e[m] / 10 - SHOP[0], e[m + 1] / 10 - SHOP[1]), b = this.busy(i); v = Math.min(0.6, (this.isTrail(i) ? 0.45 : 0.05) + 0.42 * Math.max(0, 1 - d / 900) + Math.min(0.13, b.school * 0.07) + Math.min(0.05, b.food * 0.03)); this.wheelsAt.set(i, v); return v; }
   density(i, time) { const b = this.busy(i), H = HOURS[time] || HOURS.day; return b.all * H.all + b.food * H.food + b.school * (H.school * 0.9 + H.all * 0.1) + b.trail * H.trail; }
   /** The next path at the end of this one: mostly onward, never into a building. `want(i)` weighs the choice. */
   next(I, d, random, want) {

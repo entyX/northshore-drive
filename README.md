@@ -22,10 +22,10 @@ You start on foot on campus. Walk up to a car and get in, or take one from the *
 | W A S D / arrows | Walk | Drive |
 | Shift | Run | |
 | Space | Jump | Handbrake |
-| E | Get in, or hold to try a parked car | Gear up, with manual gears on |
+| E | Get in, ride a bike or scooter, or hold to try a parked car | Gear up, with manual gears on |
 | Q | | Gear down, with manual gears on |
 | F | Leave a lock | Get out, once stopped |
-| P | Punch | |
+| P / K | Punch / kick | |
 | R | Back to a clear spot | Back to the road |
 | L / H | | Lights / horn |
 
@@ -47,6 +47,18 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 - Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
 - Garage figures are measured from the driving model. Each mode has its own progress, saved in your browser. **Saved game** in the menu exports it to a file and imports it again.
 
+## Bikes and scooters
+
+Bikes, e-bikes and electric scooters stand in racks, docks and rows all over town, most of all round Beardslee Boulevard and downtown. Press **E** beside one to ride and **F** to get off. Pedal bikes slow down on hills; e-bikes and scooters help you up. Other people ride too, and stop at red lights. Walk into **Bicycle Centers of Bothell** to look round the shop and take a test ride.
+
+## Crashes and fights
+
+Cars crumple where they are hit, lose glass, bumpers and wheels, roll over, and drive worse afterwards. Bins, signs, benches, picnic tables, letter boxes and wooden fences break or fly off; trees and walls do not move. A kick sends a bin over. People who are hit, or thrown from a bike, tumble and then get up again. About one in four people you hit fights back.
+
+## Parks
+
+Every named park with room for one has a sign at its entrance, and the larger ones have notice boards, fences, benches along the paths, picnic shelters and woodland plants. Miner's Corner is laid out by hand from the aerial photo and published descriptions: climb the ramp and stairs to the lookout, and come down the slide.
+
 ## Modes, laws and police
 
 Choose the mode in the menu.
@@ -63,7 +75,7 @@ Choose the mode in the menu.
 
 ## Winter
 
-Light snow always lies on the ground. Every five minutes the weather may change: dry a little over half the time, snowfall about four times in ten, and a blizzard about once in twenty. Snow makes roads and shoes a little slippery. Homes, shops, lamp posts and the big trees on campus and Main Street have lights, and some yards have snowmen, deer and gifts. **Fine tuning** in the menu can fix the snowfall and turn the lights off.
+Light snow always lies on the ground. Every five minutes the weather may change: dry a little over half the time, snowfall about four times in ten, and a blizzard about once in twenty. Snow makes roads and shoes a little slippery, and now and then a patch of ice lets the back of the car step out by a few degrees. Homes, shops, lamp posts and the big trees on campus and Main Street have lights, and some yards have snowmen, deer and gifts. **Fine tuning** in the menu can fix the snowfall and turn the lights off.
 
 ## Go to an address
 
@@ -83,6 +95,9 @@ In the menu, choose **Host a game** and send the invite link or the 6-character 
 - Real, from public elevation data: the hills.
 - Real, measured from public laser scans and aerial photos south of about NE 205th St: building heights, roof shapes, tree positions and heights. Roof and ground colours come from the photos everywhere.
 - Real, from OpenStreetMap, aerial photos and published descriptions: benches, courts, fences, planters, canopies and planting at Cascadia College / UW Bothell and North Creek High School. The kind of each object and where the large ones stand are real; small ones such as shrubs, bins and some benches are placed by eye.
+- Real, measured from the near-infrared aerial photo, north of the laser scans: where trees stand. Their heights and kinds are estimated.
+- Parks: outlines, paths, shelters, mapped fountains, boards and grills are real. The signs' look, most benches, fences, plants and fallen logs are placed by rule. At Miner's Corner the layout follows the photo; the sizes and details of the equipment are our own.
+- Bicycle Centers of Bothell is a real shop at its real address, but its interior, stock, staff and prices are made up. Most bike racks and all share docks are placed by rule.
 - Real, from OpenStreetMap, across the rest of the city: about 370 fences, 75 walls, the hedges, flagpoles, post boxes, litter bins and charging points, and where playgrounds, courts and sports fields are. Only about 90 fire hydrants and 20 street cabinets are mapped.
 - Placed by rule across the rest of the city, to look right rather than to match each spot: power poles and wires, nearly all hydrants and street cabinets, yard fences, shrubs, mailboxes, wheelie bins, sheds, trampolines, garden tables and trolley shelters, and the equipment on playgrounds, courts and fields. The rules follow the real homes, roads, parking lots and fields, and keep everything off roads and paths.
 - Estimated: heights of buildings that have no height in OpenStreetMap (most of them, including the campus storeys), facades, colours, yard trees, some street lamps, and bridge heights.
@@ -95,7 +110,11 @@ npm run map:build   # rebuild public/data (a few seconds)
 npm run photo:fetch # download aerial photos (21 MB) and laser scans (2 GB, reduced as they arrive)
 npm run measure     # building heights, roofs, trees and ground colour; run after every map:build
 npm run life:build  # benches, tables and crows
-npm run site:build  # campus objects and the city-wide layer; run last, after the three above
+npm run site:build  # campus objects and the city-wide layer; run after the three above
+npm run canopy:fetch  # near-infrared photo of the north
+npm run canopy:build  # real tree positions there
+npm run parks:build # every park; run after canopy:build
+npm run rides:build # bike racks, docks and scooters; run after parks:build
 npm run addresses:build   # rebuild the address list; add -- --fetch to download it again
 npm test            # map and driving checks
 ```
@@ -125,7 +144,11 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `scripts/city-things.mjs` the city-wide layer: fences, shrubs, mailboxes, poles, playgrounds and sports fields, drawn by `src/site.js`
 - `src/weather.js`, `src/winter.js`, `src/lit.js` snow, blizzards, lights and decorations
 - `src/career.js`, `src/shift.js`, `src/campaign.js` campaign rules, shifts, and jobs in the world
-- `src/punch.js` the punch
+- `src/punch.js`, `src/rig.js`, `src/falls.js` punches and kicks, the jointed body, tumbling and getting up
+- `src/rigid.js`, `src/impact.js` the Jolt physics world round the player and what crashes do; `src/crumple.js`, `src/bits.js` bent bodywork, broken pieces (three-pinata)
+- `src/pursuit.js`, `src/police.js`, `src/officers.js`, `src/uniform.js` chases, officers on foot and their looks
+- `src/riding.js`, `src/bikeshapes.js`, `src/cycles.js`, `src/bikeshop.js`, `scripts/build-rides.mjs` riding, bikes and scooters, racks and docks, the bike shop
+- `src/parks.js`, `scripts/build-parks.mjs`, `scripts/miners-corner.mjs`, `scripts/build-canopy.mjs` parks and real woods
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
@@ -134,6 +157,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Laser scans: USGS 3D Elevation Program. Aerial photos: USDA, USGS The National Map: Orthoimagery. Typeface: Overpass (OFL). Multiplayer connections: PeerJS (MIT). Car makes, models and figures are real and written as plain text; the body shapes are our own. Not affiliated with or endorsed by any vehicle maker or public agency. This project is not affiliated with UW Bothell, Cascadia College or any school shown.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Laser scans: USGS 3D Elevation Program. Aerial photos: USDA, USGS The National Map: Orthoimagery. Typeface: Overpass (OFL). Multiplayer connections: PeerJS (MIT). Physics: Jolt Physics through JoltPhysics.js (MIT). Breaking glass and wood: three-pinata (MIT). Car makes, models and figures are real and written as plain text; the body shapes are our own. Not affiliated with or endorsed by any vehicle maker or public agency. This project is not affiliated with UW Bothell, Cascadia College or any school shown.
 - Campus building materials: descriptions in [UW Magazine](https://magazine.washington.edu/feature/uw-bothell-has-a-place-to-call-home) (brown brick, sloping roofs on struts, wire mesh on the garages) and by [Mithun](https://mithun.com/2025/06/24/converging-pathways/) (Innovation Hall). Shapes and heights are measured from lidar, not copied from drawings.
 - North Creek High School grounds: descriptions by [Osborn Consulting](https://osbornconsulting.com/project/northcreek-high-school/), [Dykeman](https://www.dykeman.net/projects/north-creek-high-school), [Mutual Materials](https://www.mutualmaterials.com/projects/north-creek-high-school/) and [Cornerstone](https://cornerstonegci.com/projects/north-creek-high-school). Shapes are our own.
+- Miner's Corner Park: descriptions by [Year of Seattle Parks](https://yearofseattleparks.com/?p=2727) and [Adapted Design](https://adapted-design.com). Shapes are our own.

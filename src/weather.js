@@ -13,3 +13,6 @@ export function weatherAt(ms, choice = 'auto') {
 export const cover = ({ fall, storm }, wet) => (wet ? 0.4 : 0.6 + 0.42 * fall + 0.75 * storm);
 /** What is left of the grip of tyres and shoes on it. */
 export const gripOf = ({ fall, storm }, wet) => (wet ? 0.98 : 0.94 - 0.06 * fall - 0.12 * storm);
+/** Black ice: patches a few metres across that lie always in the same places. 0 on most of a road, up to 1 in the middle of a patch. */
+const lattice = (i, j) => hash(i * 374761 + j * 668265), blob = (x, z, k) => { const i = Math.floor(x / k), j = Math.floor(z / k), u = smooth(x / k - i), v = smooth(z / k - j), a = lattice(i, j), b = lattice(i + 1, j), c = lattice(i, j + 1), d = lattice(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+export const icy = (x, z) => smooth((blob(x, z, 11) * 0.75 + blob(x + 71, z - 37, 4) * 0.25 - 0.6) / 0.14);

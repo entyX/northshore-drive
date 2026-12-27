@@ -1,3 +1,4 @@
+import { icy } from './weather.js';
 import { terrain, surface, buildDecks, deckHeight } from './data.js';
 import { furnitureOf } from './furniture.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -21,10 +22,10 @@ export class Ground {
   /** Push a circle out of walls, trees and parked cars. Returns [nx, nz, depth] or null. */
   hit(x, z, r, y) {
     let best = null;
-    for (const i of this.near(x, z)) { if (this.pass.has(i)) continue; const p = this.w.buildings[i][6]; let bd = 1e9, bx = 0, bz = 0;
+    for (const i of this.near(x, z)) { if (this.pass.has(i)) continue; const p = this.rings?.get(i) || this.w.buildings[i][6]; let bd = 1e9, bx = 0, bz = 0;
       for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const ax = p[j] / 10, az = p[j + 1] / 10, dx = p[k] / 10 - ax, dz = p[k + 1] / 10 - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(x - qx, z - qz); if (d < bd) { bd = d; bx = qx; bz = qz; } }
       const inn = this.inside(p, x * 10, z * 10); if (!inn && bd >= r) continue; if (y > terrain(this.w, bx, bz) + this.w.buildings[i][1] / 10) continue; const s = (inn ? -1 : 1) / (bd || 1), dep = inn ? r + bd : r - bd; if (!best || dep > best[2]) best = [(x - bx) * s, (z - bz) * s, dep]; }
-    const cx = Math.floor(x / 20), cz = Math.floor(z / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of this.solid.get(`${cx + a},${cz + b}`) || []) { const dx = x - s[0], dz = z - s[1], rr = r + s[2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue; if (y > terrain(this.w, s[0], s[1]) + Math.min(s[3], 2.6)) continue; const d = Math.sqrt(d2) || 0.01; if (!best || rr - d > best[2]) best = [dx / d, dz / d, rr - d]; }
+    const cx = Math.floor(x / 20), cz = Math.floor(z / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of this.solid.get(`${cx + a},${cz + b}`) || []) { const dx = x - s[0], dz = z - s[1], rr = r + s[2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue; if (s.length > 4 ? y > s[4] || y + 1.7 < s[5] : y > terrain(this.w, s[0], s[1]) + Math.min(s[3], 2.6)) continue; const d = Math.sqrt(d2) || 0.01; if (!best || rr - d > best[2]) best = [dx / d, dz / d, rr - d, s.item]; }
     return best;
   }
 }
@@ -80,14 +81,14 @@ export class InputFilter {
  * heave (m), susp (wheel travel, m: front left, front right, rear left, rear right), braking, shifting, engineRpm, load.
  */
 export class CarSim {
-  constructor(ground) { this.g = ground; this.car = null; this.good = [0, 0, 0, 0]; this.opts = { help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true }; this.ctl = new InputFilter(); this.susp = [0, 0, 0, 0]; this.sus = { v: [0, 0, 0], g: null }; this.x = this.z = this.y = this.h = 0; this.reset(); }
+  constructor(ground) { this.g = ground; this.car = null; this.good = [0, 0, 0, 0]; this.opts = { help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true }; this.ctl = new InputFilter(); this.susp = [0, 0, 0, 0]; this.sus = { v: [0, 0, 0], g: null }; this.x = this.z = this.y = this.h = 0; this.ice = this.onIce = 0; this.reset(); }
   get spec() { return this.car; }
   /** Changing car keeps the position and speed, and picks a gear the new gearbox has. */
   set spec(c) { this.car = c; this.cut = this.hold = 0; let g = 1; while (g < c.ratios.length && (Math.abs(this.vf) / c.r) * c.ratios[g - 1] * c.final * 9.549 > c.redline * 0.55) g++; this.gear = g; }
   setOptions(o) { Object.assign(this.opts, o); return this; }
   /** Stops the car where it is. A position that is not a number goes back to the last good one. */
   reset() {
-    if (!Number.isFinite(this.x + this.y + this.z + this.h)) [this.x, this.y, this.z, this.h] = this.good; this.vf = this.vl = this.r = this.vy = this.steer = 0; this.pitch = this.roll = this.sq = this.lean = this.heave = 0; this.gear = 1; this.rpm = 0.13; this.air = false; this.slip = 0; this.impact = 0; this.sub = 0; this.kind = 1; this.af = this.al = 0; this.spin = this.spinR = 0; this.rev = false; this.edge = 0;
+    if (!Number.isFinite(this.x + this.y + this.z + this.h)) [this.x, this.y, this.z, this.h] = this.good; this.vf = this.vl = this.r = this.vy = this.steer = 0; this.pitch = this.roll = this.sq = this.lean = this.heave = 0; this.gear = 1; this.rpm = 0.13; this.air = this.loose = false; this.slip = 0; this.impact = 0; this.sub = 0; this.kind = 1; this.af = this.al = 0; this.spin = this.spinR = 0; this.rev = false; this.edge = 0;
     this.wf = this.wr = this.lastVf = 0; this.dir = 1; this.pause = 0; this.cut = 0; this.hold = 0; this.braking = false; this.shifting = false; this.engineRpm = 0; this.load = 0; this.drift = this.bend = this.side = 0;
     this.slipF = this.slipR = this.skidF = this.skidR = this.loadF = this.loadR = 0; this.fyF = this.fyR = 0; this.sF = this.sR = 0; this.lockR = false; this.ctl.reset(); this.susp.fill(0); this.sus.v.fill(0); this.sus.g = null;
   }
@@ -95,7 +96,8 @@ export class CarSim {
   get speed() { return Math.hypot(this.vf, this.vl); }
   /** Yaw inertia, kg m^2. */
   get inertia() { const c = this.spec; return c.mass * c.wb * c.wb * c.cgf * (1 - c.cgf) * (c.bus ? 1.35 : 1.12); }
-  step(dt, inp, wet) { const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)); for (let i = 0; i < n; i++) this.tick(dt / n, inp, wet); this.pose(dt); this.check(); }
+  /** `body`: a physics body deals with walls, posts and other cars. `loose`: it has taken over altogether, as in a tumble. */
+  step(dt, inp, wet) { if (this.loose) return; const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)); for (let i = 0; i < n; i++) this.tick(dt / n, inp, wet); this.pose(dt); this.check(); }
   /** One bad number would spread to everything and never clear, so stop at the last good position instead. */
   check() {
     if (Number.isFinite(this.x + this.y + this.z + this.h + this.vf + this.vl + this.r + this.vy + this.steer + this.wf + this.wr + this.af + this.al + this.engineRpm + this.gear + this.pitch + this.roll + this.sq + this.lean + this.heave + this.spin + this.spinR)) { const q = this.good; q[0] = this.x; q[1] = this.y; q[2] = this.z; q[3] = this.h; return; }
@@ -117,6 +119,7 @@ export class CarSim {
     this.kind = this.g.kind(this.x, this.z, this.y); const surf = SURFACES[this.kind] || SURFACES[1], off = c.offroad || 0, air = this.air;
     const mu = (this.g.grip ?? 1) * c.mu * (surf.soft ? surf.mu + 0.25 * off : surf.mu) * (wet ? surf.wet : 1), arm = c.wb * (1 - c.cgf), brm = c.wb * c.cgf, mg = c.mass * G;
 
+    this.onIce = this.ice && !air && !surf.soft && sp > 4 ? this.ice * icy(this.x, this.z) * Math.min(1, (sp - 4) / 6) : 0; // a hint of a skid in bends and under power, gone again in a car length
     // Direction: S brakes to a stop, waits, then selects reverse. W does the same the other way.
     let thr = ctl.throttle, brk = ctl.brake; const wantR = inp.brake > 0 && !inp.throttle, wantF = inp.throttle > 0;
     if (this.dir > 0) { if (wantR && (sp < 0.4 || (this.vf < 0 && sp < REV_LIMIT * 0.5))) { this.pause += dt; if (this.pause > 0.25) { this.dir = -1; this.pause = 0; } } else this.pause = 0; }
@@ -158,11 +161,11 @@ export class CarSim {
   solve(dt, mu, peak, Nf, Nr, a, b, Df, Dr, Bf, Br, me, esc, thr) {
     const c = this.spec, md = c.mass / dt, J = this.inertia, cs = Math.cos(this.steer), sn = Math.sin(this.steer), mw = c.mass * 0.012, mf = (mw + me * c.bias) / dt, mr = (mw + me * (1 - c.bias)) / dt, wf0 = this.wf + Df / mf, wr0 = this.wr + Dr / mr, v0 = this.vf, l0 = this.vl;
     const drag = 0.42 * (c.bus ? 5 : c.roof > 1.7 ? 1.5 : 1) * this.speed; // air drag acts along the path
-    const gf = this.air ? 0 : -c.mass * G * Math.sin(this.pitch), gl = this.air ? 0 : c.mass * G * Math.sin(clamp(this.roll, -0.3, 0.3)); let vf = this.vf, vl = this.vl, r = this.r, wf = this.wf, wr = this.wr, gr = 1 + ((c.rear || 1) - 1) / (1 + this.sR * this.sR * 0.3), Kf = 0, Kr = 0, lockR = false;
+    const gf = this.air ? 0 : -c.mass * G * Math.sin(this.pitch), gl = this.air ? 0 : c.mass * G * Math.sin(clamp(this.roll, -0.3, 0.3)); let vf = this.vf, vl = this.vl, r = this.r, wf = this.wf, wr = this.wr, gr = (1 + ((c.rear || 1) - 1) / (1 + this.sR * this.sR * 0.3)) * (1 - 0.12 * this.onIce), Kf = 0, Kr = 0, lockR = false;
     for (let pass = 0; pass < 2; pass++) {
       const fl = vl + a * r, fx = vf * cs + fl * sn, fy = fl * cs - vf * sn, rl = vl - b * r;
       const slF = Math.hypot(wf - fx, fy), slR = Math.hypot(wr - vf, rl), rf = Math.max(Math.abs(fx), Math.abs(wf), 0.6) * PEAK_F * peak, rq = Math.max(Math.abs(vf), Math.abs(wr), 0.6) * PEAK_R * peak, sF = Math.max(slF / rf, 1e-4), sR = Math.max(slR / rq, 1e-4);
-      const kf = (mu * 0.94 * Nf * tyreCurve(sF)) / (sF * rf), kr = (mu * gr * Nr * tyreCurve(sR)) / (sR * rq); Kf = pass ? (Kf + kf) / 2 : kf; Kr = pass ? (Kr + kr) / 2 : kr;
+      const kf = (mu * (0.94 - 0.02 * this.onIce) * Nf * tyreCurve(sF)) / (sF * rf), kr = (mu * gr * Nr * tyreCurve(sR)) / (sR * rq); Kf = pass ? (Kf + kf) / 2 : kf; Kr = pass ? (Kr + kr) / 2 : kr;
       // wheels: friction torque can stop a wheel but never turn it backwards
       const qf = mf * wf0 + Kf * fx, qr = mr * wr0 + Kr * vf, lf = Math.abs(qf) <= Bf, lr = Math.abs(qr) <= Br, tf = lf ? 0 : wf0 - (Math.sign(qf) * Bf) / mf, tr = lr ? 0 : wr0 - (Math.sign(qr) * Br) / mr, Lf = lf ? Kf : (Kf * mf) / (mf + Kf), Lr = lr ? Kr : (Kr * mr) / (mr + Kr); lockR = lr;
       // body: symmetric 3x3 for forward, sideways and yaw speed
@@ -194,11 +197,13 @@ export class CarSim {
     // The car turns under its own velocity. Rotating the pair exactly keeps the speed unchanged; doing half of this was bug B1.
     const q = this.r * dt, cq = Math.cos(q), sq = Math.sin(q), f = this.vf; this.h += q; this.vf = f * cq + this.vl * sq; this.vl = this.vl * cq - f * sq;
     const t = this.g.height(this.x, this.z, this.y); this.vy -= G * dt; this.y += this.vy * dt; const was = this.air;
-    if (this.y <= t + (was ? 0 : 0.1 + sp * 0.002)) { if (was && this.vy < -3) this.impact = Math.max(this.impact, -this.vy * 0.7); const v = clamp((t - oy) / dt, -30, 14); this.vy = was ? Math.max(0, -this.vy * 0.08) : v * 0.35 + this.vy * 0.65; if (!was) this.vy = clamp(this.vy, v - 3, v + 0.3); this.y = t; this.air = false; } else this.air = true;
-    const rad = c.W * 0.5, reach = c.L / 2 - rad, m = Math.max(2, Math.ceil((reach * 2) / (rad * 1.7)) + 1); for (let i = 0; i < m; i++) { const o = -reach + (2 * reach * i) / (m - 1), hx = this.x + Math.sin(this.h) * o, hz = this.z + Math.cos(this.h) * o, k = this.g.hit(hx, hz, rad, this.y); if (k) this.bump(k[0], k[1], k[2], o, 0.22); this.knock(hx, hz, rad, o); }
+    if (this.y <= t + (was ? 0 : 0.1 + sp * 0.002)) { if (was && this.vy < -3) this.impact = Math.max(this.impact, -this.vy * 0.7); const v = clamp((t - oy) / dt, -30, 14); this.vy = was ? Math.max(0, -this.vy * 0.08) : v * 0.35 + this.vy * 0.65; if (!was) this.vy = clamp(this.vy, v - 3, v + 0.3); this.y = t; this.air = false; } else this.air = true; if (this.body) { this.spin += (this.wf / c.r) * dt; this.spinR += (this.wr / c.r) * dt; this.lastVf = this.vf; return; }
+    const rad = c.W * 0.5, reach = c.L / 2 - rad, m = Math.max(2, Math.ceil((reach * 2) / (rad * 1.7)) + 1); for (let i = 0; i < m; i++) { const o = -reach + (2 * reach * i) / (m - 1), hx = this.x + Math.sin(this.h) * o, hz = this.z + Math.cos(this.h) * o, k = this.g.hit(hx, hz, rad, this.y); if (k && !this.smash(k[3])) this.bump(k[0], k[1], k[2], o, 0.22); this.knock(hx, hz, rad, o); }
     this.spin += (this.wf / c.r) * dt; this.spinR += (this.wr / c.r) * dt; this.lastVf = this.vf;
   }
   rail(x, z, y) { let b = null, bd = 1e9; for (const s of this.g.decks.get(`${Math.floor(x / 40)},${Math.floor(z / 40)}`) || []) { const t = clamp(((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2, 0, 1), px = x - s.ax - s.dx * t, pz = z - s.az - s.dz * t, d = Math.hypot(px, pz); if (Math.abs(s.ha + (s.hb - s.ha) * t - y) < 2 && d < bd) { const l = Math.sqrt(s.l2); bd = d; b = [s.dx / l, s.dz / l, px / (d || 1), pz / (d || 1)]; } } return b; }
+  /** Without the physics world a bench or a fence still gives way. */
+  smash(o) { if (!o || !this.g.furniture) return false; const s = Math.sin(this.h), c = Math.cos(this.h), v = [s * this.vf + c * this.vl, 0, c * this.vf - s * this.vl], k = this.g.furniture.strike(o, v[0], v[2], this.spec.mass); if (!k) return false; this.vf *= k; this.vl *= k; this.impact = Math.max(this.impact, this.speed * (1 - k), 2); return true; }
   /** Lamps, signs and signals: light ones snap off and take some speed with them, sturdy ones stop the car. */
   knock(x, z, rad, o) {
     const f = this.g.furniture?.hit(x, z, rad, this.y); if (!f) return; const s = Math.sin(this.h), c = Math.cos(this.h), k = this.g.furniture.strike(f[3], s * this.vf + c * this.vl, c * this.vf - s * this.vl, this.spec.mass);

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { U } from './materials.js';
 import { SKINS } from './character.js';
+import { BIKES, paintOf } from './bikeshapes.js';
 const THIGH = 0.43, SHIN = 0.41, HIP = 0.915, NEAR = 24, MID = 60, FAR = 210;
 // colour slots, and optional parts switched on by a bit in each person's flags
 const SKIN = 0, HAIRC = 1, TOP = 2, LEGS = 3, SHOES = 4, TRIM = 5, CALF = 6, SLEEVE = 7, WHITE = 8, DARK = 9;
@@ -20,7 +21,7 @@ function tube(bone, part, rings, seg, k = 0, capped = true) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(tag, 4)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 /** A whole person with every optional part: level 0 for close up, 1 for across the street, 2 for far away. */
-export function personShape(level) {
+export function personShape(level, brolly = true) {
   const fine = level === 0, far = level === 2, KEEP = new Set(['all', 'coat', 'brolly', 'short', 'long', 'pack']);
   const n = (a, b) => (fine ? a : far ? 3 : Math.max(4, b - 1)), pick = (r) => (fine ? r : r.filter((_, i) => i === 0 || i === r.length - 1 || (far ? r.length > 4 && i === r.length >> 1 : i % 2 === 0))), o = [], add = (bone, part, rings, seg, k) => { if (!far || KEEP.has(part)) o.push(tube(bone, part, pick(rings), seg, k, fine)); };
   add(B.hips, 'all', [[-0.1, 0.125, 0.1, 0, 0, LEGS], [-0.03, 0.166, 0.118, 0, -0.008, LEGS], [0.06, 0.155, 0.108, 0, 0, LEGS], [0.1, 0.148, 0.102, 0, 0, LEGS]], n(12, 6));
@@ -41,7 +42,7 @@ export function personShape(level) {
     add(B.foot, 'all', [[-0.075, 0.045, 0.132, 0, 0.055, DARK], [-0.052, 0.046, 0.132, 0, 0.055, SHOES], [-0.02, 0.042, 0.1, 0, 0.028, SHOES], [0.03, 0.037, 0.052, 0, -0.005, SHOES]], n(10, 5), k);
   }
   if (fine) o.push(tube(B.low, 'phone', [[-0.42, 0.036, 0.005, 0, 0.05, DARK], [-0.29, 0.036, 0.005, 0, 0.05, DARK]], 6, 1)); // held in the left hand
-  o.push(tube(B.free, 'brolly', [[1.12, 0.008, 0.008, -0.2, 0.26, DARK], [2.02, 0.008, 0.008, -0.2, 0.26, DARK]], 5), tube(B.free, 'brolly', [[1.76, 0.56, 0.56, -0.16, 0.16, TRIM], [1.9, 0.44, 0.44, -0.16, 0.16, TRIM], [1.99, 0.24, 0.24, -0.16, 0.16, TRIM], [2.03, 0.03, 0.03, -0.16, 0.16, TRIM]], n(10, 7)));
+  if (brolly) o.push(tube(B.free, 'brolly', [[1.12, 0.008, 0.008, -0.2, 0.26, DARK], [2.02, 0.008, 0.008, -0.2, 0.26, DARK]], 5), tube(B.free, 'brolly', [[1.76, 0.56, 0.56, -0.16, 0.16, TRIM], [1.9, 0.44, 0.44, -0.16, 0.16, TRIM], [1.99, 0.24, 0.24, -0.16, 0.16, TRIM], [2.03, 0.03, 0.03, -0.16, 0.16, TRIM]], n(10, 7)));
   const g = mergeGeometries(o); g.computeBoundingSphere(); return g;
 }
 
@@ -53,12 +54,12 @@ void rz_(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xy=vec2(c*
 vec3 un_(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c*(.72+.28*c);}
 bool has_(float k){return mod(floor(iD.z/exp2(k)+.001),2.)>.5;}
 vec3 leg_(float k){ // hip, knee, foot angles: the same gait as character.js
-  float M=iA.y,R=iA.z,S=iA.w,A=iB.x,W=iB.y,q=iA.x*6.2831853+(k>0.?0.:3.14159265),sw=sin(q),up=max(0.,cos(q));
+  float M=iA.y,R=iA.z,S=iA.w,A=iB.x,W=iB.y>1.5?0.:iB.y,q=iA.x*6.2831853+(k>0.?0.:3.14159265),sw=sin(q),up=max(0.,cos(q));
   float hip=mix(sw*.42+.03,sw*.78+.22,R)*M,knee=mix(.08+pow(up,1.4)*.95,.28+pow(up,1.1)*1.65,R)*M;hip+=knee*.22;
   hip=mix(hip,k>0.?.75:.1,A);knee=mix(knee,k>0.?1.15:.6,A);hip=mix(hip,1.45,S);knee=mix(knee,1.35,S);float ft=mix(clamp((hip-knee)*.85-max(0.,-sw)*.35*M*(1.-up),-.6,.7),.35,A)*(1.-S);
-  hip=mix(hip,.86+.36*sw,W);knee=mix(knee,1.02+.42*sin(q-.45),W);ft=mix(ft,(hip-knee)*.9,W);return vec3(hip,knee,ft);}
+  hip=mix(hip,.86+.36*sw,W);knee=mix(knee,1.02+.42*sin(q-.45),W);ft=mix(ft,(hip-knee)*.9,W);if(iB.y>1.5){hip=k>0.?.26:-.1;knee=k>0.?.2:.18;ft=hip-knee;}return vec3(hip,knee,ft);}
 void pose_(inout vec3 p,inout vec3 n){
-  float b=aP.x,k=aP.w,M=iA.y,R=iA.z,S=iA.w,A=iB.x,W=iB.y,g=iB.z; if(aP.z>.5&&!has_(aP.z)){p=vec3(0.);return;}
+  float b=aP.x,k=aP.w,M=iA.y,R=iA.z,S=iA.w,A=iB.x,W=iB.y>1.5?0.:iB.y,g=iB.z; if(aP.z>.5&&!has_(aP.z)){p=vec3(0.);return;}
   float ph=iA.x*6.2831853,T=uTime+iD.w*37.,br=sin(T*1.7); vec3 lL=leg_(1.),lR=leg_(-1.);
   float lo=min(-(.43*cos(lL.x)+.41*cos(lL.x-lL.y))-.075,-(.43*cos(lR.x)+.41*cos(lR.x-lR.y))-.075),y=mix(mix(-lo,.915,A),.55,S)+R*M*(1.-A)*.045*(.5+.5*cos(ph*2.)); y=mix(y,1.02,W);
   if(b>7.5){p.y+=y-.915;return;}
@@ -67,7 +68,7 @@ void pose_(inout vec3 p,inout vec3 n){
   else{
     if(b>2.5){float ph2=k>0.?step(.5,g)*step(g,1.5):0.,br2=k<0.?step(1.5,g):0.,s=sin(ph+(k>0.?3.14159265:0.)),sh=mix(s*.36,s*.72-.05,R)*M,el=mix(.16,mix(.28+max(0.,s)*.2,1.5,R),M),ou=mix(.075,.1,M);
       sh=mix(sh,.35,A);ou=mix(ou,.5,A);el=mix(el,.6,A);sh=mix(sh,.55,S);el=mix(el,.95,S);sh=mix(sh,1.02,W);el=mix(el,.3,W);ou=mix(ou,.12,W);sh=mix(sh,.62,ph2);el=mix(el,1.62,ph2);sh=mix(sh,.42,br2);el=mix(el,1.75,br2);
-      float gs=step(2.5,g)*(.5+.5*sin(T*1.3))*max(0.,sin(T*2.1+k)); sh+=gs*.5; el+=gs*.9;
+      if(iB.y>1.5){sh=.86;el=.42;ou=.13;} float gs=step(2.5,g)*(.5+.5*sin(T*1.3))*max(0.,sin(T*2.1+k)); sh+=gs*.5; el+=gs*.9;
       if(b>3.5){rz_(p,n,-k*.05);rx_(p,n,-el);p.y-=.275;} rz_(p,n,k*ou);rx_(p,n,-sh);p+=vec3(k*.176,.372,-.008);}
     else if(b>1.5){ry_(p,n,iB.w-sin(ph)*.1*M+sin(T*.37)*.14*(1.-M));rx_(p,n,-lean*.8+(g>.5&&g<1.5?.42:0.)+S*.05);p+=vec3(0.,.47,-.01);}
     if(b>.5){p.xz*=vec2(1.,1.+br*.012*(1.-M));ry_(p,n,sin(ph)*mix(.14,.24,R)*M);rx_(p,n,lean+br*.008);p.y+=.07;}
@@ -77,26 +78,21 @@ void pose_(inout vec3 p,inout vec3 n){
 vec3 tone_(){float s=aP.y;float fl=iD.z;bool shorts=mod(floor(fl/8192.+.001),2.)>.5,tee=mod(floor(fl/16384.+.001),2.)>.5;
   return s<.5?un_(iC.w):s<1.5?un_(floor(iD.y)):s<2.5?un_(iC.x):s<3.5?un_(iC.y):s<4.5?un_(iC.z):s<5.5?un_(iD.x):s<6.5?(shorts?un_(iC.w):un_(iC.y)):s<7.5?(tee?un_(iC.w):un_(iC.x)*.94):s<8.5?vec3(.9):vec3(.018);}`;
 const LOOKS = /* glsl */`uniform float uLook; vec3 look_(vec3 c,vec3 clay,vec3 ink){return uLook<.5?c:uLook<1.5?mix(clay,c,.2):ink;}`;
-function skin(m, colour) {
+/** People whose joints are worked out in JavaScript: falling, being hit, swinging. One row of the texture per person, three texels per joint. */
+const BONED = /* glsl */`uniform highp sampler2D uBones;
+void bone_(inout vec3 p,inout vec3 n){float b=aP.x,k=aP.w; if(aP.z>.5&&!has_(aP.z)){p=vec3(0.);return;}
+  int i=b<2.5?int(b+.5):b<3.5?(k>0.?3:5):b<4.5?(k>0.?4:6):b<5.5?(k>0.?7:10):b<6.5?(k>0.?8:11):(k>0.?9:12);p*=iA.xyz;
+  vec4 a=texelFetch(uBones,ivec2(i*3,gl_InstanceID),0),c=texelFetch(uBones,ivec2(i*3+1,gl_InstanceID),0),d=texelFetch(uBones,ivec2(i*3+2,gl_InstanceID),0);
+  p=vec3(dot(a.xyz,p)+a.w,dot(c.xyz,p)+c.w,dot(d.xyz,p)+d.w);n=vec3(dot(a.xyz,n),dot(c.xyz,n),dot(d.xyz,n));}`;
+function skin(m, colour, bones = null) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = U.uTime; s.uniforms.uLook = U.uLook; let v = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`).replace('void main() {', 'void main() {\nvec3 pP_=position,pN_=normal;pose_(pP_,pN_);vK=tone_();'); if (!/attribute vec3 normal/.test(v) && !colour) v = v.replace('normal;pose_', 'normal;pose_');
+    s.uniforms.uTime = U.uTime; s.uniforms.uLook = U.uLook; if (bones) s.uniforms.uBones = { value: bones }; let v = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}${bones ? BONED : ''}`).replace('void main() {', `void main() {\nvec3 pP_=position,pN_=normal;${bones ? 'bone_' : 'pose_'}(pP_,pN_);vK=tone_();`); if (!/attribute vec3 normal/.test(v) && !colour) v = v.replace('normal;pose_', 'normal;pose_');
     s.vertexShader = v.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=pN_;').replace('#include <begin_vertex>', 'vec3 transformed=pP_;');
     if (colour) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vK;${LOOKS}`).replace('#include <color_fragment>', 'diffuseColor.rgb=look_(vK,vec3(.75,.74,.71),vec3(.02,.1,.17));').replace('#include <emissivemap_fragment>', 'if(uLook>1.5)totalEmissiveRadiance+=vec3(.015,.075,.12);');
-  }; m.customProgramCacheKey = () => (colour ? 'person' : 'personShadow'); return m;
+  }; m.customProgramCacheKey = () => (colour ? 'person' : 'personShadow') + (bones ? 'Boned' : ''); return m;
 }
-/** Vertex-coloured props with an optional spinning part: bikes, benches, tables, racks. */
+/** Vertex-coloured props: benches, tables, racks. */
 export function propLike(key, body = '') { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = (s) => { s.uniforms.uLook = U.uLook; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${body ? 'attribute vec3 aW; attribute float iW;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${body}`); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOKS}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=look_(diffuseColor.rgb,vec3(.75,.74,.71),vec3(.02,.1,.17));').replace('#include <emissivemap_fragment>', 'if(uLook>1.5)totalEmissiveRadiance+=vec3(.01,.05,.08);'); }; m.customProgramCacheKey = () => key; return m; }
-
-/** A plain city bike facing +z, wheels on the ground. Wheel vertices carry their axle in aW so they can turn. */
-export function bikeShape() {
-  const o = [], col = new THREE.Color(), put = (g, c, axle) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); col.set(c); const n = g.attributes.position.count, a = new Float32Array(n * 3), w = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a.set([col.r, col.g, col.b], i * 3); if (axle) w.set([1, axle[0], axle[1]], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 3)); o.push(g); };
-  const bar = (a, b, r, c, seg = 5) => { const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = d.length(), g = new THREE.CylinderGeometry(r, r, l, seg, 1); g.translate(0, l / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(...a); put(g, c); };
-  const F = '#ffffff', K = '#1b1d1f', R = 0.335, f = [0, R, 0.53], b = [0, R, -0.52]; for (const [, y, z] of [f, b]) { const t = new THREE.TorusGeometry(R - 0.02, 0.019, 5, 18); t.rotateY(Math.PI / 2); t.translate(0, y, z); put(t, K); for (let i = 0; i < 4; i++) { const s = new THREE.BoxGeometry(0.006, (R - 0.02) * 2, 0.006); s.rotateX((i * Math.PI) / 4); s.translate(0, y, z); put(s, '#a9adb0', [y, z]); } }
-  const crank = [0, 0.29, -0.06], seat = [0, 0.82, -0.23], neck = [0, 0.86, 0.36]; bar(crank, seat, 0.017, F); bar(crank, neck, 0.02, F); bar([0, 0.8, -0.2], neck, 0.017, F); bar(b, crank, 0.012, F); bar(b, [0, 0.78, -0.21], 0.011, F); bar(f, neck, 0.015, F); bar(neck, [0, 1.0, 0.33], 0.013, K); bar([-0.27, 1.02, 0.3], [0.27, 1.02, 0.3], 0.013, K); bar([-0.09, 0.29, -0.06], [0.09, 0.29, -0.06], 0.045, K, 8); const s = new THREE.BoxGeometry(0.13, 0.05, 0.25); s.translate(0, 0.9, -0.25); put(s, K); bar(seat, [0, 0.89, -0.25], 0.012, K); return mergeGeometries(o);
-}
-const SPIN = 'if(aW.x>.5){float c_=cos(iW),s_=sin(iW);vec2 q_=transformed.yz-aW.yz;transformed.yz=aW.yz+vec2(c_*q_.x-s_*q_.y,s_*q_.x+c_*q_.y);}';
-export const bikeMaterial = () => propLike('bike', SPIN);
-export const BIKE_PAINT = ['#b3261e', '#2f5d8a', '#23272b', '#d8d8d2', '#2f7a57', '#d08a1e', '#6d2f4a'];
 
 // ------------------------------------------------------------ what people wear
 const rnd = (seed) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }, of = (r, l) => l[Math.floor(r() * l.length)], pack = (c) => parseInt(c.slice(1), 16);
@@ -106,23 +102,36 @@ export function wardrobe(tag, { bike, jog, rain, cold, seated, stand }) {
   const r = rnd(tag * 7919 + 13), female = r() < 0.5, tone = Math.floor(r() ** 0.8 * SKINS.length), hair = of(r, tone > 2 ? HAIRS.slice(0, 2) : HAIRS), sport = bike || jog; let flags = 1; const on = (k) => { flags += bit(k); }; const top = of(r, TOPS), shorts = sport ? r() < 0.6 && !cold : r() < 0.18 && !cold && !rain, tee = !cold && !rain && r() < (sport ? 0.65 : 0.34), hat = r();
   if (bike) { on('helmet'); on(female ? 'long' : 'short'); } else { if (female && r() < 0.8) { on('long'); if (r() < 0.35 || jog) { flags -= bit('long'); on('short'); on('tail'); } } else on('short'); if (hat < 0.1) { on('cap'); } else if (hat < (cold || rain ? 0.32 : 0.14)) on('beanie'); }
   if (!tee && r() < 0.5) on('hood'); if (!sport && !tee && r() < (rain || cold ? 0.42 : 0.15)) on('coat'); const load = r(); if (!jog && !seated) { if (load < (bike ? 0.5 : 0.42)) on('pack'); else if (!bike && load < 0.56) on('bag'); } const brolly = rain && !sport && !seated && r() < 0.4; if (brolly) on('brolly'); const phone = !brolly && !sport && r() < (stand || seated ? 0.4 : 0.12); if (phone) on('phone'); if (shorts) flags += 8192; if (tee) flags += 16384;
-  return { c: [pack(top), pack(of(r, BOTTOMS)), pack(of(r, FEET)), pack(SKINS[tone])], d: [pack(of(r, EXTRAS)), pack(hair), flags, r()], tall: (female ? 0.94 : 1.005) + (r() - 0.5) * 0.11, wide: (female ? 0.95 : 1.02) + (r() - 0.35) * 0.16, gesture: brolly ? 2 : phone ? 1 : 0, paint: of(r, BIKE_PAINT) };
+  return { c: [pack(top), pack(of(r, BOTTOMS)), pack(of(r, FEET)), pack(SKINS[tone])], d: [pack(of(r, EXTRAS)), pack(hair), flags, r()], tall: (female ? 0.94 : 1.005) + (r() - 0.5) * 0.11, wide: (female ? 0.95 : 1.02) + (r() - 0.35) * 0.16, gesture: brolly ? 2 : phone ? 1 : 0 };
+}
+
+/** Draws the people that need their own joints, in the same clothes as the crowd. */
+class Puppets {
+  constructor(scene, max = 28) {
+    this.data = new Float32Array(39 * 4 * max); const t = (this.tex = new THREE.DataTexture(this.data, 39, max, THREE.RGBAFormat, THREE.FloatType)), g = personShape(0, false), m = (this.mesh = new THREE.InstancedMesh(g, skin(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), true, t), max)); m.customDepthMaterial = skin(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false, t); m.castShadow = true; m.frustumCulled = false; m.count = 0; this.max = max; m.a = ['iA', 'iB', 'iC', 'iD'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); scene.add(m); this.n = 0; this.M = new THREE.Matrix4();
+  }
+  /** world: joints from rig.js; W: clothes from wardrobe(). */
+  add(world, W) {
+    if (this.n >= this.max) return false; const n = this.n++, { p, q } = world, D = this.data, [A, , C, E] = this.mesh.a, w = W.wide * W.tall; this.mesh.setMatrixAt(n, this.M.makeTranslation(p[0], p[1], p[2])); A.array.set([w, W.tall, w, 0], n * 4); C.array.set(W.c, n * 4); E.array.set(W.d, n * 4);
+    for (let i = 0; i < 13; i++) { const x = q[i * 4], y = q[i * 4 + 1], z = q[i * 4 + 2], r = q[i * 4 + 3], o = (n * 39 + i * 3) * 4; D[o] = 1 - 2 * (y * y + z * z); D[o + 1] = 2 * (x * y - z * r); D[o + 2] = 2 * (x * z + y * r); D[o + 3] = p[i * 3] - p[0]; D[o + 4] = 2 * (x * y + z * r); D[o + 5] = 1 - 2 * (x * x + z * z); D[o + 6] = 2 * (y * z - x * r); D[o + 7] = p[i * 3 + 1] - p[1]; D[o + 8] = 2 * (x * z - y * r); D[o + 9] = 2 * (y * z + x * r); D[o + 10] = 1 - 2 * (x * x + y * y); D[o + 11] = p[i * 3 + 2] - p[2]; } return true;
+  }
+  flush() { const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (this.n) { this.tex.needsUpdate = true; m.instanceMatrix.needsUpdate = true; for (const a of m.a) a.needsUpdate = true; } this.n = 0; }
 }
 
 export class Crowd {
   constructor(scene, max = 170) {
     const mat = skin(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), true), dark = skin(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false); this.kinds = [0, 1, 2].map((level) => { const g = personShape(level), m = new THREE.InstancedMesh(g, mat, level ? max : 48); m.customDepthMaterial = dark; m.castShadow = level < 2; m.frustumCulled = false; m.count = 0; m.a = ['iA', 'iB', 'iC', 'iD'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); scene.add(m); return m; });
-    const bg = bikeShape(); this.bikes = new THREE.InstancedMesh(bg, bikeMaterial(), 48); this.wheel = new THREE.InstancedBufferAttribute(new Float32Array(48), 1); bg.setAttribute('iW', this.wheel); this.bikes.castShadow = true; this.bikes.frustumCulled = false; this.bikes.count = 0; this.bikes.setColorAt(0, new THREE.Color('#fff')); scene.add(this.bikes); this.col = new THREE.Color();
+    this.col = new THREE.Color(); this.cycles = null; this.puppets = new Puppets(scene);
   }
   /** `cam` is the camera, `sky` { rain, cold }. */
   draw(people, cam, sky) {
-    const c = cam.position, e = cam.matrixWorld.elements, vx = -e[8], vz = -e[10], n = [0, 0, 0]; let b = 0; const near = people.list.length > 40 ? NEAR : NEAR * 1.4;
+    const c = cam.position, e = cam.matrixWorld.elements, vx = -e[8], vz = -e[10], n = [0, 0, 0]; const near = people.list.length > 40 ? NEAR : NEAR * 1.4;
     for (const p of people.list) {
-      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d > FAR || d > 14 && (dx * vx + dz * vz) / d < 0.1) continue; const W = (p.wear ||= wardrobe(p.tag, { bike: p.kind === 'bike', jog: p.kind !== 'bike' && p.pace > 2.2, seated: p.kind === 'sit', stand: p.kind === 'stand', ...sky })), k = d < near && n[0] < 48 ? 0 : d < MID ? 1 : 2, m = this.kinds[k], i = n[k]; if (i >= m.instanceMatrix.count) continue; n[k]++;
-      const s = Math.sin(p.h), q = Math.cos(p.h), t = W.tall, w = W.wide * t, y = p.y - 0.05 + p.hop, M = m.instanceMatrix.array, o = i * 16, bike = p.kind === 'bike'; M[o] = q * w; M[o + 1] = 0; M[o + 2] = -s * w; M[o + 3] = 0; M[o + 4] = 0; M[o + 5] = t; M[o + 6] = 0; M[o + 7] = 0; M[o + 8] = s * w; M[o + 9] = 0; M[o + 10] = q * w; M[o + 11] = 0; M[o + 12] = p.x; M[o + 13] = y; M[o + 14] = p.z; M[o + 15] = 1;
-      const [A, B, C, D] = m.a, j = i * 4; A.array[j] = p.phase; A.array[j + 1] = bike ? 0 : p.move; A.array[j + 2] = p.run; A.array[j + 3] = p.kind === 'sit' ? 1 : 0; B.array[j] = Math.min(1, p.hop * 8); B.array[j + 1] = bike ? 1 : 0; B.array[j + 2] = p.talk ? 3 : p.flee > 0 || p.watch > 0 ? 0 : W.gesture; B.array[j + 3] = p.look; C.array.set(W.c, j); D.array.set(W.d, j);
-      if (bike && b < 48) { const N = this.bikes.instanceMatrix.array, r = b * 16; N.set(M.subarray(o, o + 16), r); for (const z of [0, 2, 8, 10]) N[r + z] /= w; N[r + 5] = 1; this.wheel.array[b] = (p.turned = ((p.turned || 0) + p.v * people.dt / 0.335) % 6.2832); this.bikes.setColorAt(b, this.col.set(W.paint)); b++; }
+      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d > FAR || d > 14 && (dx * vx + dz * vz) / d < 0.1) continue; const W = (p.wear ||= wardrobe(p.tag, { bike: p.kind === 'bike', jog: p.kind !== 'bike' && p.pace > 2.2, seated: p.kind === 'sit', stand: p.kind === 'stand', ...sky })); if ((p.fall || p.clip) && this.puppets.add(p.fall ? p.fall.joints() : people.joints(p), W)) continue; const k = d < near && n[0] < 48 ? 0 : d < MID ? 1 : 2, m = this.kinds[k], i = n[k]; if (i >= m.instanceMatrix.count) continue; n[k]++;
+      const s = Math.sin(p.h), q = Math.cos(p.h), t = W.tall, w = W.wide * t, y = p.y - 0.05 + p.hop + (p.ride === 'scooter' && p.kind === 'bike' ? 0.13 : 0), M = m.instanceMatrix.array, o = i * 16, bike = p.kind === 'bike', tip = p.tip || 0, st = Math.sin(tip), ct = Math.cos(tip); M[o] = q * w * ct; M[o + 1] = -w * st; M[o + 2] = -s * w * ct; M[o + 3] = 0; M[o + 4] = q * t * st; M[o + 5] = t * ct; M[o + 6] = -s * t * st; M[o + 7] = 0; M[o + 8] = s * w; M[o + 9] = 0; M[o + 10] = q * w; M[o + 11] = 0; M[o + 12] = p.x; M[o + 13] = y; M[o + 14] = p.z; M[o + 15] = 1;
+      const [A, B, C, D] = m.a, j = i * 4; A.array[j] = p.phase; A.array[j + 1] = bike ? 0 : p.move; A.array[j + 2] = p.run; A.array[j + 3] = p.kind === 'sit' ? 1 : 0; B.array[j] = Math.min(1, p.hop * 8); B.array[j + 1] = bike ? (p.ride === 'scooter' ? 2 : 1) : 0; B.array[j + 2] = p.talk ? 3 : p.flee > 0 || p.watch > 0 ? 0 : W.gesture; B.array[j + 3] = p.look; C.array.set(W.c, j); D.array.set(W.d, j);
+      if (bike && this.cycles) { const S = BIKES[p.ride]; p.turned = ((p.turned || 0) + (p.v * people.dt) / S.r) % 6.2832; this.cycles.rider(p.ride, (p.paint ||= paintOf(p.ride, p.tag)), p.x, p.y - 0.03, p.z, p.h, 0, p.tip || 0, p.turned, p.phase * 6.2832, d); }
     }
-    this.kinds.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; if (!n[k]) return; for (const a of [m.instanceMatrix, ...m.a]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k] * a.itemSize); a.needsUpdate = true; } }); this.bikes.count = b; this.bikes.visible = b > 0; if (b) { this.bikes.instanceMatrix.needsUpdate = this.wheel.needsUpdate = this.bikes.instanceColor.needsUpdate = true; }
+    this.puppets.flush(); this.kinds.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; if (!n[k]) return; for (const a of [m.instanceMatrix, ...m.a]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k] * a.itemSize); a.needsUpdate = true; } });
   }
 }

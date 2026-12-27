@@ -14,13 +14,19 @@
     "photo:fetch": "node scripts/fetch-aerial.mjs && node scripts/fetch-lidar.mjs",
     "measure": "node scripts/measure.mjs && node scripts/build-nature.mjs",
     "life:build": "node scripts/build-life.mjs",
+    "canopy:fetch": "node scripts/fetch-canopy.mjs",
+    "canopy:build": "node scripts/build-canopy.mjs",
+    "parks:build": "node scripts/build-parks.mjs",
+    "rides:build": "node scripts/build-rides.mjs",
     "site:build": "node scripts/build-site.mjs",
     "addresses:build": "node scripts/build-addresses.mjs",
     "test": "node --max-old-space-size=4096 --test \"tests/*.test.mjs\""
   },
   "dependencies": {
+    "@dgreenheck/three-pinata": "^2.0.1",
     "@fontsource/overpass": "^5.3.1",
     "@fontsource/overpass-mono": "^5.3.1",
+    "jolt-physics": "^1.1.2",
     "peerjs": "^1.5.5",
     "three": "^0.188.0"
   },

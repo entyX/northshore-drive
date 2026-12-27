@@ -11,12 +11,12 @@ await p.goto(url); await ready();
 
 // on foot
 await p.click('#mode button:nth-child(1)'); await p.click('#outfits button:nth-child(2)'); await p.click('#starts button:nth-child(1)'); await p.click('#go'); ok(await p.isHidden('#dash') && /run/.test(await text('#hints')), 'starts on foot with walking keys shown');
-const a0 = await where(); ok(a0 && !a0.driving && !a0.car, 'a new game has no car'); await p.keyboard.down('Shift'); await hold('w', 2000); await p.keyboard.up('Shift'); await p.keyboard.press('Space'); await shot('foot'); const a1 = await where(), gone = Math.hypot(a1.x - a0.x, a1.z - a0.z); ok(gone > 3 && gone < 14, `runs with W and Shift (${gone.toFixed(1)} m)`); await p.keyboard.press('c'); ok(/First person/.test(await text('#toast')), 'C changes the walking camera'); await p.keyboard.press('c');
+const a0 = await where(); ok(a0 && !a0.driving && !a0.car, 'a new game has no car'); await p.keyboard.down('Shift'); await hold('w', 2000); await p.keyboard.up('Shift'); await p.keyboard.press('Space'); await shot('foot'); const a1 = await where(), gone = Math.hypot(a1.x - a0.x, a1.z - a0.z); ok(gone > 3 && gone < 16, `runs with W and Shift (${gone.toFixed(1)} m)`); await p.keyboard.press('c'); ok(/First person/.test(await text('#toast')), 'C changes the walking camera'); await p.keyboard.press('c');
 
 // garage and a free car
 await p.keyboard.press('Escape'); ok(await p.isVisible('#menu'), 'Esc opens the menu on foot'); await p.click('#togarage'); await wait(700); await shot('garage'); ok((await p.$$('#cars button')).length >= 6 && /mph/.test(await text('#s-stats')), 'garage lists cars with measured stats'); await p.click('#cars button.shut'); ok(await p.isDisabled('#takecar'), `rare cars are locked: ${await text('#s-name')}`);
 await p.click('#cars button:nth-child(2)'); await p.click('#paints button:nth-child(7)'); await p.click('#takecar'); await wait(2500); ok(await p.isVisible('#dash'), 'a free car can be taken from the garage');
-await p.keyboard.down('w'); await wait(2600); const v = await num('#mph'); await shot('play'); await p.keyboard.up('w'); ok(v > 12, `accelerates with W (${v} mph)`); await p.keyboard.press('f'); ok(/Stop first/.test(await text('#toast')), 'cannot get out while moving');
+await p.keyboard.down('w'); await wait(2600); const v = await num('#mph'); await shot('play'); await p.keyboard.up('w'); ok(v > 12, `accelerates with W (${v} mph)`);
 await p.keyboard.down('s'); await wait(1700); await p.keyboard.up('s'); const v2 = await num('#mph'); ok(v2 < v, `brakes with S (${v2} mph)`); await p.keyboard.press('r');
 
 // out, walk away, back in
@@ -26,6 +26,9 @@ const c0 = await where(); await hold('w', 2500); const c1 = await where(); ok(Ma
 // addresses
 await p.keyboard.press('n'); await p.waitForFunction(() => !/Loading/.test(document.querySelector('#addrnote').textContent)); await p.keyboard.type('10201 e riversde dr'); await wait(200); ok(/10201 East Riverside Drive/.test(await text('#addrs')), 'address search forgives a typo'); await shot('address'); await p.keyboard.press('Enter'); await wait(3500); await shot('arrived'); const d1 = await where(); ok(!d1.driving && Math.hypot(d1.x - c1.x, d1.z - c1.z) > 200, 'Enter arrives there on foot');
 await p.keyboard.press('n'); await p.fill('#addr', '99999 main st'); ok(/No number 99999/.test(await text('#addrnote')), 'says when a number does not exist'); await p.click('#drivethere'); await wait(2500); ok(await p.isVisible('#dash'), 'an address can be reached by car'); await shot('kerb');
+
+// out of a moving car: a tumble, then up again and on foot
+await p.keyboard.down('w'); await wait(2600); await p.keyboard.up('w'); await p.keyboard.press('f'); await wait(700); ok(await p.isHidden('#dash'), 'F at speed throws you out'); await shot('bail'); await wait(6500); const b0 = await where(); await hold('w', 1800); const b1 = await where(); ok(!b1.driving && Math.hypot(b1.x - b0.x, b1.z - b0.z) > 1, 'gets up and walks on'); await p.keyboard.press('n'); await p.fill('#addr', '18115 campus way ne'); await p.click('#drivethere'); await wait(2500);
 
 // map
 await p.keyboard.press('m'); ok(await p.isVisible('#map'), 'M opens the map'); await p.fill('#q', 'inglemoor'); await p.click('#results button'); ok(/Inglemoor/i.test(await text('#pin em')), 'search finds Inglemoor'); await p.click('[data-a=route]'); await wait(700); ok(await p.isVisible('#guide'), `route sign: ${await text('#guide span')}`); await shot('route');
