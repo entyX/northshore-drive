@@ -2,6 +2,14 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.11 – One World (27 December 2026)
+
+- **The same people for everybody:** everyone on foot, on a bike or on a bench is the same person in the same place for you and your friends, and so are officers who leave their cars.
+- **Hits count for all:** knock somebody down with a fist or a car and they fall on every screen. Someone who gets angry goes for the player who did it.
+- **Cars stay how they were left:** wrecks, parked cars that were moved, stolen cars, dropped bikes, dents and loose bumpers look the same for everybody. You can use a car a friend walked away from, but not one they own.
+- **Broken is broken:** signs, lamps, benches and fences that someone knocks over are down for everyone, also for a friend who joins later.
+- **The street never blinks:** traffic lights change together, streets go on while somebody has a map or a counter open, and when a player leaves, the others take over the cars and people around them. Everyone in a shared game needs this version.
+
 ## 2.10 – Same Streets (27 December 2026)
 
 - **The same traffic for everybody:** in a shared game you and your friends now see the same cars on the road. Before, traffic was switched off as soon as somebody joined.

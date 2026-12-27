@@ -49,7 +49,10 @@ export class Cycles {
   title(t) { return BIKES[t.kind].name; }
   /** A bike of its own from now on: { kind, paint, sim, model }. */
   make(kind, paint, at, slot = null) { const q = { kind, paint, slot, x: at.x, y: at.y, z: at.z, h: at.h, q: null, t: null, age: 0, rider: null, sim: new BikeSim(this.ground, BIKES[kind]), model: this.scene ? bikeModel(kind, paint, this.mat) : null }; q.sim.place(at.x, at.z, at.h, at.y); if (q.model) this.scene.add(q.model.root); this.rides.push(q); this.pose(q); if (this.rides.length > 14) { const old = this.rides.find((r) => !r.rider && r !== q && !r.kept); if (old) this.remove(old); } return q; }
-  gone(s) { const o = s.item; o.broken = true; o.taken = true; this.F.fallen.set(`cycle${o.id}`, o); this.unpost(o); }
+  gone(s) { const o = s.item; o.broken = true; o.taken = true; this.F.fallen.set(`cycle${o.id}`, o); this.unpost(o); this.told?.(o); }
+  /** A bike that a friend left somewhere: only its picture. */
+  guest(kind, paint) { const model = bikeModel(kind, paint, this.mat); this.scene.add(model.root); return { kind, paint, model }; }
+  farewell(q) { this.scene.remove(q.model.root); q.model.dispose(); }
   /** The physics keeps a post for it; that has to go too. */
   unpost(o) { const R = this.impact?.R; if (!R) return; const k = `${Math.floor(o.x / 20)},${Math.floor(o.z / 20)}`, c = R.cells.get(k); if (c) for (let i = c.out.length - 1; i >= 0; i--) if (c.out[i].item === o) { R.remove(c.out[i]); c.out.splice(i, 1); } }
   /** Out of the rack, or up off the ground. Returns the ride. */

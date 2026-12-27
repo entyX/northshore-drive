@@ -12,7 +12,7 @@ export const TEAM = 1.1;
 
 export class Together {
   /** g: { friends, camp, inside, bench, save, toast, env, open(station, title), state() } */
-  constructor(g) { Object.assign(this, g); this.in = new Map(); this.shifts = new Map(); this.mates = new Map(); this.help = null; this.t = 0; this.slow = 0; this.q = 0; this.room.api.job = (m, p) => (m.a === 'road' ? this.road.hear(m, p) : this.hear(m, p)); this.camp.together = this.inside.together = this; }
+  constructor(g) { Object.assign(this, g); this.in = new Map(); this.shifts = new Map(); this.mates = new Map(); this.help = null; this.t = 0; this.slow = 0; this.q = 0; this.room.api.job = (m, p) => (m.a === 'road' ? this.road.hear(m, p) : m.a === 'life' ? this.life.hear(m, p) : this.hear(m, p)); this.camp.together = this.inside.together = this; }
   get room() { return this.friends.room; }
   /** Only files that share a code, not a freeplay visit. */
   get on() { return this.room.active && this.camp.on && !!this.room.keep && this.room.players.size > 0; }
@@ -65,7 +65,7 @@ export class Together {
 
   // ---------------------------------------------------------- every frame, whatever is on the screen
   tick(dt) {
-    this.road.tick(dt); this.keepClock(dt);
+    this.road.tick(dt); this.life.tick(dt); this.keepClock(dt);
     if (!this.on) { if (this.help) { const h = this.help; this.close(h, 0); } this.in.clear(); this.shifts.clear(); return; } if (this.state() !== 'play') for (const f of this.mates.values()) f.tag.hidden = true; const P = this.room.players, I = this.inside, s = this.mine, h = this.help;
     for (const m of [this.in, this.shifts]) for (const id of m.keys()) if (!P.has(id)) m.delete(id); if (s) for (const id of s.crew.keys()) if (!P.has(id)) this.gone(id); if (h && (!P.has(h.id) || (!h.mirror && performance.now() - h.since > 6000))) { if (!h.mirror) this.toast('They are not at the counter any more'); this.close(h, 0); }
     if ((this.t -= dt) < 0) { this.t = 0.1; if (s?.crew.size) { const heard = s.heard.splice(0); this.q++; for (const id of s.crew.keys()) for (const c of cut(picture(s.station, id, this.look, heard))) this.room.job({ a: 'pic', q: this.q, ...c }, id); } else if (s) s.heard.length = 0; const W = I.W; if (I.on) this.room.job({ a: 'here', place: I.v.name, x: W.x, z: W.z, h: W.h, v: I.seat || I.lie ? 0 : W.speed, sit: !!I.seat }); else if (this.was) this.room.job({ a: 'here', place: '' }); this.was = I.on; }

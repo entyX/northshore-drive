@@ -70,13 +70,13 @@ export class Vehicle {
 
 export class Fleet {
   constructor({ w, ground, world, scene, env }) {
-    Object.assign(this, { w, ground, world, scene, env }); this.list = []; this.hidden = new Set(); this.rare = rareStalls(w); this.byStall = new Map(w.stalls.map((s) => [stallKey(s), s])); this.bays = []; this.lot = new Map(); this.t = 0; this.stamp = 0; this.away = new Set(); this.others = () => []; this.options = {};
+    Object.assign(this, { w, ground, world, scene, env }); this.list = []; this.hidden = new Set(); this.rare = rareStalls(w); this.byStall = new Map(w.stalls.map((s) => [stallKey(s), s])); this.bays = []; this.lot = new Map(); this.t = 0; this.stamp = 0; this.away = new Set(); this.lent = new Set(); this.others = () => []; this.options = {};
     for (const s of w.stalls) if (s[3]) { const k = `${Math.floor(s[0] / 400)},${Math.floor(s[1] / 400)}`; (this.lot.get(k) || this.lot.set(k, []).get(k)).push(s); }
     this.drawn = new Map(); this.lined = null; this.o = new THREE.Object3D();
   }
   /** Called when a game starts or the slot changes: `gone` are rare cars already kept. */
   reset(gone = []) {
-    for (const v of [...this.list]) this.remove(v); for (const k of this.hidden) this.block(k, true); this.hidden.clear(); this.away.clear(); this.at = null; this.gone = new Set(gone); for (const k of this.rare.keys()) this.hide(k, this.gone.has(k)); for (const b of this.bays) for (const k of b.keys) this.hide(k, true);
+    for (const v of [...this.list]) this.remove(v); for (const k of this.hidden) this.block(k, true); this.hidden.clear(); this.away.clear(); this.lent.clear(); this.at = null; this.gone = new Set(gone); for (const k of this.rare.keys()) this.hide(k, this.gone.has(k)); for (const b of this.bays) for (const k of b.keys) this.hide(k, true);
     this.stamp++;
   }
   setBays(b) { this.bays = b; for (const q of b) for (const k of q.keys) this.rare.delete(k); }
@@ -86,10 +86,11 @@ export class Fleet {
   // ---- parked instances
   hide(k, clear = true) { this.hidden.add(k); this.stamp++; if (clear) this.block(k, false); }
   /** Is the car that belongs in this stall standing there now? */
-  parked(k) { const s = this.byStall.get(k); return !!s?.[3] && !this.away.has(k) && !this.gone?.has(k) && (this.rare.has(k) || !this.hidden.has(k)) && !this.list.some((v) => v.stall === k); }
+  parked(k) { const s = this.byStall.get(k); return !!s?.[3] && !this.away.has(k) && !this.lent.has(k) && !this.gone?.has(k) && (this.rare.has(k) || !this.hidden.has(k)) && !this.list.some((v) => v.stall === k); }
   discsOf(s) { return discs(s[0] / 10, s[1] / 10, s[2] / 100, this.specAt(s)); }
   /** Put the car back in its stall, or note that it is due back while something stands there or the player is close enough to see it appear. */
   giveBack(k) {
+    if (this.lent.has(k)) return false; // a friend has it
     if (this.gone?.has(k)) { this.away.delete(k); return false; }
     const s = this.byStall.get(k), at = this.at, mine = this.discsOf(s), full = [...this.list.map((v) => ({ x: v.sim.x, z: v.sim.z, h: v.sim.h, spec: v.spec })), ...this.others()].some((o) => Math.hypot(o.x - s[0] / 10, o.z - s[1] / 10) < 14 && overlaps(mine, discs(o.x, o.z, o.h, o.spec)));
     if (full || (at && Math.hypot(s[0] / 10 - at[0], s[1] / 10 - at[1]) < 40)) { this.away.add(k); return false; } this.away.delete(k); this.show(k); return true;
@@ -121,7 +122,7 @@ export class Fleet {
   /** Puts parked cars, traffic and patrol cars on screen. Call last, once the others have been placed. */
   draw(cam, night) {
     const q = this.world.q, { x, z } = cam.position, L = this.lined; if (!L || L.stamp !== this.stamp || L.n !== this.list.length || L.q !== q || Math.hypot(L.x - x, L.z - z) > 25) this.lined = { x, z, q, stamp: this.stamp, n: this.list.length, cars: this.gather(x, z, q.near + 180) };
-    crowdOf(this.scene).draw(cam, this.lined.cars, { most: q.near < 300 ? 0 : q.near < 400 ? 6 : q.near < 500 ? 12 : 20, night });
+    crowdOf(this.scene).draw(cam, this.guests ? [...this.lined.cars, ...this.guests()] : this.lined.cars, { most: q.near < 300 ? 0 : q.near < 400 ? 6 : q.near < 500 ? 12 : 20, night });
   }
 
   // ---- real vehicles
@@ -132,6 +133,7 @@ export class Fleet {
   }
   /** Only a drawn car: for patrol cars, which police.js drives. */
   model(spec, color) { const vis = buildCar({ ...spec, color }, this.env()); restyle(vis.root); this.scene.add(vis.root); return vis; }
+  tint(c) { return new THREE.Color(c).toArray(); }
   unmodel(vis) { this.scene.remove(vis.root); vis.dispose(); }
   remove(v) { const i = this.list.indexOf(v); if (i < 0) return; this.list.splice(i, 1); this.unpark(v); this.scene.remove(v.vis.root); v.vis.dispose(); }
   repaint(v, color) { v.color = color; v.vis.mats.paint.color.set(color); }

@@ -8,7 +8,7 @@ const CELL = 10;
 
 export class Furniture {
   constructor(w) {
-    this.w = w; this.cells = new Map(); this.items = new Map(); this.fallen = new Map(); this.listeners = [];
+    this.w = w; this.cells = new Map(); this.items = new Map(); this.fallen = new Map(); this.listeners = []; this.turn = 0;
     const put = this.put = (o) => { const k = Math.floor(o.x / CELL) * 65536 + Math.floor(o.z / CELL); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = [])); c.push(o); this.items.set(`${o.kind}${o.id}`, o); };
     const add = (kind, list) => list?.forEach((s, id) => { if (kind === 'blade' && !s[6]) return; const [r, h, mass, breakAt] = SPEC[kind], o = { kind, id, x: s[0] / 10, z: s[1] / 10, r, h: kind === 'lamp' ? (h * (s[4] || 10)) / 10 : h, mass, breakAt, broken: false }; put(o); });
     add('lamp', w.lamps); add('stop', w.stops); add('yield', w.yields); add('sign', w.signs); add('blade', w.blades); add('bus', w.bus); add('pole', w.poles);
@@ -27,9 +27,9 @@ export class Furniture {
   /** Tell the object it was struck at (vx, vz) m/s by `mass` kg. Returns the factor to multiply the striker's velocity by if it broke, or 0 if it held and must be treated as a wall. */
   strike(o, vx, vz, mass = 1400) {
     const v = Math.hypot(vx, vz); if (o.broken) return 1; if (v < o.breakAt) return 0;
-    o.broken = true; o.dir = Math.atan2(vx, vz); this.fallen.set(`${o.kind}${o.id}`, o); for (const f of this.listeners) f(o); const share = mass / (mass + o.mass); return share * Math.sqrt(Math.max(0, 1 - ((o.breakAt * 0.35) / v) ** 2));
+    o.broken = true; o.dir = Math.atan2(vx, vz); o.push = [vx, vz]; this.fallen.set(`${o.kind}${o.id}`, o); for (const f of this.listeners) f(o); const share = mass / (mass + o.mass); return share * Math.sqrt(Math.max(0, 1 - ((o.breakAt * 0.35) / v) ** 2));
   }
-  reset() { const l = [...this.fallen.values()]; this.fallen.clear(); for (const o of l) { o.broken = false; for (const f of this.listeners) f(o); } }
+  reset() { this.turn++; const l = [...this.fallen.values()]; this.fallen.clear(); for (const o of l) { o.broken = false; for (const f of this.listeners) f(o); } }
   on(f) { this.listeners.push(f); }
 }
 /** One shared instance per loaded world. */

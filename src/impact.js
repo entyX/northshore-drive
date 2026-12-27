@@ -86,9 +86,9 @@ export class Impact {
   free(t, v = this.R.speed(t)) { const s = t.o; t.how = 'free'; t.puppet = false; t.age = 0; this.R.gravity(t, 1); this.R.layer(t, LAYER.loose); this.R.push(t, v.slice(0, 3), v.slice(3)); s.loose = true; s.body = true; s.braking = true; const f = Math.sin(s.h), g = Math.cos(s.h); s.x = t.x; s.y = t.y; s.z = t.z; s.vf = v[0] * f + v[2] * g; s.vl = v[0] * g - v[2] * f; s.r = v[4]; }
   /** A driver, or a stall, no longer decides where this one is: it becomes a car like the player's, only empty. */
   release(t, v) {
-    if (t.c.ghost && t.c.police) return; // a patrol car after somebody else stays theirs
+    if (t.c.ghost && t.c.police) return; if (t.c.ghost && t.c.kept) { this.on.nudge?.(t.c, v); return; } // a patrol car after somebody else stays theirs, and so does a friend's own car
     if (t.c.police && this.police) { const u = this.police.dispatch(t.c); this.cars.delete(t.o); t.o = u.sim; t.u = u; t.c = null; this.cars.set(u.sim, t); u.sim.x = t.x; u.sim.z = t.z; this.free(t, v); return; }
-    const c = t.c, made = this.traffic.release(c), car = this.fleet.add(made.spec, made.color, t.x, t.z, c.h, { y: c.y, wreck: true }); car.col = c.col; this.adopt(t, car); this.free(t, v); this.wrecks.push(car); car.sim.vf = c.v;
+    const c = t.c, guest = c.ghost && c, made = this.traffic.release(c), car = this.fleet.add(made.spec, made.color, t.x, t.z, c.h, { y: c.y, wreck: true }); car.col = c.col; this.adopt(t, car); this.free(t, v); this.wrecks.push(car); car.sim.vf = c.v; if (guest) this.on.inherit?.(guest, car);
   }
   adopt(t, car) { const old = this.cars.get(car.sim); if (old && old !== t) this.R.remove(old); this.fleet.unpark(car); this.cars.delete(t.o); t.o = car.sim; t.v = car; t.c = t.s = null; t.seen = this.stamp; this.cars.set(car.sim, t); }
   /** A free car moves its model along; one that is back on its wheels returns to whoever drives it. */
@@ -121,8 +121,10 @@ export class Impact {
   /** Folds a car's body at a contact. n points into the car. */
   bend(t, h, n, dv, wide, by) {
     const v = t.v || t.u; if (t.u && !t.u.vis && dv > 2.4 && this.bits) this.dress(t.u); const vis = v?.vis || t.u?.vis; if (!vis || dv < 1.6) return 0; qa.fromArray(t.q).invert(); const p = va.set(h.x - t.x, h.y - t.y, h.z - t.z).applyQuaternion(qa).toArray(), d = vb.set(...n).applyQuaternion(qa).toArray(), c = t.spec; if (by === 'ground' && (p[1] < c.sill + 0.12 && Math.abs(d[1]) > 0.5 || dv < 3)) return 0; if (Math.abs(d[1]) < 0.75 && by !== 'ground') { d[1] *= 0.25; p[1] = clamp(p[1], 0.35, c.belt); }
-    const C = (v.crumple ||= new Crumple(c)), deep = C.hit(p, d, dv, wide); v.shook = Math.max(v.shook || 0, dv); (this.torn ||= new Set()).add(v); v.last = { vis, v: h.va && (t === h.a ? h.va : h.vb), d }; return deep;
+    const C = (v.crumple ||= new Crumple(c)), deep = C.hit(p, d, dv, wide); if ((v.bends ||= []).length < 24) v.bends.push([...p, ...d, dv, wide].map((k) => Math.round(k * 1000) / 1000)); v.shook = Math.max(v.shook || 0, dv); (this.torn ||= new Set()).add(v); v.last = { vis, v: h.va && (t === h.a ? h.va : h.vb), d }; return deep;
   }
+  /** The same dent on another player's screen. b: where, which way, how hard and how wide, in the car's own frame. */
+  fold(v, vis, spec, b) { const d = b.slice(3, 6); v.spec = spec; (v.crumple ||= new Crumple(spec)).hit(b.slice(0, 3), d, b[6], b[7]); v.shook = Math.max(v.shook || 0, b[6]); v.last = { vis, v: [0, 0, 0], d }; (this.torn ||= new Set()).add(v); }
   /** Once a frame: redraw bent cars and throw what broke off them. */
   mend() {
     if (!this.torn?.size) return; for (const v of this.torn) {
@@ -140,7 +142,11 @@ export class Impact {
   /** A post has let go: it takes some speed with it and falls as a real thing. */
   snap(o, s) {
     const F = this.ground.furniture, before = hyp(s.v[0], s.v[2]); o.taken = 'now'; const k = F.strike(o, s.v[0], s.v[2], Math.max(s.kg, 900)), t = s.other; if (k && !t.gone) { const v = this.R.speed(t), sim = t.o; if (t.how === 'drive') { sim.vf *= k; sim.vl *= k; sim.impact = Math.max(sim.impact, before * (1 - k), 2); sim.blow = Math.max(sim.blow || 0, before * (1 - k)); } else if (t.how === 'free') this.R.push(t, [v[0] * k, v[1], v[2] * k], v.slice(3)); }
-    if (t.kind === 'car') { const n = [-s.v[0] / before, 0, -s.v[2] / before]; this.bend(t, { ...s, a: t, va: s.v }, n, Math.min(9, before * (o.mass > 80 ? 0.4 : 0.16)), 0.16, 'post'); } const mine = this.player.driving && t.o === this.player.car.sim; this.on.crash?.({ x: s.x, y: s.y, z: s.z, power: Math.min(12, before * 0.35 + o.mass / 60), mine, kind: o.kind, deep: 0 });
+    if (t.kind === 'car') { const n = [-s.v[0] / before, 0, -s.v[2] / before]; this.bend(t, { ...s, a: t, va: s.v }, n, Math.min(9, before * (o.mass > 80 ? 0.4 : 0.16)), 0.16, 'post'); } const mine = this.player.driving && t.o === this.player.car.sim; this.on.crash?.({ x: s.x, y: s.y, z: s.z, power: Math.min(12, before * 0.35 + o.mass / 60), mine, kind: o.kind, deep: 0 }); this.fell(o, s, before);
+  }
+  /** Knocked over on a friend's screen: it falls the same way here. */
+  topple(o, [x, z]) { o.taken = 'now'; if (this.ground.furniture.strike(o, x, z, 900)) this.fell(o, { v: [x, 0, z] }, hyp(x, z)); }
+  fell(o, s, before) {
     if (o.loose) { o.taken = true; o.loose(s); this.on.snap?.(o); return; } const g = this.bits && this.world?.take(o); if (g) { const h = o.h, r = Math.max(0.05, o.r), q = [0, 0, 0, 1], y = o.y ?? terrain(this.fleet.w, o.x, o.z), root = new THREE.Group(); g.position.y = -h * 0.42; root.add(g); const thing = this.R.add({ shape: this.R.many([[this.R.cylinder(h * 0.42, r), 0, 0, 0], [this.R.box(0.3, 0.3, 0.06), 0, h * 0.45, 0]], `post${h.toFixed(1)}${r.toFixed(2)}`), x: o.x, y: y + h * 0.42 + 0.06, z: o.z, q, mass: o.mass, layer: LAYER.bits, friction: 0.7, spin: 0.35, sweep: true, tag: { kind: 'bit' } }); if (thing) { const f = o.mass > 80 ? 0.35 : 0.75; this.R.push(thing, [s.v[0] * f * 0.6, 0.8, s.v[2] * f * 0.6]); const L = 2.4 / h; this.R.push(thing, [s.v[0] * f * 0.5, 0.6 + before * 0.05, s.v[2] * f * 0.5], [-s.v[2] * L * f, (Math.random() - 0.5) * 2, s.v[0] * L * f]); this.bits.loose(root, thing, { life: 1e9, keep: () => o.broken && hyp(o.x - this.player.body.x, o.z - this.player.body.z) < 160 }); o.taken = true; } else o.taken = false; } else o.taken = false; this.on.snap?.(o);
   }
 
@@ -158,8 +164,8 @@ export class Impact {
   tidy(b) { for (const v of [...this.wrecks]) { const d = hyp(v.sim.x - b.x, v.sim.z - b.z); if (!this.fleet.list.includes(v)) this.wrecks.splice(this.wrecks.indexOf(v), 1); else if (v !== this.player.car && !v.stolen && !v.keepsake && (d > 260 || this.wrecks.length > 9 && d > 70)) { this.wrecks.splice(this.wrecks.indexOf(v), 1); this.fleet.remove(v); } } }
 
   update(dt) {
-    const b = this.player.body; this.chasing = !!this.police?.units.length; this.t += dt; this.gather(b, dt); const need = this.cars.size || this.falls.list.length || this.R.awake || this.bits?.n || this.bits?.big.length; if (this.player.driving) { const s = b, f = Math.sin(s.h), g = Math.cos(s.h); this.R.ready(s.x, s.z, f * s.vf + g * s.vl, g * s.vf - f * s.vl, 5); } for (const t of this.cars.values()) if (t.u) this.R.ready(t.x, t.z, t.asked?.[0] || 0, t.asked?.[2] || 0, 2);
-    if (need) { this.R.step(dt, b.x, b.y, b.z); this.settle(dt); this.damage(); this.mend(); this.nudge(); } if (this.dressed) for (const u of this.dressed) if (this.police.units.includes(u)) this.fleet.pose(u, u.sim.steer || 0); else { this.fleet.unmodel(u.vis); u.vis = null; this.dressed.delete(u); } this.steam(dt, b); this.walkers(); this.falls.update(dt); this.bits?.update(dt, b); if ((this.sweep = (this.sweep || 0) + dt) > 2) { this.sweep = 0; this.tidy(b); }
+    const b = this.player.body; this.chasing = !!this.police?.units.length; this.t += dt; this.gather(b, dt); const need = this.cars.size || this.falls.list.length || this.R.awake || this.bits?.n || this.bits?.big.length || this.torn?.size; if (this.player.driving) { const s = b, f = Math.sin(s.h), g = Math.cos(s.h); this.R.ready(s.x, s.z, f * s.vf + g * s.vl, g * s.vf - f * s.vl, 5); } for (const t of this.cars.values()) if (t.u) this.R.ready(t.x, t.z, t.asked?.[0] || 0, t.asked?.[2] || 0, 2);
+    if (need) { this.R.step(dt, b.x, b.y, b.z); this.settle(dt); this.damage(); this.mend(); if (!this.idle) this.nudge(); } if (this.dressed) for (const u of this.dressed) if (this.police.units.includes(u)) this.fleet.pose(u, u.sim.steer || 0); else { this.fleet.unmodel(u.vis); u.vis = null; this.dressed.delete(u); } this.steam(dt, b); if (!this.idle) this.walkers(); this.falls.update(dt); this.bits?.update(dt, b); if ((this.sweep = (this.sweep || 0) + dt) > 2) { this.sweep = 0; this.tidy(b); }
   }
   /** A radiator that has been pushed in steams for a while. */
   steam(dt, b) {
@@ -168,7 +174,7 @@ export class Impact {
   /** The driver has jumped out: it rolls on by itself. */
   abandon(v) { const t = this.cars.get(v.sim); if (!t || t.how !== 'drive') return false; const s = v.sim, f = Math.sin(s.h), g = Math.cos(s.h); this.free(t, [f * s.vf + g * s.vl, 0, g * s.vf - f * s.vl, 0, s.r, 0]); this.R.grip(t, 0.12); return true; }
   /** Good as new. */
-  repair(v) { v.crumple?.reset(v.vis); v.peeled = null; }
+  repair(v) { v.crumple?.reset(v.vis); v.peeled = null; v.bends = []; }
   /** The game jumped somewhere else, or started again. */
   clear() { this.falls.clear(); this.bits?.clear(); for (const o of [...this.cars.keys()]) this.drop(o); this.jobs = []; this.torn?.clear(); this.wrecks = this.wrecks.filter((v) => this.fleet.list.includes(v)); }
 }

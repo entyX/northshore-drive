@@ -5,7 +5,7 @@ import { CARS } from './vehicles.js';
 import { ALL_CARS } from './cars.js';
 import { packLook, readLook } from './looks.js';
 
-export const VERSION = 6, MAX_PLAYERS = 8;
+export const VERSION = 7, MAX_PLAYERS = 8;
 const PREFIX = 'northshore-drive-v1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 const SEND_MS = 50, DELAY_MS = 110, SILENCE_MS = 12000, CONNECT_MS = 20000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -113,7 +113,7 @@ export class Room {
   }
   /** Something for one other player, or for all of them: what together.js says. */
   job(m, to = -1, skip = false) { const o = { k: 'job', id: this.id, to, m }; if (this.isHost) this.passOn(o, skip); else this.post(this.links.get(0), o, skip); }
-  passOn(o, skip = o.m?.a === 'road' && !o.m.take) { if (o.to === 0) return this.onJob(o); if (o.to > 0) return this.post(this.links.get(o.to), o); this.relay({ ...o, to: -1 }, o.id, skip); if (o.id !== this.id) this.onJob({ ...o, to: -1 }); }
+  passOn(o, skip = (o.m?.a === 'road' || o.m?.a === 'life') && o.m.q !== undefined && !o.m.f?.length) { if (o.to === 0) return this.onJob(o); if (o.to > 0) return this.post(this.links.get(o.to), o); this.relay({ ...o, to: -1 }, o.id, skip); if (o.id !== this.id) this.onJob({ ...o, to: -1 }); }
   onJob(o) { const p = this.players.get(o.id); if (p && (o.to === -1 || o.to === this.id) && o.m && typeof o.m === 'object') this.api.job?.(o.m, p); }
   /** Another player's fist, foot or car has caught this one. Everything is limited, whatever they send. */
   onBlow(m) {
