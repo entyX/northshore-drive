@@ -6,6 +6,7 @@
  * can only tell where it happened and what the person looked like. Cameras call nobody, but what they film goes into a case file.
  */
 import { DAY, HOUR, hourOf } from '../life-sim/clock.js';
+import { cleanCase, newWatch, cleanWatch } from './court.js';
 /**
  * name: on the wanted sign. text: in a sentence. heat: how hard police look (law.js). weight: how much evidence of it is worth.
  * near: metres from which a passer-by notices. call: how likely somebody who noticed phones. wait: seconds before they do.
@@ -43,12 +44,12 @@ export const calls = (type, night) => Math.min(1, CRIMES[type].call * (night ? 1
 
 // ---------------------------------------------------------- the save
 const MOST = 24, LINES = 10;
-export const newCrime = () => ({ goods: [], masked: false, met: false, sold: 0, done: 0, run: 0, last: 0, taken: [], file: { pts: 0, at: 0, warrant: false, lines: [] } });
+export const newCrime = () => ({ goods: [], masked: false, met: false, sold: 0, done: 0, run: 0, last: 0, taken: [], file: { pts: 0, at: 0, warrant: false, lines: [] }, case: null, watch: newWatch() });
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), whole = (v, m) => (Number.isFinite(v) && v > 0 ? Math.min(m, Math.round(v)) : 0), line = (v) => (typeof v === 'string' ? v.replace(/[\p{C}]+/gu, ' ').slice(0, 90) : '');
 export function cleanCrime(s) {
   const o = newCrime(); if (!obj(s)) return o; for (const g of (Array.isArray(s.goods) ? s.goods : []).slice(0, MOST)) if (obj(g) && Object.hasOwn(GOODS, g.id)) o.goods.push({ id: g.id, value: whole(g.value, 5000), from: line(g.from), ...(g.id === 'package' && Object.hasOwn(GOODS, g.holds) ? { holds: g.holds } : {}) });
   o.masked = s.masked === true; o.met = s.met === true; for (const k of ['sold', 'done', 'run', 'last']) o[k] = whole(s[k], 1e8); o.taken = (Array.isArray(s.taken) ? s.taken : []).filter((k) => typeof k === 'string' && /^\d+:-?\d+,-?\d+$/.test(k)).slice(-60);
-  const f = s.file; if (obj(f)) o.file = { pts: whole(f.pts, 100), at: whole(f.at, 1e8), warrant: f.warrant === true, lines: (Array.isArray(f.lines) ? f.lines : []).slice(-LINES).filter(obj).map((l) => ({ what: line(l.what), at: whole(l.at, 1e8), pts: whole(l.pts, 100) })) }; return o;
+  const f = s.file; if (obj(f)) o.file = { pts: whole(f.pts, 100), at: whole(f.at, 1e8), warrant: f.warrant === true, lines: (Array.isArray(f.lines) ? f.lines : []).slice(-LINES).filter(obj).map((l) => ({ what: line(l.what), at: whole(l.at, 1e8), pts: whole(l.pts, 100) })) }; o.case = cleanCase(s.case); o.watch = cleanWatch(s.watch); return o;
 }
 /** Several in one night are worth more. Called once for each crime that worked; returns what goods are multiplied by. */
 export function streak(c, minute) { c.run = c.last && minute - c.last < 5 * HOUR ? c.run + 1 : 1; c.last = Math.max(1, Math.round(minute)); c.done++; return [1, 1, 1.1, 1.25, 1.5][Math.min(4, c.run)]; }

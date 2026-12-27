@@ -29,7 +29,7 @@ test('from nothing to a car, a home and a better job, always with something to d
 });
 test('pay, tips and rent', () => {
   const j = jobOf('coffee'); assert.ok(shiftPay(j, 0) > 0 && shiftPay(j, 1) > shiftPay(j, 0.6) && shiftPay(j, 0.6) > shiftPay(j, 0)); assert.equal(tip({ pay: 100, t: 10, par: 60, bumps: 0 }), 40); assert.equal(tip({ pay: 100, t: 130, par: 60, bumps: 0 }), 0); assert.ok(tip({ pay: 100, t: 10, par: 60, bumps: 2 }) < 40); assert.ok(offer(jobOf('depot'), 4000, specOf('hauler')).pay > offer(jobOf('depot'), 4000, specOf('versa12')).pay);
-  const c = newCareer(); c.cash = HOME.movein; assert.ok(rent(c, 3)); assert.equal(c.cash, 0); finish(c, j, 70); assert.equal(payRent(c, 3 + HOME.every - 1).rent, 0); let r = payRent(c, 3 + HOME.every); assert.deepEqual(r, { rent: HOME.rent, short: HOME.rent - 70 }); assert.equal(c.owed, HOME.rent - 70); assert.equal(payRent(c, 3 + HOME.every).rent, 0); assert.match(closed(c, jobOf('tech'), 1), /rent/); finish(c, j, 500); assert.equal(c.owed, 0);
+  const c = newCareer(); c.cash = HOME.movein; assert.ok(rent(c, 3)); assert.equal(c.cash, 0); finish(c, j, 70); assert.equal(payRent(c, 3 + HOME.every - 1).rent, 0); let r = payRent(c, 3 + HOME.every); assert.deepEqual(r, { rent: HOME.rent, short: HOME.rent - 70 }); assert.equal(c.owed, HOME.rent - 70); assert.equal(payRent(c, 3 + HOME.every).rent, 0); assert.match(closed(c, jobOf('tech'), 1), /you owe/); finish(c, j, 500); assert.equal(c.owed, 0);
   c.last = ['coffee', 'coffee']; assert.match(closed(c, j, 0), /hours/); rest(c); assert.equal(closed(c, j, 0), '');
 });
 test('the lot sells every car but the buses, once each, and the cheapest comes first', () => { assert.equal(STOCK.length, ALL_CARS.filter((c) => !c.bus).length); assert.ok(STOCK.every((c, i) => price(c) > 0 && (!i || price(c) >= price(STOCK[i - 1])))); const s = { ...newSlot() }, c = { ...newCareer(), cash: CHEAPEST * 2 }; assert.ok(buy(c, s, STOCK[0])); assert.ok(!buy(c, s, STOCK[0])); assert.equal(c.cash, CHEAPEST); });
@@ -52,6 +52,6 @@ test('campaign files are kept apart, opened, named and erased', () => {
   assert.ok(a.open(0)); assert.equal(a.slot.career.cash, 90); assert.ok(!a.open(5)); a.rename(1, '   '); assert.equal(a.files[1].name, 'With Ana'); a.rename(1, 'x'.repeat(90)); assert.equal(a.files[1].name.length, 24); a.write(); const b = new Save(s); assert.deepEqual(b.data, a.data);
   b.open(1); b.remove(0); assert.equal(b.files.length, 1); assert.equal(b.slot.career.cash, 7, 'the open file stays open'); b.remove(0); assert.equal(b.mode, 'freeplay'); assert.ok(b.slot.look); b.mode = 'campaign'; while (b.add()); assert.equal(b.files.length, MOST_FILES); assert.ok(b.slot.career);
 });
-test('money is kept to the cent, and an arrest takes all of it', () => {
-  const c = { ...newCareer(), cash: 20 }; assert.ok(spend(c, 12.35)); assert.equal(c.cash, 7.65); assert.ok(!spend(c, 7.66)); assert.equal(c.cash, 7.65); assert.equal(dollars(7.65), '$7.65'); assert.equal(dollars(1200), '$1,200'); const lost = arrest(c); assert.equal(c.cash, 0); assert.equal(c.arrests, 1); assert.ok(lost === 7.65 || lost.cash === 7.65, JSON.stringify(lost));
+test('money is kept to the cent, and an arrest leaves it alone', () => {
+  const c = { ...newCareer(), cash: 20 }; assert.ok(spend(c, 12.35)); assert.equal(c.cash, 7.65); assert.ok(!spend(c, 7.66)); assert.equal(c.cash, 7.65); assert.equal(dollars(7.65), '$7.65'); assert.equal(dollars(1200), '$1,200'); arrest(c); assert.equal(c.cash, 7.65); assert.equal(c.arrests, 1);
 });

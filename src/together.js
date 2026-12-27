@@ -55,7 +55,7 @@ export class Together {
     else if (m.a === 'clock' && id === 0 && Number.isFinite(m.m)) this.clock(m.m);
   }
   /** Guests take over the time of the player whose game it is, but never go back. */
-  clock(m) { const l = this.camp.life, c = this.camp.c, ahead = m - l.minute; if (ahead < 5 || ahead > 400 * DAY || this.state() !== 'play' || c.run) return; const days = Math.floor(ahead / DAY); if (days && c.home) c.rentDay += days; l.minute = m; if (ahead > 60) this.toast('Your clock now follows the shared game'); }
+  clock(m) { const l = this.camp.life, c = this.camp.c, ahead = m - l.minute; if (ahead < 5 || ahead > 400 * DAY || this.state() !== 'play' || c.run) return; const days = Math.floor(ahead / DAY); if (days && c.home) c.rentDay += days; if (days) this.camp.crime?.court.shift(days); l.minute = m; if (ahead > 60) this.toast('Your clock now follows the shared game'); }
   /** The town's clock is kept online too, so it goes on where the last one left. */
   keepClock(dt) {
     const f = this.save.file, code = this.camp.on && f?.kind === 'multi' ? f.code : ''; if (code !== this.townOf) { this.townOf = code; this.townAt = 60; this.known = !code; if (code) this.cloud.town(code).then((m) => { if (this.townOf !== code) return; this.known = true; if (m !== null) this.late = m; }); }

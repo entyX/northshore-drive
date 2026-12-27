@@ -98,7 +98,8 @@ Choose the mode in the menu.
   - Move into The Edition to open better jobs. Rent is due every week. A new day gives every place hours again.
   - Money and the current goal are at the top right. **M** opens the town map: every place that hires with its pay, places to eat with their menus, beds and showers. Filter by kind of work, search by job or dish, and it shows the way. After the last goal you carry on freely, with better cars to save for.
   - Small crimes are shoplifting, unpaid restaurant bills, pockets, packages and locked bikes, each with its own mouse game. Witnesses, cameras and a case file decide what police know. Press I for your pockets.
-  - There are no free cars and no jumping across the map. You can steal a parked car. If somebody sees it and phones 911, police come with four stars, and take all your money if they catch you. If nobody does, the owner reports the plate a little later. Shops are real places on the map; the jobs, wages and prices are made up.
+  - An arrest leads to a police photo, a detective, bail, a lawyer and a hearing at Bothell Municipal Court. Convictions stay on your record, and some employers turn you down until you have them cleared. The law in the game is simplified and is not legal advice.
+  - There are no free cars and no jumping across the map. You can steal a parked car. If somebody sees it and phones 911, police come with four stars. If nobody does, the owner reports the plate a little later. Shops are real places on the map; the jobs, wages and prices are made up.
 
 ## Winter
 
@@ -191,7 +192,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/arms.js`, `src/skyunit.js` police weapons and helicopters
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
-- `src/crime/` small crimes in the campaign: who sees them, 911 calls, evidence, the mouse games and the fence
+- `src/crime/` small crimes in the campaign: who sees them, 911 calls, evidence, the mouse games and the fence, then arrest, bail, court and the record
 - `src/shared-road.js` traffic and police that all players see
 - `src/shared-life.js` people, wrecks, dents, dropped bikes and broken signs that all players see
 - `src/cloud.js`, `firestore.rules` online saves and the shared town clock, and who may read and write them

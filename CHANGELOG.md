@@ -2,6 +2,14 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.17 – Day in Court (27 December 2026)
+
+- **Getting caught:** in the campaign, police no longer take all your money. You are charged with what they know about, have your photo taken, and talk to a detective. Some of what the detective says is made up: deny that and the case gets weaker, deny something true and it gets stronger. You can also say nothing, admit it, or ask for a lawyer.
+- **Bail:** small first offences let you out on a promise. Otherwise pay bail and get it back in court, let a bond office pay for a tenth of it, or wait in a cell.
+- **Court:** be at Bothell Municipal Court on the day. Pick a lawyer, then plead guilty, take a deal, or fight it: listen to each witness and find the weak spot, while six jurors make up their minds. Miss the day and there is a warrant, but you can turn yourself in at the police station.
+- **Sentences:** fines, probation, and jail for bigger crimes. Giving up instead of running, admitting it, and a clean record all make it shorter.
+- **Your record:** press I to see it, with your police photo. Some employers turn down people with convictions; kitchens, deliveries and car washes do not. After enough days without trouble, have a conviction cleared at the court for $500.
+
 ## 2.16 – Small Crimes (27 December 2026)
 
 - **Nothing is known by magic:** in the campaign, police only hear of a crime that somebody sees. A witness takes a moment to phone 911, with a sign over their head. Pay them, talk them out of it, or be gone before they get through.

@@ -7,19 +7,20 @@ import { terrain } from '../data.js';
 import { arriveOnFoot } from '../arrive.js';
 import { dollars } from '../career.js';
 import { PARTS } from '../looks.js';
-import { hourOf, dayOf } from '../life-sim/clock.js';
+import { hourOf, dayOf, dateText } from '../life-sim/clock.js';
 import { wallNear, behind } from '../inside/visit.js';
 import { Shelf, Pocket, Lock, Dash, Unbox } from './hands.js';
-import { CRIMES, GOODS, goodOf, shelfOf, boxOf, hash, isNight, idFactor, notices, calls, newCrime, streak, keep, paysFor, cool, evidence, caseText, settle, handBack, describe, fits } from './rules.js';
+import { Justice } from './justice.js';
+import { CRIMES, GOODS, goodOf, shelfOf, boxOf, hash, isNight, idFactor, notices, calls, newCrime, streak, keep, paysFor, cool, evidence, caseText, handBack, describe, fits } from './rules.js';
 const hyp = Math.hypot, DELL = [3010, -1880], SHOPS = ['shop', 'food', 'civic', 'campus', 'school'], plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export class Crime {
-  /** g: { camp, save, player, people, chase, cycles, act, talk, toast, scene, w, ground, roads, events, openWork, setRoute, fleet } */
+  /** g: { camp, save, player, people, chase, cycles, act, talk, toast, scene, w, ground, roads, events, openWork, setRoute, fleet, photo } */
   constructor(g) {
     Object.assign(this, g); this.law = g.chase.law; this.calls = []; this.job = null; this.t = 0; this.seenBy = 0; this.boxes = new Map(); this.meshes = []; this.last = {}; this.marks = []; this.group = new THREE.Group(); this.scene.add(this.group);
     this.law.heed = (type, e) => this.happen(type, e); this.law.knows = (d) => this.known(d); this.law.met = () => { this.law.told = this.now(); };
     const s = arriveOnFoot(this.w, this.ground, this.roads, ...DELL), y = this.ground.height(s.x, s.z, terrain(this.w, s.x, s.z)); this.dell = { x: s.x, z: s.z, y, h: s.h + Math.PI, tag: 4417, open: () => this.camp.on && this.dealing }; (this.people.posts ||= []).push(this.dell);
-    this.act.also.push((W) => this.offer(W)); this.act.crime = this; this.events.on('start', () => this.reset()); this.events.on('mode', () => this.reset()); this.events.on('stars', ({ to }) => { if (!to) this.law.told = null; });
+    this.court = new Justice(this); this.act.also.push((W) => this.offer(W)); this.act.crime = this; this.events.on('start', () => this.reset()); this.events.on('mode', () => this.reset()); this.events.on('stars', ({ to }) => { if (!to) this.law.told = null; });
     const mask = new THREE.Mesh(new THREE.SphereGeometry(0.104, 20, 10, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.42), new THREE.MeshStandardMaterial({ color: '#16191b', roughness: 0.95, side: THREE.DoubleSide })); mask.position.set(0, 0.115, 0.022); mask.scale.set(0.93, 1.2, 1.12); mask.visible = false; this.player.figure.head.add(mask); this.mask = mask;
   }
   get c() { return this.camp.on ? (this.save.slot.crime ||= newCrime()) : null; }
@@ -34,7 +35,7 @@ export class Crime {
   now() { const l = this.save.slot.look, P = this.player, v = P.driving ? P.car : null; return { top: PARTS.top.of[l.top], topColour: PARTS.topColour.colours[l.topColour], legs: PARTS.legs.of[l.legs], legsColour: PARTS.legsColour.colours[l.legsColour], masked: !!this.c?.masked, car: v ? { name: v.name, colour: v.color } : null, bike: !!P.riding }; }
   id(d = 5) { const l = this.save.slot.look; return idFactor({ masked: this.c.masked, night: this.night, d, hat: !!l.hat, glasses: l.glasses === 3 }); }
   /** Up to how many metres away an officer knows this is who they are looking for. */
-  known() { const told = this.law.told; if (!told || !this.c) return 1e9; return told.unknown ? 16 : Math.max(16, 190 * fits(told, this.now()) * (this.night ? 0.75 : 1)); }
+  known() { const told = this.law.told; if (!told || !this.c) return 1e9; return told.unknown ? 16 : Math.max(16, 190 * fits(told, this.now()) * (this.night ? 0.75 : 1) * (this.camp.c.arrests > 2 ? 1.3 : 1)); /* they know the face of somebody they arrest often */ }
 
   // ---------------------------------------------------------- who sees it
   /** People who could notice something here: [person, chance]. Behind a wall nobody can. */
@@ -88,7 +89,7 @@ export class Crime {
 
   // ---------------------------------------------------------- what E offers on the street
   offer(W) {
-    const c = this.c; if (!c || this.on || !this.player.walking) return null; const near = this.calls.find((q) => q.p && q.stage !== 'found' && !q.p.fall && hyp(q.p.x - W.x, q.p.z - W.z) < 2.3); if (near) return { d: 0, text: 'Talk to the caller', sub: 'Before they get through', run: () => this.plead(near) };
+    const c = this.c; if (!c || this.on || !this.player.walking) return null; const law = this.court.offer(W); if (law) return law; const near = this.calls.find((q) => q.p && q.stage !== 'found' && !q.p.fall && hyp(q.p.x - W.x, q.p.z - W.z) < 2.3); if (near) return { d: 0, text: 'Talk to the caller', sub: 'Before they get through', run: () => this.plead(near) };
     const D = this.dell; if (D.who && !D.who.gone && !D.who.dead && hyp(D.who.x - W.x, D.who.z - W.z) < 2.4) return { d: 0.3, text: 'Talk to Dell', sub: 'He buys things and asks nothing', run: () => this.deal() };
     for (const q of this.boxes.values()) if (q && hyp(q.x - W.x, q.z - W.z) < 1.5) return { d: hyp(q.x - W.x, q.z - W.z), text: 'Take the package', sub: `Not yours. ${this.count('package', q.x, q.z)}`, run: () => this.grab(q) };
     if (W.speed < 2.6 && !this.law.stars) for (const p of this.people.list) { const dx = W.x - p.x, dz = W.z - p.z, d = hyp(dx, dz); if (d > 1.25 || Math.abs(p.y - W.y) > 1 || p.ghost || p.cop || p.mind || p.post || p.dead || p.fall || p.mad > 0 || p.scare > 0 || p.robbed || p.kind !== 'walk' && p.kind !== 'stand' || (dx * Math.sin(p.h) + dz * Math.cos(p.h)) / (d || 1) > -0.25) continue; return { d: d + 0.5, text: 'Reach into their pocket', sub: this.count('pickpocket', p.x, p.z, p), run: () => this.pick(p) }; } return null;
@@ -110,7 +111,7 @@ export class Crime {
   /** Left half way: whatever is in the hand by then counts. */
   quit() { const s = this.job?.station; if (s) this.finished(s); }
   finished(s) {
-    const j = this.job, c = this.c, I = this.camp.inside; this.job = null; if (!j || !c) return; const got = s.took, sum = got.reduce((a, g) => a + g.value, 0);
+    const j = this.job, c = this.c, I = this.camp.inside; this.job = null; if (!j || !c || this.court.finished(j, s)) return; const got = s.took, sum = got.reduce((a, g) => a + g.value, 0);
     if (j.type === 'open') { c.goods.splice(c.goods.indexOf(j.g), 1); if (s.took.length && s.cfg.item.value) keep(c, s.cfg.item.id, j.g.from, 1); else if (!s.took.length) c.goods.push(j.g); this.save.write(); return; }
     if (j.type === 'shoplift') { const v = j.v, d = I.door || this.player.body, seen = s.caught || s.rings, at = { x: d.x, z: d.z, place: v.name, indoors: true }; if (!got.length) { if (s.caught) this.toast('They told you to get out'); return; } const k = this.gain(); for (const g of got) keep(c, g.id, v.name, k); this.happen('shoplift', { ...at, caught: seen }); if (Math.random() < (seen ? 1 : 0.35 + s.heed * 0.4)) this.proof('camera', 'shoplift', this.id(6), v.name); this.toast(s.rings && !s.caught ? 'The alarm at the door went off' : seen ? 'They saw you. Get out' : `${plural(got.length, 'thing')} in your jacket, worth ${dollars(sum)}`); if (seen) I.leave(); }
     else if (j.type === 'dash') { const d = I.door || this.player.body; if (!s.free && !s.caught) return; I.tab = 0; if (s.free) { this.gain(); this.toast(`You left without paying ${dollars(j.sum)}`); } this.happen('dash', { x: d.x, z: d.z, place: j.v.name, indoors: true, caught: s.caught || Math.random() < 0.3 + s.heed * 0.4 }); I.leave(); }
@@ -133,11 +134,11 @@ export class Crime {
   pockets() {
     const c = this.c; if (!c || this.on) return false; const f = c.file, box = c.goods.find((g) => g.id === 'package'), names = {}; for (const g of c.goods) { const n = goodOf(g.id).name; names[n] = (names[n] || 0) + 1; } const have = Object.entries(names).map(([n, k]) => (k > 1 ? `${n} (${k})` : n)).join(', '), rows = [{ text: c.masked ? 'Uncover your face' : 'Cover your face', note: c.masked ? 'Now covered' : 'Harder to identify, but people pay attention', run: () => { c.masked = !c.masked; this.toast(c.masked ? 'Your face is covered' : 'Your face is uncovered'); this.save.write(); } }];
     if (box) rows.push({ text: 'Open a package', note: `From ${box.from}`, run: () => this.start({ type: 'open', g: box }, new Unbox({ item: goodOf(box.holds || 'socks') }), 'What is in it') }); if (c.met) rows.push({ text: 'Show me the way to Dell', note: this.dealing ? 'He is there now' : 'There from 5 PM to 4 AM', run: () => this.setRoute({ x: this.dell.x, z: this.dell.z, name: 'Dell' }) }); if (c.goods.length) rows.push({ text: 'Throw it all away', note: 'Nothing to be caught with', run: () => { c.goods = []; this.save.write(); this.toast('Gone'); } });
+    if (c.case || this.camp.c.record.length) rows.push({ text: 'Your court record', note: this.court.state === 'none' ? '' : `Court ${dateText(c.case.date)}`, run: () => this.court.show() });
     this.camp.sheet.open({ title: 'Your pockets', sub: caseText(f), text: `${have ? `You are carrying: ${have}.` : 'Nothing in them that is not yours.'}${f.lines.length ? ` Police have: ${f.lines.slice(-3).map((l) => l.what).join('; ')}.` : ''}`, rows, close: 'Close' }); return true;
   }
-  /** After a ticket or an arrest. Returns what to add to the news about it. */
+  /** After a ticket. Returns what to add to the news about it. */
   ticketed() { const n = this.c ? handBack(this.c) : 0; return n ? `They took back ${plural(n, 'stolen thing')}` : ''; }
-  arrested() { const n = this.c ? settle(this.c) : 0; this.calls = []; return n ? ` ${n === 1 ? 'The stolen thing you had on you went' : `The ${n} stolen things you had on you went`} back.` : ''; }
 
   // ---------------------------------------------------------- packages on doorsteps
   survey(b) {
@@ -148,8 +149,8 @@ export class Crime {
   draw() { let i = 0; for (const q of this.boxes.values()) { if (!q) continue; let m = this.meshes[i++]; if (!m) { this.geo ||= new THREE.BoxGeometry(0.42, 0.28, 0.32).translate(0, 0.14, 0); this.tape ||= new THREE.BoxGeometry(0.425, 0.285, 0.05).translate(0, 0.14, 0); m = new THREE.Group(); const a = new THREE.Mesh(this.geo, new THREE.MeshLambertMaterial({ color: '#b98d5c' })); a.castShadow = true; m.add(a, new THREE.Mesh(this.tape, new THREE.MeshLambertMaterial({ color: '#dcc794' }))); this.group.add(m); this.meshes.push(m); } m.visible = true; m.position.set(q.x, q.y, q.z); m.rotation.y = q.h; } for (; i < this.meshes.length; i++) this.meshes[i].visible = false; }
 
   // ---------------------------------------------------------- every frame
-  update(dt, going) {
-    this.clock = (this.clock || 0) + dt; const c = this.c; this.group.visible = !!c && !this.camp.inside?.on; this.mask.visible = !!c?.masked; if (!c || !going || this.on) return; const b = this.player.body, L = this.law; this.phone(dt); if (this.talk.on && (this.talk.who === this || this.calls.includes(this.talk.who))) { const o = this.talk.who === this ? this.dell : this.talk.who.p; if (hyp(o.x - b.x, o.z - b.z) > 4) this.talk.end(); }
+  update(dt, going, live = going) {
+    this.clock = (this.clock || 0) + dt; const c = this.c; this.group.visible = !!c && !this.camp.inside?.on; this.mask.visible = !!c?.masked; if (!c) { this.court.mark.visible = false; return; } if (!going || this.on) return; this.court.update(dt, live && !this.talk.on); const b = this.player.body, L = this.law; this.phone(dt); if (this.talk.on && (this.talk.who === this || this.calls.includes(this.talk.who))) { const o = this.talk.who === this ? this.dell : this.talk.who.p; if (hyp(o.x - b.x, o.z - b.z) > 4) this.talk.end(); }
     if ((this.t -= dt) > 0) return; this.t = 0.5; cool(c, this.minute); if (this.camp.inside?.on) return; this.survey(b); const o = L.eye, d = o ? hyp(o.x - b.x, o.z - b.z) : 1e9; if (L.stars || d > 1e8) return;
     if (this.player.driving && this.player.car.stolen && this.player.car.reported && d < 60) { L.told = this.now(); this.proof('officer', 'theft', this.id(d), this.street(b.x, b.z)); L.commit('theft', 'stolen plate', true); L.wake(4); } else if (c.file.warrant && d < (c.masked ? 9 : this.player.driving ? 22 : 40) * (this.night ? 0.7 : 1)) { L.told = this.now(); L.commit('warrant', '', true); }
   }
