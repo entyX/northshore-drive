@@ -46,7 +46,7 @@ test('every save from before is erased, once, and the settings stay', () => {
 });
 test('campaign files are kept apart, opened, named and erased', () => {
   const s = store(), a = new Save(s); a.mode = 'campaign'; assert.equal(a.files.length, 1); assert.equal(a.file.kind, 'solo'); a.slot.career.cash = 90; a.file.name = 'First';
-  const f = a.add({ name: 'With Ana', kind: 'multi', code: 'ABC234', look: { outfit: 2 } }); assert.equal(a.file, f); assert.equal(f.code, 'ABC234'); assert.equal(a.slot.look.outfit, 2); assert.equal(a.slot.career.cash, 0); a.slot.career.cash = 7;
+  const f = a.add({ name: 'With Ana', kind: 'multi', code: 'ABC234', look: { ...a.slot.look, top: 2 } }); assert.equal(a.file, f); assert.equal(f.code, 'ABC234'); assert.equal(a.slot.look.top, 2); assert.equal(a.slot.career.cash, 0); a.slot.career.cash = 7;
   assert.ok(a.open(0)); assert.equal(a.slot.career.cash, 90); assert.ok(!a.open(5)); a.rename(1, '   '); assert.equal(a.files[1].name, 'With Ana'); a.rename(1, 'x'.repeat(90)); assert.equal(a.files[1].name.length, 24); a.write(); const b = new Save(s); assert.deepEqual(b.data, a.data);
   b.open(1); b.remove(0); assert.equal(b.files.length, 1); assert.equal(b.slot.career.cash, 7, 'the open file stays open'); b.remove(0); assert.equal(b.mode, 'freeplay'); assert.ok(b.slot.look); b.mode = 'campaign'; while (b.add()); assert.equal(b.files.length, MOST_FILES); assert.ok(b.slot.career);
 });

@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PARTS, KEYS, OUTFITS, count, newLook, cleanLook, packLook, readLook, anyLook, sporty, wears } from '../src/looks.js';
+import { shape } from '../src/body.js';
+const check = (L, what) => {
+  const g = shape(L), p = g.attributes.position, n = g.attributes.normal, w = g.attributes.skinWeight, s = g.attributes.skinIndex; g.computeBoundingBox(); const b = g.boundingBox; assert.ok(p.array.every(Number.isFinite) && n.array.every(Number.isFinite), `${what}: a point is not a number`);
+  assert.ok(b.min.y > -0.01 && b.max.y < 1.86 && b.max.x < 0.42 && b.min.x > -0.42 && b.max.z < 0.4 && b.min.z > -0.4, `${what}: ${JSON.stringify(b)}`); for (let i = 0; i < w.count; i++) { const t = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i); assert.ok(Math.abs(t - 1) < 1e-4, `${what}: weights ${t}`); assert.ok(s.getX(i) < 13); } assert.ok(g.index.count / 3 < 32000, `${what}: ${g.index.count / 3} triangles`); return g;
+};
+test('every choice of every part gives a whole person', () => { for (const k of KEYS) for (let v = 0; v < count(k); v++) check({ ...newLook(), [k]: v }, `${PARTS[k].name} ${v}`); for (const o of OUTFITS) check({ ...newLook(), ...o.wear }, o.name); for (let i = 0; i < 40; i++) check(anyLook(i), `person ${i}`); });
+test('the outside of a body faces outwards', () => { const g = check({ ...newLook(), top: PARTS.top.of.indexOf('Running top') }, 'plain'), p = g.attributes.position, n = g.attributes.normal; let out = 0, all = 0; for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i), z = p.getZ(i); if (y < 1.05 || y > 1.3 || Math.hypot(x, z) < 0.05 || Math.abs(x) > 0.09) continue; all++; if (n.getX(i) * x + n.getZ(i) * z > 0) out++; } assert.ok(all > 100 && out / all > 0.9, `${out} of ${all}`); });
+test('looks travel to friends and back as short text', () => { for (let i = 0; i < 60; i++) { const l = anyLook(i), t = packLook(l); assert.equal(t.length, KEYS.length); assert.deepEqual(readLook(t), l); } for (const bad of [null, '', 'zz', 'z'.repeat(KEYS.length), 7, {}, ['a']]) assert.deepEqual(readLook(bad), newLook()); });
+test('looks saved before 2.7 are carried over', () => { const l = cleanLook({ outfit: 3, skin: 4, hair: 2 }); assert.ok(wears({ ...l, hat: 0 }, OUTFITS[3])); assert.equal(PARTS.hat.of[l.hat], 'Cap'); assert.equal(l.skin, 6); const w = cleanLook({ outfit: 'x', skin: -1, hair: 99, top: 1e9, legs: NaN }); assert.deepEqual(w, newLook()); });
+test('running clothes do not suit an interview, a blazer does', () => { const by = (n) => ({ ...newLook(), ...OUTFITS.find((o) => o.name === n).wear }); assert.ok(sporty(by('Running kit'))); assert.ok(!sporty(by('Interview'))); });
+test('colours can be told apart and are proper colours', () => { for (const k of KEYS) if (PARTS[k].colours) { assert.equal(new Set(PARTS[k].colours).size, count(k)); for (const c of PARTS[k].colours) assert.match(c, /^#[0-9a-f]{6}$/); } });

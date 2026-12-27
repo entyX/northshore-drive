@@ -1,11 +1,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import { packLook, newLook, anyLook } from '../src/looks.js';
 import { newCode, readCode, cleanPlayer, cleanState, Remote, Room, overlap } from '../src/net.js';
 import { CARS } from '../src/vehicles.js';
 const S = (t, x, z, o = {}) => [t, x, 0, z, o.h ?? 0, 0, 0, o.vf ?? 0, 0, 0, 0], near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: ${a} vs ${b}`);
 
 test('codes work typed, spaced or as a link', () => { for (let i = 0; i < 200; i++) { const c = newCode(); assert.equal(readCode(c), c); assert.equal(readCode(` ${c.slice(0, 3).toLowerCase()} ${c.slice(3)} `), c); assert.equal(readCode(`https://x.y/z/#join=${c}`), c); } for (const bad of ['', 'ABC', 'ABC10O', '<script>', 'ABCDEFGH']) assert.equal(readCode(bad), ''); });
 test('bad data from other players is rejected', () => {
-  assert.deepEqual(cleanPlayer({ name: '  a\n\u0000b  ', car: 'tank', paint: 'url(x)' }), { name: 'a b', car: CARS[0].id, paint: CARS[0].color }); assert.equal(cleanPlayer(null).name, 'Driver'); assert.equal(cleanPlayer({ name: 'x'.repeat(99) }).name.length, 16);
+  assert.deepEqual(cleanPlayer({ name: '  a\n\u0000b  ', car: 'tank', paint: 'url(x)' }), { name: 'a b', car: CARS[0].id, paint: CARS[0].color, look: packLook(newLook()) }); assert.equal(cleanPlayer(null).name, 'Driver'); assert.equal(cleanPlayer({ name: 'x'.repeat(99) }).name.length, 16);
   for (const bad of [null, 'x', [], S(0, NaN, 0), S(0, 1e9, 0), S(0, 0, 0, { vf: 1e6 }), [...S(0, 0, 0), 1]]) assert.equal(cleanState(bad), null);
 });
 test('playback is smooth with uneven, reordered packets and different clocks', () => {
@@ -28,13 +29,13 @@ test('a crash moves both cars once and creates no energy', () => {
 test('cars that arrive on top of each other pass through until clear', () => { const { b } = pair('wren', 'wren'), me = sim('wren', 0, 0), P = b.players.get(0); P.pose = { x: 0.3, y: 0, z: 0.5, h: 0, vf: 0, vl: 0 }; b.collide(me); assert.equal(me.x, 0); me.z = -8; b.collide(me); me.z = -3.5; b.collide(me); assert.ok(me.z < -3.5, 'solid again'); });
 test('a car on a bridge does not touch one below', () => { const c = CARS[0]; assert.equal(overlap({ x: 0, y: 6, z: 0, h: 0 }, c, { x: 0, y: 0, z: 0, h: 0 }, c), null); });
 test('friends on foot keep their look and never stop a car', async () => {
-  const { WALK, JUMP, packLook, readLook } = await import('../src/net.js'); for (const l of [{ outfit: 0, skin: 0, hair: 0 }, { outfit: 3, skin: 4, hair: 2 }]) assert.deepEqual(readLook(WALK | JUMP | packLook(l)), l); const s = S(0, 0, 0); s[10] = WALK | packLook({ outfit: 3, skin: 4, hair: 2 }); assert.ok(cleanState(s));
+  const { WALK } = await import('../src/net.js'), look = packLook(anyLook(7)); assert.equal(cleanPlayer({ look }).look, look); for (const bad of ['x', 7, null, '!'.repeat(18)]) assert.equal(cleanPlayer({ look: bad }).look, packLook(newLook()));
   const { b, hits } = pair('wren', 'wren'), me = sim('wren', 0, 0, 15), P = b.players.get(0); P.ghost = false; P.pose = { x: 0, y: 0, z: 1, h: 0, vf: 0, vl: 0, flags: WALK }; b.collide(me); assert.equal(hits.length, 0); assert.equal(me.vf, 15); assert.equal(me.z, 0);
 });
 test('rare cars are known to friends by id', () => { assert.equal(cleanPlayer({ car: 'osprey' }).car, 'osprey'); });
 
 test('a punch or a car knocks a friend down, within limits, and moves travel with them', async () => {
-  const { WALK, DOWN, packAct, readAct, packLook, readLook, ACTS } = await import('../src/net.js'), { CLIPS } = await import('../src/rig.js'); for (const n of ACTS.slice(1)) assert.ok(CLIPS[n], n); for (const side of [1, -1]) { const f = WALK | packAct({ name: 'roundhouse', side }) | packLook({ outfit: 3, skin: 4, hair: 2 }); assert.deepEqual(readAct(f, 0.3), { name: 'roundhouse', t: 0.3, side }); assert.deepEqual(readLook(f), { outfit: 3, skin: 4, hair: 2 }); } assert.equal(readAct(WALK, 0), null);
+  const { WALK, DOWN, packAct, readAct, ACTS } = await import('../src/net.js'), { CLIPS } = await import('../src/rig.js'); for (const n of ACTS.slice(1)) assert.ok(CLIPS[n], n); for (const side of [1, -1]) { const f = WALK | packAct({ name: 'roundhouse', side }); assert.deepEqual(readAct(f, 0.3), { name: 'roundhouse', t: 0.3, side }); } assert.equal(readAct(WALK, 0), null);
   const { b, blows } = pair('wren', 'wren'); b.blow(0, { v: [2, 1, 0], hit: [2, 20, 0, 0], down: true }); assert.equal(blows.length, 1); assert.ok(blows[0][1].down); b.blow(0, { v: [2, 1, 0], hit: [2, 20, 0, 0], down: true }); assert.equal(blows.length, 1, 'not twice at once');
   const q = pair('wren', 'wren'); q.b.blow(0, { v: [900, 0, 0], hit: [99, 1e6, 0, 0] }); assert.ok(Math.hypot(...q.blows[0][1].v) < 15 && q.blows[0][1].hit[0] <= 12 && q.blows[0][1].hit[1] <= 121); for (const bad of [{ v: 'x', hit: [1, 1, 1, 1] }, { v: [1, 1, 1], hit: [1, NaN, 1, 1] }]) { const r = pair('wren', 'wren'); r.b.blow(0, bad); assert.equal(r.blows.length, 0); }
   const r = pair('wren', 'wren'), me = sim('wren', 0, 0, 9), P = r.b.players.get(0); P.pose = { x: 0, y: 0, z: 1.8, h: 0, vf: 0, vl: 0, flags: WALK }; r.b.collide(me); assert.equal(r.blows.length, 1); assert.ok(r.blows[0][1].v[2] > 5); P.pose.flags |= DOWN; P.hitUntil = 0; r.b.collide(me); assert.equal(r.blows.length, 1, 'not while lying down');

@@ -1,10 +1,11 @@
 /** The workplace seen up close: draws any station in 3D, and turns the mouse, a gamepad or the arrow keys into presses on it. */
 import * as THREE from 'three';
 import { Character } from '../character.js';
+import { anyLook } from '../looks.js';
 import { Kit, MAKE } from './shapes.js';
 const $ = (s) => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, V = new THREE.Vector3(), NEAR = 54, COUNTER = { eye: [0, 1.22, 2.0], at: [0, 0.16, -0.3], half: 1.52 };
 const MOVES = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
-const sig = (t) => JSON.stringify([t.kind, t.color, t.size, t.shape, t.text, t.w, t.h, t.d, t.seats, t.value, t.stack, t.small, t.big, t.look, t.bowl, t.dirty, t.food, t.flat, t.n, t.state, t.raw, t.kind === 'stack' && t.layers, t.kind === 'cable' && [t.a, t.b]]), face = (n) => ({ outfit: n % 4, skin: Math.floor(n / 4) % 5, hair: Math.floor(n / 3) % 3 });
+const sig = (t) => JSON.stringify([t.kind, t.color, t.size, t.shape, t.text, t.w, t.h, t.d, t.seats, t.value, t.stack, t.small, t.big, t.look, t.bowl, t.dirty, t.food, t.flat, t.n, t.state, t.raw, t.kind === 'stack' && t.layers, t.kind === 'cable' && [t.a, t.b]]);
 
 export class Bench {
   /** canvas: where the mouse works. done(station): the work has ended. leave(): the player walks away. look(): what the player wears. */
@@ -40,9 +41,9 @@ export class Bench {
     if (x || y) { const v = 620 * dt * (this.hot ? 0.75 : 1); this.p = { x: Math.min(innerWidth - 8, Math.max(8, this.p.x + x * v)), y: Math.min(innerHeight - 8, Math.max(8, this.p.y + y * v)) }; } const c = $('#w-cursor'); c.hidden = !this.free || (P.used && this.asks); if (this.free) c.style.transform = `translate(${this.p.x}px,${this.p.y}px)`;
   }
   // ---------------------------------------------------------- drawing
-  drop(n) { n.o.userData.free?.(); n.o.traverse((q) => { q.geometry?.dispose(); if (q.userData.own) { q.material.map?.dispose(); q.material.dispose(); } else if (q.material?.userData.own) q.material.dispose(); }); n.man?.mat.dispose(); n.o.parent?.remove(n.o); }
+  drop(n) { n.o.userData.free?.(); n.o.traverse((q) => { q.geometry?.dispose(); if (q.userData.own) { q.material.map?.dispose(); q.material.dispose(); } else if (q.material?.userData.own) q.material.dispose(); }); n.man?.dispose(); n.o.parent?.remove(n.o); }
   make(t) {
-    const n = { t, sig: sig(t), bump: 0 }; if (t.kind === 'person') { n.man = new Character(t.look === 'me' ? this.look() : face(t.look)); n.man.setEnv(this.kit.env); n.o = n.man.root; const f = t.from || [t.x, t.y, t.z]; n.o.position.set(...f); if (t.carry !== undefined) { n.tray = MAKE.dish({}, this.kit); n.tray.position.set(0, 1.02, 0.36); n.o.add(n.tray); } n.top = 1.7; } else { n.o = MAKE[t.kind](t, this.kit); if (n.o.isMesh) n.o = new THREE.Group().add(n.o); n.o.position.set(t.x, t.y, t.z); n.box = new THREE.Box3().setFromObject(n.o); n.top = n.o.userData.top ?? n.box.max.y - t.y; n.front = t.kind === 'cable' ? 0 : Math.min(0.16, Math.max(0.03, n.box.max.z - t.z)); n.base = n.o.scale.x; }
+    const n = { t, sig: sig(t), bump: 0 }; if (t.kind === 'person') { n.man = new Character(t.look === 'me' ? this.look() : anyLook(t.look)); n.man.setEnv(this.kit.env); n.o = n.man.root; const f = t.from || [t.x, t.y, t.z]; n.o.position.set(...f); if (t.carry !== undefined) { n.tray = MAKE.dish({}, this.kit); n.tray.position.set(0, 1.02, 0.36); n.o.add(n.tray); } n.top = 1.7; } else { n.o = MAKE[t.kind](t, this.kit); if (n.o.isMesh) n.o = new THREE.Group().add(n.o); n.o.position.set(t.x, t.y, t.z); n.box = new THREE.Box3().setFromObject(n.o); n.top = n.o.userData.top ?? n.box.max.y - t.y; n.front = t.kind === 'cable' ? 0 : Math.min(0.16, Math.max(0.03, n.box.max.z - t.z)); n.base = n.o.scale.x; }
     n.o.userData.id = t.id; this.scene.add(n.o); return n;
   }
   walk(n, x, y, z, dt, t) { const o = n.o, dx = x - o.position.x, dz = z - o.position.z, d = Math.hypot(dx, dz), v = t.fast ? 9 : 2.6, s = Math.min(d, v * dt), go = d > 0.02; if (go) { o.position.x += (dx / d) * s; o.position.z += (dz / d) * s; } o.position.y = t.sit && !go ? 0.02 : y; const h = go && !t.fast ? Math.atan2(dx, dz) : t.ry || 0; let a = h - o.rotation.y; a -= Math.round(a / (Math.PI * 2)) * Math.PI * 2; o.rotation.y += a * Math.min(1, dt * 11); n.man.pose(dt, { speed: t.fast ? (t.walk ? 3 : 0) : go ? v : 0, sit: t.sit && !go ? 1 : 0, reach: t.carry ? 1 : 0 }); if (n.tray) n.tray.visible = !!t.carry; return go; }

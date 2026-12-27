@@ -2,6 +2,13 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.7 – New You (26 December 2026)
+
+- **A new body:** you are one smooth figure now, with a face, hands, hair and cloth that folds, in place of stiff blocks.
+- **A real walk:** feet land on the heel, roll and push off, and stay where they are put down. Arms swing loosely, hips and shoulders turn against each other, and you lean into starts, stops and turns. Everybody in town walks this way.
+- **Make it yours:** nine tops, seven kinds of trousers, shorts and skirts, four pairs of shoes, nine hair styles with ten colours, beards, hats, glasses, bags, five builds and three heights. Pick a ready outfit or press "Surprise me". Your wardrobe at home opens the same page.
+- **Dress for it:** running clothes, shorts and joggers count against you at an interview. Friends see exactly what you wear. Everyone in a shared game needs this version.
+
 ## 2.6 – Open Doors (26 December 2026)
 
 - **Go inside:** walk up to any shop, restaurant, office, school or campus building and step in. Every place has its own room, with people working, eating, reading and queueing, and the real street outside the window.

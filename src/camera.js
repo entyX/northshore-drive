@@ -24,12 +24,12 @@ export class Cameras {
   leaves(x, z) { let best = 99; const S = this.ground.solid, cx = Math.floor(x / 20), cz = Math.floor(z / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of S.get(`${cx + a},${cz + b}`) || []) if (s[3] === 9) best = Math.min(best, Math.hypot(x - s[0], z - s[1])); return best; }
   /** Choose the most open side to show the player or their car from, with their front in view if possible. */
   frame(b, r) {
-    let best = -1e9; for (let i = 0; i < 24; i++) {
+    this.face = false; let best = -1e9; for (let i = 0; i < 24; i++) {
       const a = b.h + (i * Math.PI) / 12, sx = Math.sin(a), sz = Math.cos(a), free = this.clear(b.x, b.y + 1.2, b.z, sx, 0.12, sz, r), behind = this.clear(b.x, b.y + 2, b.z, -sx, 0, -sz, 30); let leaf = 99; for (let d = r * 0.35; d <= r + 1; d += 1) leaf = Math.min(leaf, this.leaves(b.x + sx * d, b.z + sz * d)); let back = 0; for (let d = 4; d < 24; d += 4) back += Math.min(this.leaves(b.x - sx * d, b.z - sz * d), 6);
       const score = (free >= r ? 0 : (free - r) * 40) + Math.min(0, leaf - 5) * 12 + behind * 0.3 + back * 0.2 + Math.cos(a - b.h) * 8; if (score > best) { best = score; this.menu = a; }
     } this.sway = 0;
   }
-  orbitMenu(dt, b, r) { this.sway += dt; const c = this.cam, a = this.menu + Math.sin(this.sway * 0.25) * 0.07, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r; c.position.set(x, Math.max(b.y + 1.2 + r * 0.12, this.ground.height(x, z, b.y + 2) + 0.9), z); c.lookAt(b.x, b.y + 0.95, b.z); this.pos.copy(c.position); c.fov = 40; c.updateProjectionMatrix(); }
+  orbitMenu(dt, b, r) { const face = this.face; if (face) r = 1.6; this.sway += dt; const c = this.cam, a = this.menu + Math.sin(this.sway * 0.25) * 0.07, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r; c.position.set(x, Math.max(b.y + (face ? 1.62 : 1.2 + r * 0.12), this.ground.height(x, z, b.y + 2) + 0.9), z); c.lookAt(b.x, b.y + (face ? 1.5 : 0.95), b.z); this.pos.copy(c.position); c.fov = 40; c.updateProjectionMatrix(); }
   drive(dt, sim, dragging, vis) {
     const seat = this.car === 4 && !!vis?.cabin, near = seat ? 0.07 : 0.25; if (this.cam.near !== near) { this.cam.near = near; this.cam.updateProjectionMatrix(); }
     const cam = this.cam, c = sim.spec, h = sim.h, fx = Math.sin(h), fz = Math.cos(h), big = c.L / 4.4, sp = Math.min(1, sim.speed / 45); let fov = 62 + sp * 13; if ((this.hold -= dt) < 0 && !dragging) { const k = Math.min(1, dt * 4); this.a += wrap(-this.a) * k; this.p -= this.p * k; }

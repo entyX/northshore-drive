@@ -1,9 +1,10 @@
 /** Playing with friends: the menu panel, and the other players' cars, figures and name tags. The connection is in net.js. */
 import * as THREE from 'three';
-import { Room, readCode, readLook, packLook, packAct, readAct, shove, BRAKE, LIGHTS, WALK, JUMP, DOWN, RIDE, packRide, readRide } from './net.js';
+import { Room, readCode, packAct, readAct, shove, BRAKE, LIGHTS, WALK, JUMP, DOWN, RIDE, packRide, readRide } from './net.js';
 import { TIMES } from './materials.js';
 import { buildCar } from './vehicles.js';
 import { Character } from './character.js';
+import { packLook, readLook } from './looks.js';
 import { BIKES, KINDS, bikeModel, paintOf } from './bikeshapes.js';
 import { ridePose } from './riding.js';
 import { N, turns } from './rig.js';
@@ -15,12 +16,12 @@ export class Friends {
   /** g: shared objects, plus carNow() -> {id, color}, moved(spot), setTime(id), play(), playing(), lights(), view(), env() */
   constructor(g) {
     this.g = g; this.seen = new Map(); this.home = null; this.clock = 0; this.t = 0;
-    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (!host || this.near(host)) g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); else $('#f-msg').textContent = `Joined ${host.name}'s game. You stayed where you were.`; }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm, p) => { if (!g.playing() || !g.player.driving) return; const s = g.player.car.sim, l = Math.hypot(dx, dz) || 1; shove(s, dx, dz, arm); this.dent(p, dx / l, dz / l, l, arm, 0); }, crash: (p, nx, nz, rel, arm, arm2) => this.dent(p, nx, nz, rel * 0.6, arm, arm2), blow: (b) => { const P = g.player, l = Math.hypot(b.v[0], b.v[2]) || 1; if (!g.playing() || !P.walking) return; g.struck?.(b); if (!b.down || !P.fall({ v: b.v, hits: [b.hit], wait: 0.3 })) P.flinch(b.hit[1] * Math.cos(P.walker.h) - b.hit[3] * Math.sin(P.walker.h) > 0 ? 1 : -1, (b.v[0] / l) * 2.4, (b.v[2] / l) * 2.4); }, ran: (p, v) => g.ran?.(p, v), change: () => this.show() });
+    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color, look: packLook(g.save.slot.look) }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (!host || this.near(host)) g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); else $('#f-msg').textContent = `Joined ${host.name}'s game. You stayed where you were.`; }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm, p) => { if (!g.playing() || !g.player.driving) return; const s = g.player.car.sim, l = Math.hypot(dx, dz) || 1; shove(s, dx, dz, arm); this.dent(p, dx / l, dz / l, l, arm, 0); }, crash: (p, nx, nz, rel, arm, arm2) => this.dent(p, nx, nz, rel * 0.6, arm, arm2), blow: (b) => { const P = g.player, l = Math.hypot(b.v[0], b.v[2]) || 1; if (!g.playing() || !P.walking) return; g.struck?.(b); if (!b.down || !P.fall({ v: b.v, hits: [b.hit], wait: 0.3 })) P.flinch(b.hit[1] * Math.cos(P.walker.h) - b.hit[3] * Math.sin(P.walker.h) > 0 ? 1 : -1, (b.v[0] / l) * 2.4, (b.v[2] / l) * 2.4); }, ran: (p, v) => g.ran?.(p, v), change: () => this.show() });
     this.build();
   }
-  /** What the others see. On foot the speed is the walking speed and the flags say how the player looks. */
+  /** What the others see. On foot the speed is the walking speed. */
   state() {
-    const { player: P, playing, lights, save } = this.g, t = performance.now(), live = playing(); if (P.riding) { const s = P.ride.sim; return [t, s.x, s.y, s.z, s.h, s.pitch, s.roll, live ? s.vf : 0, live ? s.vl : 0, s.steer, WALK | (s.air ? JUMP : 0) | packRide(BIKES[P.ride.kind].net) | packLook(save.slot.look)].map(round); } if (!P.driving) { const W = P.walker, a = this.g.act?.() || P.hurt; return [t, W.x, W.y, W.z, W.h, a ? a.t : 0, 0, live ? W.speed : 0, 0, 0, WALK | (W.air ? JUMP : 0) | (P.state === 'fallen' ? DOWN : 0) | packAct(a) | packLook(save.slot.look)].map(round); }
+    const { player: P, playing, lights } = this.g, t = performance.now(), live = playing(); if (P.riding) { const s = P.ride.sim; return [t, s.x, s.y, s.z, s.h, s.pitch, s.roll, live ? s.vf : 0, live ? s.vl : 0, s.steer, WALK | (s.air ? JUMP : 0) | packRide(BIKES[P.ride.kind].net)].map(round); } if (!P.driving) { const W = P.walker, a = this.g.act?.() || P.hurt; return [t, W.x, W.y, W.z, W.h, a ? a.t : 0, 0, live ? W.speed : 0, 0, 0, WALK | (W.air ? JUMP : 0) | (P.state === 'fallen' ? DOWN : 0) | packAct(a)].map(round); }
     const s = P.car.sim; return [t, s.x, s.y, s.z, s.h, s.pitch, s.roll, ...(live ? [s.vf, s.vl] : [0, 0]), s.steer, (live && s.braking ? BRAKE : 0) | (lights() ? LIGHTS : 0)].map(round);
   }
   setWorld(m) { const { S, setTime } = this.g; this.home ??= S.time; if (typeof m?.time === 'string' && Object.hasOwn(TIMES, m.time) && m.time !== S.time) setTime(m.time); if (Number.isFinite(m?.t)) this.clock = m.t - performance.now() / 1000; }
@@ -59,13 +60,13 @@ export class Friends {
   }
 
   // ---- drawing
-  drop(id, f) { const { scene } = this.g; this.g.falls?.()?.drop(f.fall); if (f.vis) { scene.remove(f.vis.root); f.vis.dispose(); } if (f.who) { scene.remove(f.who.root); f.who.root.traverse((o) => o.geometry?.dispose()); f.who.mat.dispose(); } this.unbike(f); f.tag.remove(); this.seen.delete(id); }
+  drop(id, f) { const { scene } = this.g; this.g.falls?.()?.drop(f.fall); if (f.vis) { scene.remove(f.vis.root); f.vis.dispose(); } if (f.who) { scene.remove(f.who.root); f.who.dispose(); } this.unbike(f); f.tag.remove(); this.seen.delete(id); }
   setEnv(tex) { for (const f of this.seen.values()) { f.who?.setEnv(tex); for (const m of Object.values(f.vis?.mats || {})) { m.envMap = tex; m.needsUpdate = true; } } }
   draw() {
     const { room, g } = this; for (const [id, f] of this.seen) { const p = room.players.get(id); if (!p) this.drop(id, f); else if (f.vis && p.car !== f.car) { g.scene.remove(f.vis.root); f.vis.dispose(); f.vis = f.crumple = f.peeled = null; } } if (!room.active) return; const now = performance.now(); g.traffic.t = this.clock + now / 1000;
     for (const p of room.players.values()) {
       const q = p.sample(now); if (!q) continue; let f = this.seen.get(p.id); if (!f) { f = { now, spin: 0, tag: document.createElement('div') }; f.tag.className = 'player'; $('#labels').append(f.tag); this.seen.set(p.id, f); } const dt = Math.min(0.1, (now - f.now) / 1000), walk = !!(q.flags & WALK), shown = Math.hypot(q.x - g.cam.position.x, q.z - g.cam.position.z) < g.view(); f.now = now; if (f.tag.textContent !== p.name) f.tag.textContent = p.name;
-      if (walk) { const l = (q.flags >> 4) & 127; if (!f.who) { f.who = new Character(readLook(q.flags)); f.who.setEnv(g.env()); f.look = l; g.scene.add(f.who.root); } else if (f.look !== l) { f.look = l; f.who.dress(readLook(q.flags)); } if (q.flags & RIDE && !f.fall) this.ride(f, q, dt, p.id); else { if (f.bike) this.unbike(f, q.flags & DOWN); this.move(f, q, dt); } } else if (f.bike) this.unbike(f);
+      if (walk) { const l = p.look; if (!f.who) { f.who = new Character(readLook(l)); f.who.setEnv(g.env()); f.look = l; g.scene.add(f.who.root); } else if (f.look !== l) { f.look = l; f.who.dress(readLook(l)); } if (q.flags & RIDE && !f.fall) this.ride(f, q, dt, p.id); else { if (f.bike) this.unbike(f, q.flags & DOWN); this.move(f, q, dt); } } else if (f.bike) this.unbike(f);
       if (walk) { if (f.bike) f.bike.root.visible = shown; }
       else { if (!f.vis) { f.car = p.car; f.vis = buildCar({ ...p.spec, color: p.paint }, g.env(), 1); g.scene.add(f.vis.root); } f.spin += (q.vf / p.spec.r) * dt; f.vis.mats.paint.color.set(p.paint); const r = f.vis.root; r.position.set(q.x, q.y, q.z); r.rotation.order = 'YXZ'; r.rotation.set(-q.pitch, q.h, -q.roll); for (const k of f.vis.wheels) { k.steer.rotation.y = k.front ? q.steer : 0; k.spin.rotation.x = f.spin; } f.vis.mats.tail.emissiveIntensity = q.flags & BRAKE ? 3 : q.flags & LIGHTS ? 0.9 : 0.1; f.vis.mats.head.emissiveIntensity = q.flags & LIGHTS ? 3 : 0.15; }
       f.top = walk ? 2.05 : p.spec.roof + 0.7; if (f.who) f.who.root.visible = walk && shown; if (f.vis) f.vis.root.visible = !walk && shown;

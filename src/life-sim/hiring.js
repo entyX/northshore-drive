@@ -3,9 +3,10 @@ import { ALL_JOBS, jobOf, closed, dollars, shiftPay } from '../career.js';
 import { tryout } from '../work/kits.js';
 import { HOUR, dateText, timeText } from './clock.js';
 import { pass } from './needs.js';
+import { sporty } from '../looks.js';
 import { LEVELS, levelOf, seat, seeded, hired, raiseOf, standing, book, start, impression, judge, finish, decide, answers, quality } from './resume.js';
 import { makeRound, Talk } from './interview.js';
-const $ = (s) => document.querySelector(s), ROLES = Object.fromEntries(ALL_JOBS.map((j) => [j.id, j.role])), RUNNING_KIT = 3, NOTICE = 3 * HOUR, when = (m) => `${dateText(m)} at ${timeText(m)}`, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const $ = (s) => document.querySelector(s), ROLES = Object.fromEntries(ALL_JOBS.map((j) => [j.id, j.role])), NOTICE = 3 * HOUR, when = (m) => `${dateText(m)} at ${timeText(m)}`, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 /** The job behind a seat such as 'pub' or 't-barista@Starbucks'. */
 export const jobAtSeat = (k) => { const i = k.indexOf('@'), j = jobOf(i < 0 ? k : k.slice(0, i)); return j && i > 0 ? { ...j, place: k.slice(i + 1) } : j; };
 
@@ -30,7 +31,7 @@ export class Hiring {
     if (s === 'early') { C.dark(); C.report(pass(C.life, Math.max(0, t.at - this.now))); } this.go(j);
   }
   go(j) {
-    const C = this.camp, r = this.r, L = levelOf(j), begun = start(r, j, this.now), first = impression(L, { late: begun.late, clean: C.life.clean, sporty: C.save.slot.look.outfit === RUNNING_KIT, quality: quality(C.c) }); this.at = { j, begun, first, talk: null }; C.save.write(); this.talk(j, makeRound(j, { round: begun.round, n: begun.n, seed: r.seed, career: C.c, roles: ROLES }), LEVELS[L].rounds > 1 ? `Interview ${begun.round} of ${LEVELS[L].rounds}` : 'Interview');
+    const C = this.camp, r = this.r, L = levelOf(j), begun = start(r, j, this.now), first = impression(L, { late: begun.late, clean: C.life.clean, sporty: sporty(C.save.slot.look), quality: quality(C.c) }); this.at = { j, begun, first, talk: null }; C.save.write(); this.talk(j, makeRound(j, { round: begun.round, n: begun.n, seed: r.seed, career: C.c, roles: ROLES }), LEVELS[L].rounds > 1 ? `Interview ${begun.round} of ${LEVELS[L].rounds}` : 'Interview');
   }
   talk(j, round, name, practice = false) { const L = levelOf(j) || 1; this.camp.target = null; this.camp.openWork(new Talk(round, { level: L, pass: LEVELS[L].pass, practice, look: Math.floor(seeded(seat(j))() * 60), title: `${j.role}, ${dollars(this.pay(j))} ${j.kind === 'shift' ? 'a shift' : 'and up'}` }), `${name}: ${j.role}, ${j.place}`); }
   /** The talk or the try-out has ended. */

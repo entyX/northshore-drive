@@ -10,7 +10,7 @@ import { FootNet, schoolHours, SHOP } from './footpaths.js';
 import { ridePose } from './riding.js';
 import { CTL } from './traffic.js';
 import { BIKES, pickKind } from './bikeshapes.js';
-import { CLIPS, gait, overlay, turns, spread as joints, N } from './rig.js';
+import { CLIPS, gait, overlay, turns, spread as joints, N, stride } from './rig.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), BODY = 0.28;
 /** Most people shown at once for each graphics setting. */
 export const CROWD = { low: 24, medium: 60, high: 110, ultra: 170 };
@@ -144,7 +144,7 @@ export class People {
   step(p, dt, eye, foot) {
     if (p.fall) { p.x = p.fall.x; p.y = p.fall.y; p.z = p.fall.z; return; } p.sore = Math.max(0, p.sore - dt * 0.12);
     if (p.clip) { const c = p.clip, was = c.t, k = CLIPS[c.name]; c.t += dt; if (c.foe && was < k.hit && c.t >= k.hit && foot) { const dx = foot.x - p.x, dz = foot.z - p.z, d = Math.hypot(dx, dz); if (d < 1.5 && Math.abs(wrap(Math.atan2(dx, dz) - p.h)) < 0.9) this.on.hitPlayer?.(p, dx / (d || 1), dz / (d || 1), c); } if (c.t >= k.len) p.clip = null; }
-    p.phase = (p.phase + (p.v * dt) / (p.kind === 'bike' ? 2.4 : p.v > 2.3 ? 2.75 : 1.45)) % 1; const near = Math.abs(p.x - eye.x) < 60 && Math.abs(p.z - eye.z) < 60; const ran = this.notice(p); if (ran && (p.kind === 'sit' || p.kind === 'stand')) this.leave(p);
+    p.phase = (p.phase + (p.v * dt) / (p.kind === 'bike' ? 2.4 : stride(Math.min(1, Math.max(p.move, 0.3)), p.run))) % 1; const near = Math.abs(p.x - eye.x) < 60 && Math.abs(p.z - eye.z) < 60; const ran = this.notice(p); if (ran && (p.kind === 'sit' || p.kind === 'stand')) this.leave(p);
     if (p.hop > 0 || p.vy > 0) { p.hop += p.vy * dt; p.vy -= 9.81 * dt; if (p.hop <= 0) { p.hop = 0; p.vy = 0; } }
     if (p.flee > 0) { p.flee -= dt; const x = p.x + p.fx * dt, z = p.z + p.fz * dt; if (!this.ground.hit(x, z, 0.2, p.y)) { p.x = x; p.z = z; } p.v = Math.hypot(p.fx, p.fz); if (p.from) this.turn(p, Math.atan2(p.fx, p.fz), dt * 9); this.stand(p, dt); return; }
     if (p.watch > 0) { p.watch -= dt; p.v = Math.max(0, p.v - 9 * dt); if (p.from) { this.turn(p, Math.atan2(p.from.x - p.x, p.from.z - p.z), dt * 6); } this.stand(p, dt); return; }

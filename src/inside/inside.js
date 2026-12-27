@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Walker } from '../walker.js';
 import { Puppets, wardrobe } from '../walkers.js';
-import { gait, turns, spread, N } from '../rig.js';
+import { gait, turns, spread, N, stride } from '../rig.js';
 import { hourOf, timeText, HOUR } from '../life-sim/clock.js';
 import { menuFor, listed } from '../life-sim/food.js';
 import { Floor, planOf, busy, closesIn } from './plans.js';
@@ -26,7 +26,7 @@ class Person {
   update(dt, you) {
     this.t += dt; let v = 0; if (this.path?.length) { const [x, z] = this.path[0], dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz), near = Math.hypot(you.x - this.x, you.z - this.z), ahead = near < 0.75 && Math.cos(Math.atan2(you.x - this.x, you.z - this.z) - a) > 0.4; this.held = ahead ? (this.held || 0) + dt : 0; if (this.held <= 0 || this.held > 1.6) { v = Math.min(this.pace || 1.15, d / dt); this.x += (dx / (d || 1)) * v * dt; this.z += (dz / (d || 1)) * v * dt; } this.h += wrap(a - this.h) * Math.min(1, dt * 8); if (d < 0.08) { this.path.shift(); if (!this.path.length) { this.path = null; const f = this.then; this.then = null; f?.(); } } }
     else if (this.face !== undefined) this.h += wrap(this.face - this.h) * Math.min(1, dt * 7); if (this.wait > 0 && (this.wait -= dt) <= 0) { const f = this.after; this.after = null; f?.(); }
-    const runs = this.role === 'run'; this.move += ((runs ? 1 : clamp(v / 1.2, 0, 1)) - this.move) * Math.min(1, dt * 9); this.phase = (this.phase + (runs ? 2.5 : v) * dt / (runs ? 2.3 : 1.45)) % 1; this.S += ((this.seat ? 1 : 0) - this.S) * Math.min(1, dt * 7);
+    const runs = this.role === 'run'; this.move += ((runs ? 1 : clamp(v / 1.2, 0, 1)) - this.move) * Math.min(1, dt * 9); this.phase = (this.phase + ((runs ? 2.5 : v) * dt) / stride(this.move, runs ? 0.55 : 0)) % 1; this.S += ((this.seat ? 1 : 0) - this.S) * Math.min(1, dt * 7);
     const P = gait(this.P, { phase: this.phase, M: this.move, R: runs ? 0.55 : 0, S: this.S, low: this.low, br: Math.sin(this.t * 1.7), t: this.t }), t = this.t, still = 1 - this.move;
     if (this.tray) HOLD(P); else if (this.role === 'make' && still > 0.5) { P[6] += 0.16; P[9] += 0.28; P[12] = 0.62 + Math.sin(t * 2.3) * 0.12; P[15] = 0.95 + Math.sin(t * 3.1) * 0.18; P[16] = 0.68 + Math.sin(t * 2.9 + 1) * 0.16; P[19] = 0.85 + Math.sin(t * 2.1) * 0.22; } else if ((this.role === 'till' || this.types) && still > 0.5) { P[9] += 0.14; P[12] = 0.5 + Math.sin(t * 5) * 0.03 * (Math.sin(t * 0.7) > 0); P[15] = 1.02; P[16] = 0.52 + Math.sin(t * 6.1) * 0.04 * (Math.sin(t * 0.7) > 0); P[19] = 1.05; }
     else if (this.eats && this.S > 0.5) { const b = Math.max(0, Math.sin(t * 0.9 + this.tag)) ** 3; P[6] += 0.14; P[16] = 0.72 + b * 0.5; P[19] = 1.05 + b * 1.05; P[12] = 0.62; P[15] = 0.95; } else if (this.S > 0.5 && this.wear.gesture === 1) { P[12] = 0.62; P[15] = 1.55; P[9] += 0.34; } else if (this.role !== 'guest' && still > 0.5 && !this.seat) { P[12] = 0.12; P[16] = 0.12; P[15] = 0.35; P[19] = 0.35; }

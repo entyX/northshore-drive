@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Save, upgrade, KEY, VERSION, newSlot } from '../src/save.js';
+import { KEYS, count } from '../src/looks.js';
 import { Walker } from '../src/walker.js';
 import { arriveOnFoot, arriveByCar, standable, resume } from '../src/arrive.js';
 import { w, roads, all, store, inside, random, game } from './city.mjs';
@@ -13,7 +14,7 @@ test('M1: names every object has are not game modes', () => {
 });
 test('M1: any nonsense inside a save still gives a playable slot', () => {
   const bad = [null, 5, 'x', [], {}, { last: 5 }, { last: { x: 1e300, y: 0, z: 1e300, h: 0 } }, { paint: 'red', owned: 'all', taken: { length: 9 }, look: null }, { look: { outfit: 31, skin: -1, hair: 1.5 } }, { car: 'constructor', owned: ['__proto__', 'toString'] }, { walked: 'far', driven: -5 }];
-  for (const freeplay of bad) for (const slots of [{ freeplay }, freeplay]) { const d = upgrade({ version: VERSION, slots }).slots.freeplay; for (const k of Object.keys(newSlot())) assert.ok(k in d, k); assert.ok(d.look.outfit < 4 && d.look.skin < 5 && d.look.hair < 3, JSON.stringify(d.look)); if (d.last) assert.ok(Math.abs(d.last.x) < 1e6); }
+  for (const freeplay of bad) for (const slots of [{ freeplay }, freeplay]) { const d = upgrade({ version: VERSION, slots }).slots.freeplay; for (const k of Object.keys(newSlot())) assert.ok(k in d, k); for (const k of KEYS) assert.ok(d.look[k] >= 0 && d.look[k] < count(k), JSON.stringify(d.look)); if (d.last) assert.ok(Math.abs(d.last.x) < 1e6); }
 });
 test('M1: when a new save cannot be used the old one stays, in memory and on disk', () => {
   const s = store(), a = new Save(s); a.slot.owned.push('osprey'); a.write(); const before = s.o[KEY]; let calls = 0;

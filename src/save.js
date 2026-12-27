@@ -5,6 +5,7 @@
  */
 import { cleanCareer, newCareer } from './career.js';
 import { cleanLife, newLife } from './life-sim/needs.js';
+import { cleanLook, newLook } from './looks.js';
 export const VERSION = 3, KEY = 'northshore.save.3', GONE = ['northshore.save', 'northshore.save.unreadable'];
 export const MODES = { campaign: 'Campaign', freeplay: 'Freeplay', driving: 'Driving' };
 /** Ways to play a campaign file. */
@@ -13,11 +14,9 @@ export const MOST_FILES = 8;
 
 const num = (v) => (Number.isFinite(v) ? v : null), id = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? v : null), hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
 const list = (v) => (Array.isArray(v) ? v : []), known = (m) => typeof m === 'string' && Object.hasOwn(MODES, m), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-/** How many choices character.js has for each part of a look. */
-export const LOOK = { outfit: 4, skin: 5, hair: 3 };
 const FAR = 1e5, place = (o) => [o.x, o.y, o.z, o.h].every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 
-export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: { outfit: 0, skin: 1, hair: 0 }, last: null, walked: 0, driven: 0, drift: 0 });
+export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: newLook(), last: null, walked: 0, driven: 0, drift: 0 });
 /** A campaign slot also keeps money, jobs, the home, the clock and the player's needs. */
 export const newCampaign = () => ({ ...newSlot(), career: newCareer(), life: newLife() });
 
@@ -26,7 +25,7 @@ function cleanSlot(s) {
   const o = newSlot(); if (!obj(s)) return o;
   o.car = id(s.car) || o.car; o.owned = [...new Set(list(s.owned).map(id).filter(Boolean))].slice(0, 200); o.taken = list(s.taken).filter((k) => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)).slice(0, 2000);
   for (const [k, v] of Object.entries(obj(s.paint) ? s.paint : {}).slice(0, 200)) if (id(k) && hex(v)) o.paint[k] = hex(v);
-  for (const k of Object.keys(o.look)) { const v = s.look?.[k]; if (Number.isInteger(v) && v >= 0 && v < LOOK[k]) o.look[k] = v; }
+  o.look = cleanLook(s.look);
   o.walked = Math.max(0, num(s.walked) || 0); o.driven = Math.max(0, num(s.driven) || 0); o.drift = Math.max(0, Math.round(num(s.drift) || 0));
   const l = s.last; if (obj(l) && place(l)) { const c = l.car; o.last = { x: l.x, y: l.y, z: l.z, h: l.h, driving: !!l.driving, car: obj(c) && id(c.id) && place(c) ? { id: id(c.id), color: hex(c.color), x: c.x, y: c.y, z: c.z, h: c.h, stolen: !!c.stolen, stall: typeof c.stall === 'string' && /^-?\d+,-?\d+$/.test(c.stall) ? c.stall : null } : null }; }
   return o;

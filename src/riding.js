@@ -66,7 +66,7 @@ export function ridePose(P, S, o = {}) {
     const [A, K] = reach(ay - hy, az - hz, THIGH * tall, SHIN * tall, 1); P[i] = A + tilt; P[i + 1] = S.small ? 0.015 : 0.005; P[i + 2] = K; P[i + 3] = clamp(toe + A - K, -0.9, 0.9);
   }
   // hands go where the bar has turned to
-  const sy = hy + (0.07 * Math.cos(tilt) + 0.372 * Math.cos(T)) * tall, sz = hz + (0.07 * Math.sin(tilt) + 0.372 * Math.sin(T)) * tall; for (const [k, i] of [[1, 12], [-1, 16]]) { const pz = gz - 0.02 - k * Math.sin(steer) * gx, px = Math.cos(steer) * gx + k * 0, dy = gy + 0.03 - sy, dz = pz - sz, D = Math.hypot(dy, dz), [A, K] = reach(dy, dz, UPPER * tall, LOWER * tall, -1); P[i] = A + T; P[i + 1] = clamp(Math.atan2(px - 0.176 * tall, D), -0.1, 0.5) + 0.06; P[i + 2] = 0; P[i + 3] = K; } return P;
+  const sy = hy + (0.07 * Math.cos(tilt) + 0.372 * Math.cos(T)) * tall, sz = hz + (0.07 * Math.sin(tilt) + 0.372 * Math.sin(T)) * tall; for (const [k, i] of [[1, 12], [-1, 16]]) { const pz = gz - 0.02 - k * Math.sin(steer) * gx, px = Math.cos(steer) * gx + k * 0, dy = gy + 0.03 - sy, dz = pz - sz, D = Math.hypot(dy, dz), [A, K] = reach(dy, dz, UPPER * tall, LOWER * tall, -1); P[i] = A + T; P[i + 1] = clamp(Math.atan2(px - 0.154 * tall, D), -0.1, 0.5) + 0.06; P[i + 2] = 0; P[i + 3] = K; } return P;
 }
 /** Between two poses. */
 export function blend(P, A, B, k) { for (let i = 0; i < N; i++) P[i] = A[i] + (B[i] - A[i]) * k; return P; }

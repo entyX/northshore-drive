@@ -6,8 +6,7 @@ import { Lock } from '../src/theft.js';
 import { measure } from '../src/garage.js';
 import { ALL_CARS, LOCKS } from '../src/cars.js';
 import { CarSim } from '../src/physics.js';
-import { Save, LOOK, snapshot } from '../src/save.js';
-import { OUTFITS, SKINS, HAIRS } from '../src/character.js';
+import { Save, snapshot } from '../src/save.js';
 import { arriveByCar } from '../src/arrive.js';
 import { refusal } from '../src/travel.js';
 import { w, roads, all, store, random, inside, element, game } from './city.mjs';
@@ -57,7 +56,6 @@ test('garage numbers are what the car really does', () => {
 test('cars arrive on the right-hand side, facing the way traffic flows', () => {
   const g = game().ground, rnd = random(77); let two = 0, one = 0; for (let n = 0; n < 400; n++) { const a = all[Math.floor(rnd() * all.length)], c = arriveByCar(w, g, roads, a.x, a.z, a.street.name), q = roads.nearest(c.x, c.z, 7, 1); if (!q || q.d < 0.4) continue; const e = w.edges[q.e], left = (c.x - q.x) * Math.cos(c.h) - (c.z - q.z) * Math.sin(c.h), along = Math.cos(q.h - c.h); if (Math.abs(along) < 0.95) continue; assert.ok(left < 0, `left of the middle at ${a.text} ${a.street.name}`); if (e[5]) { one++; assert.ok(along > 0, 'against a one-way street'); } else two++; } assert.ok(two > 250, `${two} checked, ${one} one-way`);
 });
-test('saves know how many looks there are', () => { assert.deepEqual(LOOK, { outfit: OUTFITS.length, skin: SKINS.length, hair: HAIRS.length }); });
 test('M5: going to a friend, or joining one, never moves a taken car', async () => {
   globalThis.innerWidth ??= 1280; const { Friends } = await import('../src/friends.js'), G = game(), F = G.fleet, v = F.wake(near(F, 'osprey')), said = [], f = Object.create(Friends.prototype); v.stolen = true; G.player.sit(v); const start = [v.sim.x, v.sim.z], pose = { x: 0, y: G.ground.height(0, 0, 1e4), z: 0, h: 0, flags: 0 }, host = { name: 'Ana', sample: () => pose }; let moves = 0;
   f.room = { players: new Map([[0, host]]) }; f.g = { ...G, roads, mayTravel: (t, driving) => { const why = refusal(G.player, [], { ...t, driving }); if (why) said.push(why); return !why; }, moved: (at) => { moves++; G.player.driving ? v.sim.place(at.x, at.z, at.h, at.y) : G.player.walk(at.x, at.z, at.h, at.y); } };

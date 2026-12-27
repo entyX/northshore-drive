@@ -3,8 +3,9 @@
 // so single-player never contacts anything.
 import { CARS } from './vehicles.js';
 import { ALL_CARS } from './cars.js';
+import { packLook, readLook } from './looks.js';
 
-export const VERSION = 3, MAX_PLAYERS = 8;
+export const VERSION = 4, MAX_PLAYERS = 8;
 const PREFIX = 'northshore-drive-v1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 const SEND_MS = 50, DELAY_MS = 110, SILENCE_MS = 12000, CONNECT_MS = 20000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -14,7 +15,7 @@ export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CO
 export function readCode(text) { const link = /join=([a-z0-9]+)/i.exec(text), c = (link ? link[1] : String(text).replace(/[\s-]/g, '')).toUpperCase(); return c.length === CODE_LENGTH && [...c].every((q) => ALPHABET.includes(q)) ? c : ''; }
 
 // Everything below arrives from another computer, so it is checked before use.
-export function cleanPlayer(m) { const name = (typeof m?.name === 'string' ? m.name.slice(0, 200) : '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Driver', car = ALL_CARS.some((c) => c.id === m?.car) ? m.car : CARS[0].id, paint = typeof m?.paint === 'string' && /^#[0-9a-f]{6}$/i.test(m.paint) ? m.paint : ALL_CARS.find((c) => c.id === car).color; return { name, car, paint }; }
+export function cleanPlayer(m) { const name = (typeof m?.name === 'string' ? m.name.slice(0, 200) : '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Driver', car = ALL_CARS.some((c) => c.id === m?.car) ? m.car : CARS[0].id, paint = typeof m?.paint === 'string' && /^#[0-9a-f]{6}$/i.test(m.paint) ? m.paint : ALL_CARS.find((c) => c.id === car).color; return { name, car, paint, look: packLook(readLook(m?.look)) }; }
 /** [time ms, x, y, z, heading, pitch, roll, forward speed, side speed, steer, flags] */
 export const cleanState = (d) => Array.isArray(d) && d.length === 11 && d.every(Number.isFinite) && Math.abs(d[1]) < 2e4 && Math.abs(d[2]) < 5e3 && Math.abs(d[3]) < 2e4 && Math.abs(d[7]) < 200 && Math.abs(d[8]) < 200 ? d : null;
 export const BRAKE = 1, LIGHTS = 2, WALK = 4, JUMP = 8, DOWN = 1 << 16, RIDE = 1 << 17;
@@ -22,10 +23,6 @@ export const BRAKE = 1, LIGHTS = 2, WALK = 4, JUMP = 8, DOWN = 1 << 16, RIDE = 1
 export const ACTS = ['', 'haymaker', 'hook', 'uppercut', 'kick', 'roundhouse', 'dropkick', 'shove', 'flinch', 'tackle'];
 export const packAct = (a) => (a ? (Math.max(0, ACTS.indexOf(a.name)) << 11) | (a.side > 0 ? 1 << 15 : 0) : 0), readAct = (f, t) => { const name = ACTS[(f >> 11) & 15]; return name ? { name, t, side: f & (1 << 15) ? 1 : -1 } : null; };
 export const packRide = (k) => RIDE | ((k & 3) << 18), readRide = (f) => (f & RIDE ? (f >> 18) & 3 : -1);
-/** On foot, the spare flag bits carry how the player looks. */
-export const packLook = (l) => ((l.outfit & 3) << 4) | ((l.skin & 7) << 6) | ((l.hair & 3) << 9);
-export const readLook = (f) => ({ outfit: (f >> 4) & 3, skin: (f >> 6) & 7, hair: (f >> 9) & 3 });
-
 /** One other player: a short history of positions, played back slightly late so motion is smooth. */
 export class Remote {
   constructor(id, info) { this.id = id; this.buf = []; this.offset = null; this.pose = null; this.ghost = true; this.hitUntil = 0; this.info(info); }
@@ -80,7 +77,7 @@ export class Room {
     let id = null; const early = setTimeout(() => id === null && c.close(), 10000);
     c.on('data', (m) => { if (!live() || !m) return;
       if (id === null) { if (m.k !== 'hi') return; clearTimeout(early); const no = m.v !== VERSION ? 'version' : this.links.size + 1 >= MAX_PLAYERS ? 'full' : ''; if (no) { id = -1; c.send({ k: 'no', why: no }); setTimeout(() => c.close(), 1000); return; }
-        id = this.nextId++; const link = { c, heard: performance.now() }; this.links.set(id, link); const list = [{ id: 0, ...cleanPlayer(this.api.me()), d: this.api.state() }, ...[...this.players.values()].map((p) => ({ id: p.id, name: p.name, car: p.car, paint: p.paint, d: p.buf[p.buf.length - 1] }))]; c.send({ k: 'in', id, players: list, world: this.api.world() }); this.add(id, m); this.relay({ k: 'me', id, ...cleanPlayer(m) }, id); return; }
+        id = this.nextId++; const link = { c, heard: performance.now() }; this.links.set(id, link); const list = [{ id: 0, ...cleanPlayer(this.api.me()), d: this.api.state() }, ...[...this.players.values()].map((p) => ({ id: p.id, name: p.name, car: p.car, paint: p.paint, look: p.look, d: p.buf[p.buf.length - 1] }))]; c.send({ k: 'in', id, players: list, world: this.api.world() }); this.add(id, m); this.relay({ k: 'me', id, ...cleanPlayer(m) }, id); return; }
       const link = this.links.get(id); if (!link) return; link.heard = performance.now();
       if (m.k === 's') { const d = cleanState(m.d); if (d) { this.players.get(id)?.push(d, link.heard); this.relay({ k: 's', id, d }, id, true); } }
       else if (m.k === 'me') { this.add(id, m); this.relay({ k: 'me', id, ...cleanPlayer(m) }, id); }

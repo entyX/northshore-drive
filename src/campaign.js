@@ -13,7 +13,6 @@ import { LEVELS, hired, levelOf, quality, raiseOf } from './life-sim/resume.js';
 import { Hiring } from './life-sim/hiring.js';
 import { menuFor, driveThru, listed, bill, STAFF_MEAL } from './life-sim/food.js';
 import { visitOf, wallNear, behind, doorText, openNow } from './inside/visit.js';
-import { OUTFITS } from './character.js';
 const $ = (s) => document.querySelector(s), REACH = 3.2, WINDOW = 24, SHIFT = 4 * HOUR, LOOKS = { shift: ['#f2b01e', '#14201c', '$'], run: ['#2f7fd6', '#ffffff', '▣'], lot: ['#c4372e', '#ffffff', '⛍'], home: ['#00634a', '#ffffff', '⌂'], food: ['#7a4a21', '#ffffff', '¶'], bed: ['#4b4fa3', '#ffffff', 'z'], wash: ['#1f7f93', '#ffffff', '~'], desk: ['#2c5f4c', '#ffffff', '?'], drop: ['#ff6a2b', '#ffffff', '↓'] };
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`, miles = (m) => (m < 300 ? `${Math.round((m * 3.28) / 50) * 50}\u00a0ft` : `${(m / 1609.3).toFixed(1)}\u00a0mi`);
 
@@ -88,7 +87,7 @@ export class Campaign {
     const c = this.c, l = this.life, b = v.bed; if (c.room?.id === b.id && l.minute < c.room.until) return { text: 'Go up to your room', sub: `Yours until ${timeText(c.room.until)}, ${dateText(c.room.until)}`, run: () => this.inside.upstairs(v) };
     return { text: `Take a room, ${dollars(b.cost)}`, sub: c.cash < b.cost ? `You have ${dollars(c.cash)}` : 'A real bed and a shower', run: () => { if (!spend(c, b.cost)) return this.toast(`A room costs ${dollars(b.cost)}, and you have ${dollars(c.cash)}`); c.room = { id: b.id, until: checkout(l.minute) }; this.chime(false); this.save.write(); this.inside.upstairs(v); } };
   }
-  wardrobe() { const L = this.save.slot.look; this.sheet.open({ title: 'Wardrobe', sub: HOME.name, rows: OUTFITS.map((o, i) => ({ text: o.name, note: i === L.outfit ? 'Wearing it' : '', run: () => { L.outfit = i; this.player.figure.dress(L); this.save.write(); } })), close: 'Keep these on' }); }
+  wardrobe() { this.game.closet(); }
   /** Food that has been paid for is eaten. */
   ate(items, walking) { const l = this.life; this.report(eat(l, items)); this.toast(`${walking ? 'Eaten on the way: ' : ''}${listed(items)}. ${l.food > 90 ? 'You are full' : l.food > 55 ? 'That hit the spot' : 'You could eat more'}`); this.save.write(); }
   /** Returns true when the key was used here. */

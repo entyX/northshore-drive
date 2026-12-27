@@ -1,11 +1,11 @@
 /**
  * Draws everyone in people.js. All people share one mesh per level of detail and move their limbs in the vertex shader,
- * so a full campus costs a handful of draw calls. Same proportions and gait as the player's figure in character.js; all shapes are original.
+ * so a full campus costs a handful of draw calls. Same proportions and gait as the player's figure (rig.js, body.js); all shapes are original.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { U } from './materials.js';
-import { SKINS } from './character.js';
+import { SKINS } from './looks.js';
 import { BIKES, paintOf } from './bikeshapes.js';
 const THIGH = 0.43, SHIN = 0.41, HIP = 0.915, NEAR = 24, MID = 60, FAR = 210;
 // colour slots, and optional parts switched on by a bit in each person's flags
@@ -25,7 +25,7 @@ export function personShape(level, brolly = true) {
   const fine = level === 0, far = level === 2, KEEP = new Set(['all', 'coat', 'brolly', 'short', 'long', 'pack']);
   const n = (a, b) => (fine ? a : far ? 3 : Math.max(4, b - 1)), pick = (r) => (fine ? r : r.filter((_, i) => i === 0 || i === r.length - 1 || (far ? r.length > 4 && i === r.length >> 1 : i % 2 === 0))), o = [], add = (bone, part, rings, seg, k) => { if (!far || KEEP.has(part)) o.push(tube(bone, part, pick(rings), seg, k, fine)); };
   add(B.hips, 'all', [[-0.1, 0.125, 0.1, 0, 0, LEGS], [-0.03, 0.166, 0.118, 0, -0.008, LEGS], [0.06, 0.155, 0.108, 0, 0, LEGS], [0.1, 0.148, 0.102, 0, 0, LEGS]], n(12, 6));
-  add(B.chest, 'all', [[-0.03, 0.166, 0.122, 0, 0, TOP], [0.12, 0.15, 0.108, 0, 0.002, TOP], [0.2, 0.16, 0.114, 0, 0.004, TOP], [0.29, 0.176, 0.12, 0, 0.004, TOP], [0.36, 0.185, 0.113, 0, -0.004, TOP], [0.405, 0.18, 0.1, 0, -0.01, TOP], [0.435, 0.146, 0.086, 0, -0.013, TOP], [0.47, 0.07, 0.066, 0, -0.014, TOP]], n(14, 7));
+  add(B.chest, 'all', [[-0.03, 0.166, 0.122, 0, 0, TOP], [0.12, 0.15, 0.108, 0, 0.002, TOP], [0.2, 0.16, 0.114, 0, 0.004, TOP], [0.29, 0.17, 0.118, 0, 0.004, TOP], [0.335, 0.172, 0.112, 0, -0.003, TOP], [0.372, 0.158, 0.1, 0, -0.008, TOP], [0.402, 0.124, 0.086, 0, -0.012, TOP], [0.45, 0.066, 0.064, 0, -0.012, TOP]], n(14, 7));
   add(B.hips, 'coat', [[-0.36, 0.2, 0.165, 0, 0, TOP], [-0.16, 0.19, 0.15, 0, 0, TOP], [0.03, 0.172, 0.127, 0, 0, TOP], [0.1, 0.166, 0.122, 0, 0, TOP]], n(12, 6));
   add(B.chest, 'hood', [[0.37, 0.07, 0.035, 0, -0.09, TOP], [0.43, 0.12, 0.062, 0, -0.07, TOP], [0.475, 0.1, 0.055, 0, -0.058, TOP], [0.5, 0.06, 0.03, 0, -0.05, TOP]], n(10, 5));
   add(B.chest, 'pack', [[0.1, 0.115, 0.06, 0, -0.19, TRIM], [0.15, 0.14, 0.085, 0, -0.19, TRIM], [0.34, 0.135, 0.08, 0, -0.184, TRIM], [0.42, 0.09, 0.05, 0, -0.17, TRIM]], n(10, 5)); if (fine) for (const k of [1, -1]) add(B.chest, 'pack', [[0.1, 0.016, 0.012, k * 0.1, 0.12, TRIM], [0.3, 0.018, 0.012, k * 0.105, 0.128, TRIM], [0.41, 0.018, 0.02, k * 0.1, 0.08, TRIM], [0.44, 0.018, 0.05, k * 0.09, -0.02, TRIM]], 5);
@@ -37,7 +37,7 @@ export function personShape(level, brolly = true) {
   add(B.head, 'long', [[-0.1, 0.075, 0.035, 0, -0.075, HAIRC], [0, 0.09, 0.05, 0, -0.06, HAIRC], [0.1, 0.088, 0.07, 0, -0.035, HAIRC], [0.18, 0.086, 0.09, 0, -0.012, HAIRC], [0.25, 0.072, 0.086, 0, 0, HAIRC], [0.288, 0.038, 0.05, 0, -0.004, HAIRC]], n(12, 6)); add(B.head, 'tail', [[-0.02, 0.018, 0.016, 0, -0.13, HAIRC], [0.09, 0.032, 0.03, 0, -0.125, HAIRC], [0.17, 0.03, 0.03, 0, -0.108, HAIRC], [0.2, 0.014, 0.016, 0, -0.09, HAIRC]], n(8, 4));
   add(B.head, 'cap', [[0.19, 0.083, 0.096, 0, 0.002, TRIM], [0.24, 0.075, 0.088, 0, 0, TRIM], [0.285, 0.04, 0.052, 0, -0.004, TRIM]], n(12, 6)); add(B.head, 'cap', [[0.197, 0.06, 0.055, 0, 0.115, TRIM], [0.207, 0.06, 0.055, 0, 0.11, TRIM]], n(10, 5)); add(B.head, 'beanie', [[0.175, 0.084, 0.098, 0, 0, TRIM], [0.215, 0.085, 0.098, 0, 0, TRIM], [0.26, 0.07, 0.08, 0, -0.004, TRIM], [0.3, 0.03, 0.036, 0, -0.008, TRIM]], n(12, 6)); add(B.head, 'helmet', [[0.18, 0.092, 0.12, 0, 0, TRIM], [0.23, 0.094, 0.126, 0, -0.004, TRIM], [0.28, 0.072, 0.1, 0, -0.01, TRIM], [0.31, 0.03, 0.05, 0, -0.014, TRIM]], n(12, 6));
   for (const k of [1, -1]) { // limbs
-    add(B.up, 'all', [[0.058, 0.026, 0.034, -k * 0.022, 0, TOP], [0.04, 0.046, 0.052, -k * 0.012, 0, TOP], [0, 0.058, 0.06, 0, 0, TOP], [-0.1, 0.05, 0.053, 0, 0, TOP], [-0.15, 0.046, 0.049, 0, 0, TOP], [-0.152, 0.041, 0.044, 0, 0, SLEEVE], [-0.3, 0.036, 0.038, 0, 0, SLEEVE]], n(10, 5), k); add(B.low, 'all', [[0.02, 0.036, 0.038, 0, 0, SLEEVE], [-0.05, 0.04, 0.042, 0, 0, SLEEVE], [-0.225, 0.031, 0.034, 0, 0, SLEEVE]], n(9, 4), k); add(B.low, 'all', [[-0.22, 0.024, 0.028, 0, 0, SKIN], [-0.32, 0.021, 0.042, 0, 0.006, SKIN], [-0.4, 0.011, 0.02, -k * 0.012, 0.014, SKIN]], n(8, 4), k);
+    add(B.up, 'all', [[0.042, 0.03, 0.032, -k * 0.05, 0, TOP], [0.02, 0.046, 0.05, -k * 0.02, 0, TOP], [-0.03, 0.053, 0.058, 0, 0, TOP], [-0.1, 0.049, 0.053, 0, 0, TOP], [-0.15, 0.046, 0.049, 0, 0, TOP], [-0.152, 0.041, 0.044, 0, 0, SLEEVE], [-0.3, 0.036, 0.038, 0, 0, SLEEVE]], n(10, 5), k); add(B.low, 'all', [[0.02, 0.036, 0.038, 0, 0, SLEEVE], [-0.05, 0.04, 0.042, 0, 0, SLEEVE], [-0.225, 0.031, 0.034, 0, 0, SLEEVE]], n(9, 4), k); add(B.low, 'all', [[-0.22, 0.024, 0.028, 0, 0, SKIN], [-0.32, 0.021, 0.042, 0, 0.006, SKIN], [-0.4, 0.011, 0.02, -k * 0.012, 0.014, SKIN]], n(8, 4), k);
     add(B.thigh, 'all', [[0.05, 0.07, 0.085, 0, 0, LEGS], [-0.04, 0.086, 0.096, 0, 0, LEGS], [-0.2, 0.074, 0.083, 0, 0, LEGS], [-0.27, 0.07, 0.078, 0, 0, LEGS], [-0.272, 0.062, 0.068, 0, 0, CALF], [-0.45, 0.053, 0.058, 0, 0, CALF]], n(10, 5), k); add(B.shin, 'all', [[0.03, 0.052, 0.057, 0, 0, CALF], [-0.12, 0.053, 0.061, 0, -0.012, CALF], [-0.33, 0.043, 0.048, 0, -0.004, CALF], [-0.39, 0.045, 0.051, 0, 0, CALF]], n(10, 5), k);
     add(B.foot, 'all', [[-0.075, 0.045, 0.132, 0, 0.055, DARK], [-0.052, 0.046, 0.132, 0, 0.055, SHOES], [-0.02, 0.042, 0.1, 0, 0.028, SHOES], [0.03, 0.037, 0.052, 0, -0.005, SHOES]], n(10, 5), k);
   }
@@ -53,27 +53,33 @@ void ry_(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xz=vec2(c*
 void rz_(inout vec3 p,inout vec3 n,float a){float c=cos(a),s=sin(a);p.xy=vec2(c*p.x-s*p.y,s*p.x+c*p.y);n.xy=vec2(c*n.x-s*n.y,s*n.x+c*n.y);}
 vec3 un_(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return c*c*(.72+.28*c);}
 bool has_(float k){return mod(floor(iD.z/exp2(k)+.001),2.)>.5;}
-vec3 leg_(float k){ // hip, knee, foot angles: the same gait as character.js
-  float M=iA.y,R=iA.z,S=iA.w,A=iB.x,W=iB.y>1.5?0.:iB.y,q=iA.x*6.2831853+(k>0.?0.:3.14159265),sw=sin(q),up=max(0.,cos(q));
-  float hip=mix(sw*.42+.03,sw*.78+.22,R)*M,knee=mix(.08+pow(up,1.4)*.95,.28+pow(up,1.1)*1.65,R)*M;hip+=knee*.22;
-  hip=mix(hip,k>0.?.75:.1,A);knee=mix(knee,k>0.?1.15:.6,A);hip=mix(hip,1.45,S);knee=mix(knee,1.35,S);float ft=mix(clamp((hip-knee)*.85-max(0.,-sw)*.35*M*(1.-up),-.6,.7),.35,A)*(1.-S);
+vec2 plant_(float g,float a){float s=sin(a),c=cos(a),h=a<0.?.05:-.13;return vec2((a<0.?g-.18:g)+h*c+.075*s,.075*c-h*s);}
+vec3 step_(float u,float R){ // footAt() of rig.js: ahead of the hip, above the ground, toes down
+  float D=mix(.62,.3,R),S=mix(1.3,2.75,R),f=mix(.45,.32,R),a=mix(.3,.05,R),b=mix(.85,1.,R);
+  if(u<D){float s=u/D,T=b*smoothstep(.5,1.,s)-a*(1.-smoothstep(0.,.16,s));return vec3(plant_(f-S*u,T),T);}
+  float w=(u-D)/(1.-D),w2=w*w,w3=w2*w;vec2 q=mix(plant_(f-S*D,b),plant_(f,-a),3.*w2-2.*w3);q+=vec2((2.*w3-3.*w2+w)*-.4*S*(1.-D),mix(.035,.3,R)*sin(3.14159265*pow(w,.8)));return vec3(q,b*(1.-smoothstep(0.,mix(.55,.9,R),w))-a*smoothstep(.5,1.,w));}
+float roll_(){return -cos(iA.x*6.2831853)*mix(.045,.03,iA.z)*iA.y;}
+float hips_(){float p=iA.x*12.5663706;return mix(.911,mix(.888+.017*cos(p-.75),.835+.035*cos(p-1.76),iA.z),iA.y);}
+vec3 leg_(float k){ // hip, knee, foot angles: gait() of rig.js
+  float M=iA.y,R=iA.z,S=iA.w,A=iB.x,W=iB.y>1.5?0.:iB.y,sw=sin(iA.x*6.2831853+(k>0.?0.:3.14159265)); vec3 f=step_(fract(iA.x-(k>0.?.25:.75)),R);
+  float z=f.x*M+k*.015*(1.-M),y=mix(.075,f.y,M)-hips_()-k*.088*roll_(),d=clamp(length(vec2(z,y)),.3,.8385),knee=3.14159265-acos(clamp((.353-d*d)/.3526,-1.,1.)),hip=atan(z,-y)+acos(clamp((.0168+d*d)/(.86*d),-1.,1.)),ft=clamp(f.z*M+hip-knee,-.65,.75);
+  hip=mix(hip,k>0.?.75:.1,A);knee=mix(knee,k>0.?1.15:.6,A);hip=mix(hip,1.45,S);knee=mix(knee,1.35,S);ft=mix(ft,.35,A)*(1.-S);float q=iA.x*6.2831853+(k>0.?0.:3.14159265);
   hip=mix(hip,.86+.36*sw,W);knee=mix(knee,1.02+.42*sin(q-.45),W);ft=mix(ft,(hip-knee)*.9,W);if(iB.y>1.5){hip=k>0.?.26:-.1;knee=k>0.?.2:.18;ft=hip-knee;}return vec3(hip,knee,ft);}
 void pose_(inout vec3 p,inout vec3 n){
   float b=aP.x,k=aP.w,M=iA.y,R=iA.z,S=iA.w,A=iB.x,W=iB.y>1.5?0.:iB.y,g=iB.z; if(aP.z>.5&&!has_(aP.z)){p=vec3(0.);return;}
-  float ph=iA.x*6.2831853,T=uTime+iD.w*37.,br=sin(T*1.7); vec3 lL=leg_(1.),lR=leg_(-1.);
-  float lo=min(-(.43*cos(lL.x)+.41*cos(lL.x-lL.y))-.075,-(.43*cos(lR.x)+.41*cos(lR.x-lR.y))-.075),y=mix(mix(-lo,.915,A),.55,S)+R*M*(1.-A)*.045*(.5+.5*cos(ph*2.)); y=mix(y,1.02,W);
+  float ph=iA.x*6.2831853,T=uTime+iD.w*37.,br=sin(T*1.7),ro=roll_(),y=mix(mix(mix(hips_(),.915,A),.55,S),1.02,W),turn=sin(ph)*mix(-.1,-.13,R)*M,twist=sin(ph)*mix(.2,.32,R)*M;
   if(b>7.5){p.y+=y-.915;return;}
   float lean=mix(mix(.03,.2,R)*M+A*.1-S*.06,.62,W);
-  if(b>4.5){vec3 l=k>0.?lL:lR; if(b>6.5){rx_(p,n,l.z);p.y-=.41;} if(b>5.5){rx_(p,n,l.y);p.y-=.43;} rz_(p,n,k*.025);rx_(p,n,-l.x);p.x+=k*.088;}
+  if(b>4.5){vec3 l=leg_(k); if(b>6.5){rx_(p,n,l.z);p.y-=.41;} if(b>5.5){rx_(p,n,l.y);p.y-=.43;} rz_(p,n,k*mix(mix(.012,-.035,M),.04,max(A,S))-ro);rx_(p,n,-l.x);p.x+=k*.088;}
   else{
-    if(b>2.5){float ph2=k>0.?step(.5,g)*step(g,1.5):0.,br2=k<0.?step(1.5,g):0.,s=sin(ph+(k>0.?3.14159265:0.)),sh=mix(s*.36,s*.72-.05,R)*M,el=mix(.16,mix(.28+max(0.,s)*.2,1.5,R),M),ou=mix(.075,.1,M);
+    if(b>2.5){float ph2=k>0.?step(.5,g)*step(g,1.5):0.,br2=k<0.?step(1.5,g):0.,s=sin(ph+(k>0.?3.14159265:0.)),la=sin(ph-.55+(k>0.?3.14159265:0.)),sh=mix(s*.4-.05,s*.66-.12,R)*M+.03*(1.-M),el=mix(.2,mix(.3+max(0.,la)*.34,1.5+la*.22,R),M),ou=mix(.06,mix(.075,.13,R),M),tw=mix(-.3,mix(-.22,-.5,R),M)*(1.-max(max(A,W),max(ph2,br2)));
       sh=mix(sh,.35,A);ou=mix(ou,.5,A);el=mix(el,.6,A);sh=mix(sh,.55,S);el=mix(el,.95,S);sh=mix(sh,1.02,W);el=mix(el,.3,W);ou=mix(ou,.12,W);sh=mix(sh,.62,ph2);el=mix(el,1.62,ph2);sh=mix(sh,.42,br2);el=mix(el,1.75,br2);
-      if(iB.y>1.5){sh=.86;el=.42;ou=.13;} float gs=step(2.5,g)*(.5+.5*sin(T*1.3))*max(0.,sin(T*2.1+k)); sh+=gs*.5; el+=gs*.9;
-      if(b>3.5){rz_(p,n,-k*.05);rx_(p,n,-el);p.y-=.275;} rz_(p,n,k*ou);rx_(p,n,-sh);p+=vec3(k*.176,.372,-.008);}
-    else if(b>1.5){ry_(p,n,iB.w-sin(ph)*.1*M+sin(T*.37)*.14*(1.-M));rx_(p,n,-lean*.8+(g>.5&&g<1.5?.42:0.)+S*.05);p+=vec3(0.,.47,-.01);}
-    if(b>.5){p.xz*=vec2(1.,1.+br*.012*(1.-M));ry_(p,n,sin(ph)*mix(.14,.24,R)*M);rx_(p,n,lean+br*.008);p.y+=.07;}
+      if(iB.y>1.5){sh=.86;el=.42;ou=.13;tw=0.;} float gs=step(2.5,g)*(.5+.5*sin(T*1.3))*max(0.,sin(T*2.1+k)); sh+=gs*.5; el+=gs*.9;
+      if(b>3.5){rz_(p,n,-k*.05);rx_(p,n,-el);p.y-=.275;} rz_(p,n,k*ou);ry_(p,n,k*tw);rx_(p,n,-sh);p+=vec3(k*.154,.372,-.008);}
+    else if(b>1.5){ry_(p,n,iB.w-(twist+turn)*.85+sin(T*.37)*.14*(1.-M));rx_(p,n,-lean*.8+(g>.5&&g<1.5?.42:0.)+S*.05);p+=vec3(0.,.452,-.006);}
+    if(b>.5){p.xz*=vec2(1.,1.+br*.012*(1.-M));rz_(p,n,-ro*.85);ry_(p,n,twist);rx_(p,n,lean+br*.008);p.y+=.07;}
   }
-  rz_(p,n,cos(ph)*.03*M*(1.-R));ry_(p,n,-sin(ph)*.09*M);p.y+=y;p.z-=.2*W;
+  rz_(p,n,ro);ry_(p,n,turn);p.x-=cos(ph)*.016*M*(1.-R);p.y+=y;p.z-=.2*W;
 }
 vec3 tone_(){float s=aP.y;float fl=iD.z;bool shorts=mod(floor(fl/8192.+.001),2.)>.5,tee=mod(floor(fl/16384.+.001),2.)>.5;
   return s<.5?un_(iC.w):s<1.5?un_(floor(iD.y)):s<2.5?un_(iC.x):s<3.5?un_(iC.y):s<4.5?un_(iC.z):s<5.5?un_(iD.x):s<6.5?(shorts?un_(iC.w):un_(iC.y)):s<7.5?(tee?un_(iC.w):un_(iC.x)*.94):s<8.5?vec3(.9):vec3(.018);}`;
@@ -99,7 +105,7 @@ const rnd = (seed) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>>
 const TOPS = ['#3f6b5a', '#2f4858', '#6d2f4a', '#4b2e83', '#7a7f82', '#23272b', '#c9c2b2', '#a4512f', '#2f6d9a', '#8a3230', '#e0d9c6', '#4a5a3a', '#b98a3a', '#56627a', '#93a5a0', '#d3a6a0'], BOTTOMS = ['#2f3f57', '#1f2428', '#3b3f42', '#6b5a41', '#4a5a70', '#25303d', '#7d7362', '#8d8f8c'], FEET = ['#e8e6df', '#2b2624', '#4a3a2c', '#8c8f90', '#b3452c', '#d9d5c7'], EXTRAS = ['#2f4858', '#8a3230', '#23272b', '#c98a2b', '#3f6b5a', '#5a4a78', '#a8a296', '#4a5560'], HAIRS = ['#17130f', '#2a1d15', '#4a2f1c', '#6e4a2a', '#9c7442', '#8b8a88', '#1a1716'];
 /** Clothes and build from a number, so a person never changes on the way. */
 export function wardrobe(tag, { bike, jog, rain, cold, seated, stand }) {
-  const r = rnd(tag * 7919 + 13), female = r() < 0.5, tone = Math.floor(r() ** 0.8 * SKINS.length), hair = of(r, tone > 2 ? HAIRS.slice(0, 2) : HAIRS), sport = bike || jog; let flags = 1; const on = (k) => { flags += bit(k); }; const top = of(r, TOPS), shorts = sport ? r() < 0.6 && !cold : r() < 0.18 && !cold && !rain, tee = !cold && !rain && r() < (sport ? 0.65 : 0.34), hat = r();
+  const r = rnd(tag * 7919 + 13), female = r() < 0.5, tone = Math.floor(r() ** 0.8 * SKINS.length), hair = of(r, tone > 3 ? HAIRS.slice(0, 2) : HAIRS), sport = bike || jog; let flags = 1; const on = (k) => { flags += bit(k); }; const top = of(r, TOPS), shorts = sport ? r() < 0.6 && !cold : r() < 0.18 && !cold && !rain, tee = !cold && !rain && r() < (sport ? 0.65 : 0.34), hat = r();
   if (bike) { on('helmet'); on(female ? 'long' : 'short'); } else { if (female && r() < 0.8) { on('long'); if (r() < 0.35 || jog) { flags -= bit('long'); on('short'); on('tail'); } } else on('short'); if (hat < 0.1) { on('cap'); } else if (hat < (cold || rain ? 0.32 : 0.14)) on('beanie'); }
   if (!tee && r() < 0.5) on('hood'); if (!sport && !tee && r() < (rain || cold ? 0.42 : 0.15)) on('coat'); const load = r(); if (!jog && !seated) { if (load < (bike ? 0.5 : 0.42)) on('pack'); else if (!bike && load < 0.56) on('bag'); } const brolly = rain && !sport && !seated && r() < 0.4; if (brolly) on('brolly'); const phone = !brolly && !sport && r() < (stand || seated ? 0.4 : 0.12); if (phone) on('phone'); if (shorts) flags += 8192; if (tee) flags += 16384;
   return { c: [pack(top), pack(of(r, BOTTOMS)), pack(of(r, FEET)), pack(SKINS[tone])], d: [pack(of(r, EXTRAS)), pack(hair), flags, r()], tall: (female ? 0.94 : 1.005) + (r() - 0.5) * 0.11, wide: (female ? 0.95 : 1.02) + (r() - 0.35) * 0.16, gesture: brolly ? 2 : phone ? 1 : 0 };

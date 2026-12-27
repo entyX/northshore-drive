@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { LAYER } from './rigid.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 /** [parent, x, y, z] of every joint: hips, chest, head, left upper and lower arm, right arm, left thigh, shin and foot, right leg. */
-export const BONES = [[-1, 0, 0, 0], [0, 0, 0.07, 0], [1, 0, 0.47, -0.01], [1, 0.176, 0.372, -0.008], [3, 0, -0.275, 0], [1, -0.176, 0.372, -0.008], [5, 0, -0.275, 0], [0, 0.088, 0, 0], [7, 0, -0.43, 0], [8, 0, -0.41, 0], [0, -0.088, 0, 0], [10, 0, -0.43, 0], [11, 0, -0.41, 0]];
+export const BONES = [[-1, 0, 0, 0], [0, 0, 0.07, 0], [1, 0, 0.452, -0.006], [1, 0.154, 0.372, -0.008], [3, 0, -0.275, 0], [1, -0.154, 0.372, -0.008], [5, 0, -0.275, 0], [0, 0.088, 0, 0], [7, 0, -0.43, 0], [8, 0, -0.41, 0], [0, -0.088, 0, 0], [10, 0, -0.43, 0], [11, 0, -0.41, 0]];
 export const STAND = 0.915, N = 28;
 // where each part of a pose is kept: hip position, turns of hips, chest and head, then flex, out, twist and elbow of each arm, flex, out, knee and foot of each leg
 const AT = { p: 0, hips: 3, chest: 6, head: 9, aL: 12, aR: 16, lL: 20, lR: 24 }, LEN = { p: 3, hips: 3, chest: 3, head: 3, aL: 4, aR: 4, lL: 4, lR: 4 };
@@ -19,22 +19,42 @@ export function turns(P, out = new Float32Array(52)) {
   const put = (i, x, y, z) => { _q.setFromEuler(_e.set(x, y, z)); out[i * 4] = _q.x; out[i * 4 + 1] = _q.y; out[i * 4 + 2] = _q.z; out[i * 4 + 3] = _q.w; };
   put(0, P[3], P[4], P[5]); put(1, P[6], P[7], P[8]); put(2, P[9], P[10], P[11]); for (const [k, a, b] of [[1, 12, 3], [-1, 16, 5]]) { put(b, -P[a], P[a + 2] * k, k * P[a + 1]); put(b + 1, -P[a + 3], 0, -k * 0.05); } for (const [k, a, b] of [[1, 20, 7], [-1, 24, 10]]) { put(b, -P[a], 0, k * P[a + 1]); put(b + 1, P[a + 2], 0, 0); put(b + 2, P[a + 3], 0, 0); } return out;
 }
+/** Metres covered in one whole cycle, two steps. Slow walking takes shorter steps, not slower ones. */
+export const stride = (M, R) => mix(1.3, 2.75, R) * Math.max(0.3, M);
+const THIGH = 0.43, SHIN = 0.41, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /**
- * Walking, running, jumping and sitting as a pose, the same gait for the player and, in walkers.js, for the crowd.
- * g: { phase, M walking 0..1, R running, A in the air, S seated, crouch, grade, reach, br breathing -1..1, t clock, low seat height }
+ * Where one ankle is in its cycle: u 0 is the heel touching down. While the foot is on the ground it moves back exactly as fast as the body
+ * moves on, rolling from heel to ball, so it never slides. Gives [ahead of the hip, above the ground, toes down].
+ */
+export function footAt(u, R, out = [0, 0, 0]) {
+  const D = mix(0.62, 0.3, R), S = mix(1.3, 2.75, R), front = mix(0.45, 0.32, R), T0 = mix(0.3, 0.05, R), T1 = mix(0.85, 1, R); let z, y, T;
+  const plant = (g, a) => { const s = Math.sin(a), c = Math.cos(a), h = a < 0 ? 0.05 : -0.13; z = (a < 0 ? g - 0.18 : g) + h * c + 0.075 * s; y = 0.075 * c - h * s; };
+  if (u < D) { const s = u / D; T = T1 * smooth(0.5, 1, s) - T0 * (1 - smooth(0, 0.16, s)); plant(front - S * u, T); }
+  else {
+    const w = (u - D) / (1 - D), m = -0.4 * S * (1 - D), w2 = w * w, w3 = w2 * w; plant(front - S * D, T1); const z1 = z, y1 = y; plant(front, -T0); const e = 3 * w2 - 2 * w3;
+    z = (1 - e) * z1 + e * z + (2 * w3 - 3 * w2 + w) * m; y = y1 + (y - y1) * e + mix(0.035, 0.3, R) * Math.sin(Math.PI * w ** 0.8); T = T1 * (1 - smooth(0, mix(0.55, 0.9, R), w)) - T0 * smooth(0.5, 1, w);
+  } out[0] = z; out[1] = y; out[2] = T; return out;
+}
+const _foot = [0, 0, 0];
+/**
+ * Walking, running, jumping and sitting as a pose, the same gait for the player and, in walkers.js, for the crowd. The feet are placed first and
+ * the hips and knees follow from them.
+ * g: { phase, M walking 0..1, R running, A in the air, S seated, crouch, grade, reach, br breathing -1..1, t clock, low seat height, rest: weight on the left leg -1..1 }
  */
 export function gait(P, g) {
-  const { M = 0, R = 0, A = 0, S = 0, crouch = 0, br = 0, t = 0 } = g, p = g.phase * Math.PI * 2, s0 = Math.sin(p); let low = 1e9; P.fill(0);
+  const { M = 0, R = 0, A = 0, S = 0, crouch = 0, br = 0, t = 0, rest = 0 } = g, p = g.phase * Math.PI * 2, s0 = Math.sin(p), c0 = Math.cos(p), wait = (1 - M) * (1 - A) * (1 - S) * (1 - Math.min(1, crouch * 3)) * rest; P.fill(0);
+  const c = crouch * (1 - S), H = mix(0.911, mix(0.888 + 0.017 * Math.cos(2 * p - 0.75), 0.835 + 0.035 * Math.cos(2 * p - 1.76), R), M) - c * 0.36; P[5] = -c0 * mix(0.045, 0.03, R) * M + wait * 0.045;
   for (const [k, o] of [[1, AT.lL], [-1, AT.lR]]) {
-    const q = p + (k > 0 ? 0 : Math.PI), swing = Math.sin(q), lift = Math.max(0, Math.cos(q)); let hip = mix(swing * 0.42 + 0.03, swing * 0.78 + 0.22, R) * M, knee = mix(0.08 + lift ** 1.4 * 0.95, 0.28 + lift ** 1.1 * 1.65, R) * M; hip += knee * 0.22;
-    hip = mix(hip, k > 0 ? 0.75 : 0.1, A); knee = mix(knee, k > 0 ? 1.15 : 0.6, A); const c = crouch * (1 - S); hip += c * 0.9; knee += c * 1.7; hip = mix(hip, 1.45, S); knee = mix(knee, 1.35, S);
-    P[o] = hip; P[o + 1] = 0.025; P[o + 2] = knee; P[o + 3] = mix(clamp((hip - knee) * 0.85 - Math.max(0, -swing) * 0.35 * M * (1 - lift), -0.6, 0.7), 0.35, A) * (1 - S); low = Math.min(low, -(0.43 * Math.cos(hip) + 0.41 * Math.cos(hip - knee)) - 0.075);
+    const u = (((g.phase - (k > 0 ? 0.25 : 0.75)) % 1) + 1) % 1, idle = Math.max(0, -k * wait), f = footAt(u, R, _foot), z = f[0] * M + idle * 0.07 + (k > 0 ? 0.015 : -0.015) * (1 - M) - c * 0.02, T = f[2] * M, y = mix(0.075, f[1], M) - H - k * 0.088 * P[5], d = Math.min(0.8385, Math.max(0.3, Math.hypot(z, y)));
+    let knee = Math.PI - Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN), -1, 1)), hip = Math.atan2(z, -y) + Math.acos(clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1)), foot = clamp(T + hip - knee, -0.65, 0.75);
+    hip = mix(mix(hip, k > 0 ? 0.75 : 0.1, A), 1.45, S); knee = mix(mix(knee, k > 0 ? 1.15 : 0.6, A), 1.35, S); foot = mix(foot, 0.35, A) * (1 - S);
+    P[o] = hip; P[o + 1] = mix(0.012, -0.035, M) * (1 - A) * (1 - S) + 0.04 * (A + S) - k * P[5]; P[o + 2] = knee; P[o + 3] = foot;
   }
-  P[1] = mix(mix(-low, STAND, A), g.low ?? 0.42, S) + R * M * (1 - A) * 0.045 * (0.5 + 0.5 * Math.cos(p * 2)); P[4] = s0 * -0.09 * M; P[5] = Math.cos(p) * 0.03 * M * (1 - R);
-  const lean = mix(0.03, 0.2, R) * M + crouch * 0.5 + A * 0.1 - S * 0.18 + clamp(g.grade || 0, -0.4, 0.4) * 0.35 * M; P[6] = lean + br * 0.008; P[7] = s0 * mix(0.14, 0.24, R) * M; P[9] = -lean * 0.8 + br * 0.006; P[10] = -s0 * 0.1 * M + Math.sin(t * 0.37) * 0.16 * (1 - M);
+  P[0] = -c0 * 0.016 * M * (1 - R) + wait * 0.03; P[1] = mix(mix(H, STAND, A), g.low ?? 0.42, S); P[4] = s0 * mix(-0.1, -0.13, R) * M;
+  const lean = mix(0.03, 0.2, R) * M + c * 0.65 + A * 0.1 - S * 0.18 + clamp(g.grade || 0, -0.4, 0.4) * 0.35 * M, twist = s0 * mix(0.2, 0.32, R) * M; P[6] = lean + br * 0.008 + Math.cos(2 * p) * 0.012 * M; P[7] = twist; P[8] = -P[5] * 0.85; P[9] = -lean * 0.8 + br * 0.006 - Math.cos(2 * p) * 0.01 * M; P[10] = -(twist + P[4]) * 0.85 + Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1) * 0.3 * (1 - M); P[11] = -(P[5] + P[8]) * 0.8;
   for (const [k, o] of [[1, AT.aL], [-1, AT.aR]]) {
-    const s = k > 0 ? -s0 : s0; let sh = mix(s * 0.36, s * 0.72 - 0.05, R) * M, el = mix(0.16, mix(0.28 + Math.max(0, s) * 0.2, 1.5, R), M), out = mix(0.075, 0.1, M); sh = mix(sh, 0.35, A); out = mix(out, 0.5, A); el = mix(el, 0.6, A); sh = mix(sh, 0.75, S); el = mix(el, 0.75, S);
-    if (g.reach && k > 0) { sh = mix(sh, 0.95, g.reach); el = mix(el, 0.35, g.reach); } P[o] = sh; P[o + 1] = out + br * 0.006; P[o + 3] = el;
+    const s = k > 0 ? -s0 : s0, late = k > 0 ? -Math.sin(p - 0.55) : Math.sin(p - 0.55), sway = Math.sin(t * 0.9 + k) * (1 - M); let sh = mix(s * 0.4 - 0.05, s * 0.66 - 0.12, R) * M + (0.03 + sway * 0.015) * (1 - M), el = mix(0.2 + sway * 0.025, mix(0.3 + Math.max(0, late) * 0.34, 1.5 + late * 0.22, R), M), out = mix(0.06, mix(0.075, 0.13, R), M), turn = mix(-0.3, mix(-0.22, -0.5, R), M);
+    sh = mix(sh, 0.35, A); out = mix(out, 0.5, A); el = mix(el, 0.6, A); turn *= 1 - A; sh = mix(sh, 0.75, S); el = mix(el, 0.75, S); if (g.reach && k > 0) { sh = mix(sh, 0.95, g.reach); el = mix(el, 0.35, g.reach); turn *= 1 - g.reach; } P[o] = sh; P[o + 1] = out + br * 0.006; P[o + 2] = turn; P[o + 3] = el;
   } return P;
 }
 /** World place and turn of every joint. root: { x, y, z, h }; hip: where the hips are above it. */

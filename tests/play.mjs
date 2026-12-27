@@ -10,7 +10,7 @@ const where = async () => { await p.waitForTimeout(5300); return p.evaluate(() =
 await p.goto(url); await ready();
 
 // on foot
-await p.click('#mode button:nth-child(2)'); await p.click('[data-page=you]'); await p.click('#outfits button:nth-child(2)'); await p.click('[data-page=play]'); await p.click('#starts button:nth-child(1)'); await p.click('#go'); ok(await p.isHidden('#dash') && /run/.test(await text('#hints')), 'starts on foot with walking keys shown');
+await p.click('#mode button:nth-child(2)'); await p.click('[data-page=you]'); await p.click('#y-parts button:nth-child(2)'); await p.click('[data-page=play]'); await p.click('#starts button:nth-child(1)'); await p.click('#go'); ok(await p.isHidden('#dash') && /run/.test(await text('#hints')), 'starts on foot with walking keys shown');
 const a0 = await where(); ok(a0 && !a0.driving && !a0.car, 'a new game has no car'); await p.keyboard.down('Shift'); await hold('w', 2000); await p.keyboard.up('Shift'); await p.keyboard.press('Space'); await shot('foot'); const a1 = await where(), gone = Math.hypot(a1.x - a0.x, a1.z - a0.z); ok(gone > 3 && gone < 16, `runs with W and Shift (${gone.toFixed(1)} m)`); await p.keyboard.press('c'); ok(/First person/.test(await text('#toast')), 'C changes the walking camera'); await p.keyboard.press('c');
 
 // garage and a free car
