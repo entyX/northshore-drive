@@ -149,6 +149,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/weather.js`, `src/winter.js`, `src/lit.js` snow, blizzards, lights and decorations
 - `src/career.js`, `src/campaign.js` campaign rules, and jobs in the world
 - `src/work/` the work of each job: rules for each kind of station, what every job is made of (`kits.js`), and the 3D bench that shows it
+- `src/inside/` the inside of buildings: floor plans (`plans.js`), what is behind each door and when it is open (`visit.js`), furniture and food (`props.js`), and being there (`inside.js`)
 - `src/life-sim/` the campaign's clock and light, needs, what restaurants serve, and interviews: questions (`questions.js`), scoring and hiring rules (`resume.js`), one round (`interview.js`), and turning up for it in the world (`hiring.js`)
 - `src/punch.js`, `src/rig.js`, `src/falls.js` punches and kicks, the jointed body, tumbling and getting up
 - `src/rigid.js`, `src/impact.js` the Jolt physics world round the player and what crashes do; `src/crumple.js`, `src/bits.js` bent bodywork, broken pieces (three-pinata)
@@ -159,7 +160,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/net.js`, `src/friends.js` playing with friends
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
 
-`node tests/play.mjs <address>` plays Freeplay and Driving, and `node tests/campaign-play.mjs` plays the campaign and `node tests/work-play.mjs` every kind of job in Chrome while `npm run dev` is running.
+`node tests/play.mjs <address>` plays Freeplay and Driving, `node tests/campaign-play.mjs` plays the campaign `node tests/inside-play.mjs <address> <folder>` the inside of buildings, and `node tests/work-play.mjs` every kind of job in Chrome while `npm run dev` is running.
 
 ## Credits
 

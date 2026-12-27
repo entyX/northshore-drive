@@ -106,7 +106,7 @@ export function wardrobe(tag, { bike, jog, rain, cold, seated, stand }) {
 }
 
 /** Draws the people that need their own joints, in the same clothes as the crowd. */
-class Puppets {
+export class Puppets {
   constructor(scene, max = 28) {
     this.data = new Float32Array(39 * 4 * max); const t = (this.tex = new THREE.DataTexture(this.data, 39, max, THREE.RGBAFormat, THREE.FloatType)), g = personShape(0, false), m = (this.mesh = new THREE.InstancedMesh(g, skin(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), true, t), max)); m.customDepthMaterial = skin(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false, t); m.castShadow = true; m.frustumCulled = false; m.count = 0; this.max = max; m.a = ['iA', 'iB', 'iC', 'iD'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); scene.add(m); this.n = 0; this.M = new THREE.Matrix4();
   }

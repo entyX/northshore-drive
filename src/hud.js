@@ -8,6 +8,7 @@ const KEYS = {
   bike: [['W', 'pedal'], ['S', 'brake'], ['A D', 'steer'], ['Shift', 'sprint'], ['Space', 'hop'], ['F', 'get off'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']], bikepad: [['RT', 'pedal'], ['LT', 'brake'], ['B', 'sprint'], ['A', 'hop'], ['X', 'get off'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
   foot: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'open a car'], ['P', 'punch'], ['K', 'kick'], ['N', 'address'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']],
   camp: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use, get in'], ['P', 'punch'], ['K', 'kick'], ['J', 'work and places'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']],
+  inside: [['W A S D', 'walk'], ['E', 'use, sit, talk'], ['F', 'stand up'], ['J', 'work and places'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']], insidepad: [['L', 'walk'], ['X', 'use, sit, talk'], ['LB', 'work and places'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
   camppad: [['L', 'walk'], ['B', 'run'], ['A', 'jump'], ['X', 'use, get in'], ['RT', 'punch'], ['RB', 'kick'], ['LB', 'work and places'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
   footpad: [['L', 'walk'], ['B', 'run'], ['A', 'jump'], ['X', 'open a car'], ['RT', 'punch'], ['RB', 'kick'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
   carpad: [['RT', 'go'], ['LT', 'brake'], ['A', 'handbrake'], ['X', 'get out'], ['B', 'back to road'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
@@ -18,7 +19,7 @@ export const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classL
 export const quiet = () => { clearTimeout(toast.t); $('#toast').classList.remove('on'); };
 
 export class Hud {
-  constructor(g) { this.g = g; this.t = 0; this.names = new Labels(g, $('#labels')); this.mg = $('#mini canvas').getContext('2d'); this.street = ''; this.keys = ''; }
+  constructor(g) { this.g = g; this.t = 0; this.names = new Labels(g, $('#labels')); this.mg = $('#mini canvas').getContext('2d'); this.street = ''; this.keys = null; }
   prompt(p) { const e = $('#prompt'), k = p ? p.key + p.text + (p.sub || '') : ''; if (k !== this.shown) { this.shown = k; e.hidden = !p; if (p) { e.querySelector('kbd').textContent = p.key; e.querySelector('em').textContent = p.text; e.querySelector('i').textContent = p.sub || ''; } } $('#hold u').style.transform = `scaleX(${p?.hold || 0})`; }
   drift(d) { const e = $('#drift'); if (!d) { if (!e.hidden) e.hidden = true; return; } e.hidden = false; e.querySelector('b').textContent = Math.round(d.points).toLocaleString('en-US'); e.querySelector('i').textContent = `x${d.mult}`; }
   hints(kind) { if (kind === this.keys) return; this.keys = kind; const u = $('#hints'); u.hidden = !kind; if (kind) u.replaceChildren(...kind.split(' ').flatMap((k) => (k === 'campcar' ? KEYS.car.map((q) => (q[0] === 'N' ? ['J', 'work and places'] : q)) : KEYS[k])).map(([k, t]) => { const l = document.createElement('li'), d = document.createElement('div'), s = document.createElement('span'); for (const q of k.split(' ')) { const b = document.createElement('kbd'); b.textContent = q; d.append(b); } s.textContent = t; l.append(d, s); return l; })); }

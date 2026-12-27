@@ -1,6 +1,8 @@
 /** What every place to eat serves. The places are real; the dishes are plain ones made up for the game. `fill` is out of 100, `cost` is in dollars, `wake` is energy. Runs in Node. */
 const D = (name, fill, cost, wake = 0) => ({ name, fill, cost, wake }), SODA = D('Soda', 5, 2.5, 2), WATER = D('Water', 2, 1.5), TEA = D('Hot tea', 3, 3, 4), COFFEE = D('Coffee', 3, 3.25, 12);
 const MENUS = {
+  vend: ['Snacks', [D('Chips', 10, 2), D('Trail mix', 16, 2.75), D('Chocolate bar', 10, 2, 2), D('Peanut butter crackers', 14, 2.25), SODA, WATER]],
+  home: ['Your own kitchen', [D('Scrambled eggs on toast', 40, 2.5), D('Spaghetti with tomato sauce', 55, 3.5), D('Rice and vegetables', 50, 3), D('Grilled cheese sandwich', 35, 2), D('Coffee', 3, 0.5, 12), D('Glass of water', 2, 0)]],
   burger: ['Burgers', [D('Cheeseburger', 40, 6.5), D('Double burger', 55, 9), D('Chicken sandwich', 45, 7.5), D('Fries', 20, 3.5), D('Milkshake', 20, 5.5, 3), SODA]],
   chicken: ['Chicken', [D('Chicken sandwich', 45, 7.5), D('Fried chicken, two pieces', 50, 8.5), D('Chicken strips', 38, 7), D('Biscuit', 15, 2), D('Coleslaw', 10, 2.5), SODA]],
   taco: ['Tacos and burritos', [D('Two tacos', 35, 6), D('Burrito', 55, 10.5), D('Quesadilla', 40, 8), D('Chips and salsa', 18, 4), SODA]],
@@ -26,6 +28,7 @@ const MENUS = {
 };
 /** First match wins, so the plain words come after the names that would confuse them. */
 const RULES = [
+  ['vend', /^vending machine$/i], ['home', /^your kitchen$/i],
   ['pantry', /student pantry/i], ['coffee', /starbucks/i], ['store', /market|grocery|safeway|qfc|fred meyer|h mart|costco|trader joe|7-eleven|food mart|extramile|speedy|walmart|target/i],
   ['grill', /wine|cuban|rainbrew/i],
   ['pizza', /pizz|domino|papa j|papa m|garlic jim|pagliacci|\bMOD\b/i], ['teriyaki', /teri?ya+ki/i], ['pho', /\bpho\b|banh|b[áa]nh/i], ['tea', /boba|sharetea|tealogy|happy lemon/i],

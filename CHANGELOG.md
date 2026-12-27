@@ -2,6 +2,14 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.6 – Open Doors (26 December 2026)
+
+- **Go inside:** walk up to any shop, restaurant, office, school or campus building and step in. Every place has its own room, with people working, eating, reading and queueing, and the real street outside the window.
+- **Opening hours:** doors lock from the outside when a place closes and open again in the morning. If you are already in, you can stay. Homes are locked for now.
+- **Eat at a table:** order at the counter, wait for your food, carry it to a seat and eat. In diners and bars you sit down first and somebody brings it.
+- **Jobs are indoors:** ask at the counter with the $ sign. Interviews and shifts happen there too.
+- **Sleep in real beds:** couches on campus, nap pods in CC2, a room of your own at nine hotels, and your apartment, with a shower, a wardrobe and a kitchen where cooking is cheap.
+
 ## 2.5 – Fresh Start (26 December 2026)
 
 - **Everyone starts over:** progress from before this version is erased, in every mode. Your settings stay.

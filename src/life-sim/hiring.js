@@ -42,7 +42,7 @@ export class Hiring {
   /** Walking out. The attempt was written down as a no when it began. */
   walkOut() { const a = this.at; this.at = null; this.camp.save.write(); this.camp.toast(a.practice ? 'Practice over' : `You walked out. ${a.j.place} will not see you again before ${dateText(this.r.tries[seat(a.j)].until)}`); }
   tell(j, res, out) {
-    const t = this.r.tries[seat(j)], L = LEVELS[levelOf(j)], more = raiseOf(this.r, j) - 1, said = { hired: `You got the job${more ? `, and they start you at ${Math.round(more * 100)}% more pay` : ''}. Press E at the door to begin.`, next: `You are through. Round ${t?.round} of ${L.rounds} is ${when(t?.at)}.`, near: `So close. They will see you once more ${t?.at ? when(t.at) : 'tomorrow'}.`, no: `They said no. You can try again from ${dateText(t?.until || 0)}.`, wait: `Thank you for coming in. They will call you after ${when(t?.answer?.ready || 0)}.` }[out];
+    const t = this.r.tries[seat(j)], L = LEVELS[levelOf(j)], more = raiseOf(this.r, j) - 1, said = { hired: `You got the job${more ? `, and they start you at ${Math.round(more * 100)}% more pay` : ''}. Ask at the same counter to start a shift.`, next: `You are through. Round ${t?.round} of ${L.rounds} is ${when(t?.at)}.`, near: `So close. They will see you once more ${t?.at ? when(t.at) : 'tomorrow'}.`, no: `They said no. You can try again from ${dateText(t?.until || 0)}.`, wait: `Thank you for coming in. They will call you after ${when(t?.answer?.ready || 0)}.` }[out];
     if (out === 'hired' || out === 'next') this.camp.chime(true); this.show({ j, said, good: out === 'hired' || out === 'next', ...(out === 'wait' ? {} : { res, parts: res.parts }) });
   }
   show({ j, title = '', said, good, res, parts = [] }) {
