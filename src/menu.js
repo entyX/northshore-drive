@@ -1,11 +1,15 @@
 /** The start screen: place, mode, appearance, conditions, graphics and saved games. */
 import { TIMES } from './materials.js';
 import { OUTFITS, SKINS, HAIRS } from './character.js';
-import { MODES } from './save.js';
+import { KINDS, MODES, MOST_FILES } from './save.js';
+import { dollars, worked } from './career.js';
+import { dateText } from './life-sim/clock.js';
+import { newCode, readCode } from './net.js';
 import { SNOWFALL } from './weather.js';
 import { S, keep, QUALITY, LOOKS, STARTS, HELPS } from './settings.js';
 const $ = (s) => document.querySelector(s);
-const NOTES = { freeplay: 'Go anywhere, drive anything you can find. No police.', driving: 'Traffic laws count and Bothell Police patrol. Its own save.', campaign: 'Start with nothing at Cascadia College. Work, eat, sleep, buy a car, rent a home. The clock sets the light.' };
+const NOTES = { freeplay: 'Go anywhere, drive anything you can find. No police.', driving: 'Traffic laws count and Bothell Police patrol. Its own save.', campaign: 'Start with nothing at Cascadia College. Find work, eat, sleep, buy a car, rent a home.' };
+const KINDNOTE = { solo: 'Yours alone. Nobody else can join.', multi: 'You and up to seven friends in the same city, with one code that never changes. Everyone keeps their own money and jobs.' }, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 
 function radios(id, items, get, set) {
   const el = $(id), sync = () => { for (const b of el.children) b.setAttribute('aria-checked', String(b._v === get())); };
@@ -13,10 +17,12 @@ function radios(id, items, get, set) {
 }
 /** act: { start, mode, dress, time, quality, look, go, garage, address, volume, loaded } */
 export class Menu {
-  constructor(save, act) { this.save = save; this.act = act; this.build(); $('#go').onclick = act.go; $('#togarage').onclick = act.garage; $('#toaddress').onclick = act.address; for (const b of ['#go', '#togarage', '#toaddress']) $(b).disabled = false; this.files(); }
+  constructor(save, act) { this.save = save; this.act = act; for (const b of $('#pages').children) b.onclick = () => this.page(b.dataset.page); this.kind = 'solo'; this.fileForm(); this.build(); $('#go').onclick = act.go; $('#togarage').onclick = act.garage; $('#toaddress').onclick = act.address; for (const b of ['#go', '#togarage', '#toaddress']) $(b).disabled = false; this.files(); }
+  /** Shows one page of the menu. */
+  page(name) { this.at = name; for (const b of $('#pages').children) { const on = b.dataset.page === name; b.setAttribute('aria-selected', String(on)); $(`#p-${b.dataset.page}`).hidden = !on; } this.act.page?.(name); }
   build() {
-    const { save, act } = this, camp = save.mode === 'campaign', L = save.slot.look, last = save.slot.last, starts = [...(last ? [['last', `<b>Where you left off</b><small>${last.driving ? 'In your car' : 'On foot'}</small>`]] : []), ...(camp ? (last ? [] : [['college', '<b>Cascadia College</b><small>On foot, with nothing in your pocket</small>']]) : STARTS.map((s, i) => [i, `<b>${s.name}</b><small>${s.note}</small>`]))], dress = (k) => (v) => { L[k] = v; save.write(); act.dress(L); };
-    if (this.start === undefined || (this.start === 'last' && !last)) this.start = last ? 'last' : camp ? 'college' : S.start; if (!camp && this.start === 'college') this.start = S.start; this.again(camp && last); $('#toaddress').hidden = camp; $('#modenote').textContent = NOTES[save.mode];
+    const { save, act } = this, camp = save.mode === 'campaign', L = save.slot.look, last = save.slot.last, starts = [...(last ? [['last', `<b>Where you left off</b><small>${last.driving ? 'In your car' : 'On foot'}</small>`]] : []), ...(camp ? [] : STARTS.map((s, i) => [i, `<b>${s.name}</b><small>${s.note}</small>`]))], dress = (k) => (v) => { L[k] = v; save.write(); act.dress(L); }; $('#startbox').hidden = camp; $('#campfiles').hidden = !camp; this.files_();
+    if (this.start === undefined || (this.start === 'last' && !last)) this.start = last ? 'last' : camp ? 'college' : S.start; if (!camp && this.start === 'college') this.start = S.start; $('#toaddress').hidden = camp; $('#modenote').textContent = NOTES[save.mode];
     this.syncs = [radios('#starts', starts, () => this.start, (v) => { this.start = v; if (v !== 'last' && !camp) S.start = v; act.start(v); }), radios('#mode', Object.entries(MODES), () => save.mode, (v) => { if (v === save.mode) return; save.mode = v; this.start = undefined; act.mode(v); this.build(); }), radios('#outfits', OUTFITS.map((o, i) => [i, o.name]), () => L.outfit, dress('outfit')), radios('#skins', SKINS.map((c, i) => [i, '', c, `Skin tone ${i + 1}`]), () => L.skin, dress('skin')), radios('#hairs', HAIRS.map((h, i) => [i, h]), () => L.hair, dress('hair')), radios('#time', camp ? [['day', 'Dry'], ['rain', 'Seattle drizzle']] : Object.entries(TIMES).map(([k, t]) => [k, t.label]), () => (camp && S.time !== 'rain' ? 'day' : S.time), (v) => { S.time = v; act.time(); }), radios('#quality', Object.entries(QUALITY).map(([k, t]) => [k, t.label]), () => S.quality, (v) => { S.quality = v; act.quality(); }), radios('#look', Object.entries(LOOKS), () => S.look, (v) => { S.look = v; act.time(); })];
     const T = [['snow', 'Snowfall', SNOWFALL], ['lights', 'Winter lights'], ['shadows', 'Shadows'], ['trees', 'Trees'], ['detail', 'Surface detail'], ['view', 'View distance', 0.4, 1.6], ['scale', 'Resolution', 0.5, 1.5], ['auto', 'Hold 50+ fps'], ['traffic', 'Traffic', 0, 2], ['people', 'People', 0, 1.5], ['labels', 'Place names'], ['hints', 'Key hints'], ['mouse', 'Mouse speed', 0.3, 2.5], ['fps', 'Show fps'], ['sound', 'Sound', 0, 1]];
     const rows = (id, list, done) => $(id).replaceChildren(...list.map(([k, t, a, b]) => {
@@ -25,8 +31,21 @@ export class Menu {
     }));
     rows('#tune', T, (k) => (k === 'sound' ? act.volume() : act.quality())); rows('#aids', [['help', 'Steering help', HELPS], ['abs', 'Anti-lock brakes'], ['tc', 'Traction control'], ['esc', 'Stability control'], ['manual', 'Manual gears (Q, E)'], ['smooth', 'Smooth keyboard']], act.aids);
   }
-  /** Beginning the campaign again wipes its save, so it takes a second press. */
-  again(on) { const b = $('#again'); b.hidden = !on; b.textContent = 'Start the campaign over'; b.onclick = () => { if (!b._sure) { b._sure = true; b.textContent = 'Press again to erase this campaign'; b.onblur = () => { b._sure = false; b.textContent = 'Start the campaign over'; }; return; } b._sure = false; this.start = undefined; this.act.again(); this.start = undefined; this.build(); }; }
+  /** The campaign's save files as road signs: the tab on top says who can play, or gives the code friends join with. */
+  files_() {
+    const { save, act } = this, open = save.file; $('#newfile').hidden = true; $('#files').hidden = $('#fileacts').hidden = false; $('#files').replaceChildren(...save.files.map((f) => {
+      const b = el('button', `file ${f.kind}`), c = f.slot.career, tab = el('i', '', f.kind === 'multi' ? `${KINDS.multi}, code ${f.code}` : KINDS.solo), n = worked(c); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(f === open)); b.append(tab, el('b', '', f.name), el('span', '', f.slot.last ? `${dateText(f.slot.life.minute)}. ${dollars(c.cash)}, ${n} ${n === 1 ? 'job' : 'jobs'} done${f.slot.owned.length ? `, ${f.slot.owned.length} ${f.slot.owned.length === 1 ? 'car' : 'cars'}` : ''}` : 'Not started yet')); b.onclick = () => { if (f === save.file) return; save.open(f.id); this.start = undefined; act.file(); this.build(); }; return b;
+    })); $('#f-new').disabled = save.files.length >= MOST_FILES; this.sure(false);
+  }
+  /** Erasing takes a second press. */
+  sure(on) { const b = $('#f-erase'); b._sure = on; b.textContent = on ? 'Erase it for good' : 'Erase'; b.classList.toggle('danger', on); }
+  fileForm() {
+    const form = $('#newfile'), kind = radios('#n-kind', Object.entries(KINDS), () => this.kind, (v) => { this.kind = v; show(); }), show = () => { $('#n-note').textContent = KINDNOTE[this.kind]; $('#n-codebox').hidden = this.kind !== 'multi'; }, close = () => this.files_(); $('#n-cancel').onclick = close;
+    $('#f-new').onclick = () => { this.renaming = false; $('#n-kind').hidden = $('#n-note').hidden = false; $('#n-name').value = ''; $('#n-code').value = ''; form.querySelector('.main').textContent = 'Create'; kind(); show(); form.hidden = false; $('#files').hidden = $('#fileacts').hidden = true; $('#n-name').focus(); };
+    $('#f-rename').onclick = () => { this.renaming = true; $('#n-kind').hidden = $('#n-note').hidden = $('#n-codebox').hidden = true; $('#n-name').value = this.save.file.name; form.querySelector('.main').textContent = 'Rename'; form.hidden = false; $('#files').hidden = $('#fileacts').hidden = true; $('#n-name').select(); };
+    $('#f-erase').onclick = () => { if (!$('#f-erase')._sure) return this.sure(true); this.save.remove(this.save.data.file); if (!this.save.files.length) this.save.mode = 'campaign'; this.start = undefined; this.act.file(); this.build(); }; $('#f-erase').onblur = () => this.sure(false);
+    form.onsubmit = (e) => { e.preventDefault(); const name = $('#n-name').value; if (this.renaming) { this.save.rename(this.save.data.file, name); return close(); } let code = ''; if (this.kind === 'multi') { const typed = $('#n-code').value.trim(); code = typed ? readCode(typed) : newCode(); if (!code) return this.act.say('That code does not look right. It has 6 letters and numbers'); } this.save.add({ name, kind: this.kind, code, look: { ...this.save.slot.look } }); this.start = undefined; this.act.file(); this.build(); };
+  }
   sync() { this.syncs.forEach((f) => f()); }
   label(t) { $('#go').textContent = t; }
   files() {
@@ -34,8 +53,8 @@ export class Menu {
     const ask = $('#replace'), done = () => { ask.hidden = true; $('#import').focus(); }; $('#replace-no').onclick = done;
     $('#importfile').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; ask.hidden = true; if (!f) return; let text, d; try { if (f.size > 1e6) throw new Error('That file is too large to be a save'); text = await f.text(); d = this.save.read(text); } catch (x) { this.act.say(x.message); return; }
-      const sum = (q) => { const l = Object.values(q.slots), n = l.reduce((a, s) => a + s.owned.length, 0), m = l.reduce((a, s) => a + s.driven + s.walked, 0) / 1609.3; return `${n} kept ${n === 1 ? 'car' : 'cars'} and ${m.toFixed(1)} mi`; };
-      $('#replace-text').textContent = `Replace your progress in every mode? You have ${sum(this.save.data)}. The file has ${sum(d)}.`; ask.hidden = false; $('#replace-no').focus();
+      const sum = (q) => { const l = [...Object.values(q.slots), ...q.files.map((f) => f.slot)], n = l.reduce((a, s) => a + s.owned.length, 0), m = l.reduce((a, s) => a + s.driven + s.walked, 0) / 1609.3; return `${n} kept ${n === 1 ? 'car' : 'cars'} and ${m.toFixed(1)} mi`; };
+      $('#replace-text').textContent = `Replace your progress in every mode and save file? You have ${sum(this.save.data)}. The file has ${sum(d)}.`; ask.hidden = false; $('#replace-no').focus();
       $('#replace-yes').onclick = () => { done(); this.start = undefined; try { this.save.import(text, () => this.act.loaded()); this.act.say('Save loaded'); } catch (x) { console.warn('import', x); this.act.say('That save could not be started, so your own was kept'); } this.start = undefined; this.build(); };
     };
   }

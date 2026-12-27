@@ -1,19 +1,19 @@
 // Things that must never go wrong: bricked saves, frozen players, cars inside cars, unfair teleports.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Save, upgrade, KEY, newSlot } from '../src/save.js';
+import { Save, upgrade, KEY, VERSION, newSlot } from '../src/save.js';
 import { Walker } from '../src/walker.js';
 import { arriveOnFoot, arriveByCar, standable, resume } from '../src/arrive.js';
 import { w, roads, all, store, inside, random, game } from './city.mjs';
-const G = game(), g = G.ground, file = (o) => JSON.stringify({ game: 'Northshore Drive', version: 2, slots: {}, ...o });
+const G = game(), g = G.ground, file = (o) => JSON.stringify({ game: 'Northshore Drive', version: VERSION, slots: {}, ...o });
 
 test('M1: names every object has are not game modes', () => {
   for (const mode of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 7, null, {}]) { const s = store(), a = new Save(s); a.import(file({ mode })); assert.equal(a.mode, 'freeplay'); assert.ok(a.slot.look); a.mode = mode; assert.equal(a.mode, 'freeplay'); assert.ok(new Save(s).slot.look); }
-  const s = new Save(store({ [KEY]: '{"version":2,"mode":"toString","slots":{}}' })); assert.ok(s.slot, 'an already broken save heals');
+  const s = new Save(store({ [KEY]: `{"version":${VERSION},"mode":"toString","slots":{}}` })); assert.ok(s.slot, 'an already broken save heals');
 });
 test('M1: any nonsense inside a save still gives a playable slot', () => {
   const bad = [null, 5, 'x', [], {}, { last: 5 }, { last: { x: 1e300, y: 0, z: 1e300, h: 0 } }, { paint: 'red', owned: 'all', taken: { length: 9 }, look: null }, { look: { outfit: 31, skin: -1, hair: 1.5 } }, { car: 'constructor', owned: ['__proto__', 'toString'] }, { walked: 'far', driven: -5 }];
-  for (const freeplay of bad) for (const slots of [{ freeplay }, freeplay]) { const d = upgrade({ version: 2, slots }).slots.freeplay; for (const k of Object.keys(newSlot())) assert.ok(k in d, k); assert.ok(d.look.outfit < 4 && d.look.skin < 5 && d.look.hair < 3, JSON.stringify(d.look)); if (d.last) assert.ok(Math.abs(d.last.x) < 1e6); }
+  for (const freeplay of bad) for (const slots of [{ freeplay }, freeplay]) { const d = upgrade({ version: VERSION, slots }).slots.freeplay; for (const k of Object.keys(newSlot())) assert.ok(k in d, k); assert.ok(d.look.outfit < 4 && d.look.skin < 5 && d.look.hair < 3, JSON.stringify(d.look)); if (d.last) assert.ok(Math.abs(d.last.x) < 1e6); }
 });
 test('M1: when a new save cannot be used the old one stays, in memory and on disk', () => {
   const s = store(), a = new Save(s); a.slot.owned.push('osprey'); a.write(); const before = s.o[KEY]; let calls = 0;
@@ -22,7 +22,7 @@ test('M1: when a new save cannot be used the old one stays, in memory and on dis
 test('M1: a stored save the game cannot start from is set aside for a fresh one', () => {
   const s = store(), a = new Save(s); a.slot.owned.push('osprey'); a.write(); const old = s.o[KEY]; a.abandon(); assert.equal(s.o[`${KEY}.unreadable`], old); assert.deepEqual(a.slot, newSlot()); assert.deepEqual(new Save(s).slot, newSlot());
 });
-test('only Northshore Drive files can be imported', () => { const a = new Save(store()); for (const t of ['{"version":2,"mode":"freeplay","slots":{}}', '{"game":"Other","version":2,"slots":{}}', '{"game":"Northshore Drive","version":2}', '{"game":"Northshore Drive","version":2,"slots":[]}', '[]', 'null', '']) assert.throws(() => a.read(t), undefined, t); assert.ok(a.read(a.export())); });
+test('only Northshore Drive files can be imported', () => { const a = new Save(store()); for (const t of [`{"version":${VERSION},"mode":"freeplay","slots":{}}`, `{"game":"Other","version":${VERSION},"slots":{}}`, `{"game":"Northshore Drive","version":${VERSION}}`, `{"game":"Northshore Drive","version":${VERSION},"slots":[]}`, '[]', 'null', '']) assert.throws(() => a.read(t), undefined, t); assert.ok(a.read(a.export())); });
 
 test('M2: a car can be placed from any road, and stays on the freeway when already there', () => {
   let freeway = 0; w.edges.forEach((e, i) => {

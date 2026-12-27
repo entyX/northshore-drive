@@ -9,13 +9,15 @@ export class Chase {
   /** g: { game, w, ground, roads, traffic, scene, sound, events, toast, night, view, release } ; release() puts an arrested player back on foot, takes stolen cars away and says whether there were any. */
   constructor(g) {
     Object.assign(this, g); const { w: world, roads, ground, events, traffic } = g; this.law = new Law({ world, roads, ground, events }); this.police = new Police({ world, roads, ground, law: this.law, events, traffic }); this.officers = g.people ? new Officers({ ground, people: g.people, law: this.law, police: this.police, on: { tackle: g.tackle, radio: (t) => this.sign(t, 'Bothell Police', 4) } }) : null; this.view3d = new PatrolView(g.scene); this.siren = new Siren(g.sound); this.flat = []; this.clock = 0; this.until = 0; this.stars = -1;
-    const on = (n, f) => events.on(n, f); on('step', ({ dt, player }) => this.step(dt, player)); on('mode', () => this.reset()); on('start', () => this.reset()); on('teleport', () => { if (!this.law.stars) { this.police.clear(); this.officers?.clear(); } });
-    on('offence', (e) => this.sign(e.text, 'New offence')); on('signal', () => this.sign('Pull over and stop', 'Bothell Police', 9)); on('ticket', ({ list }) => { this.repair(); this.sign(`Ticket: ${list.join(', ') || 'traffic stop'}`, 'You can go', 6); }); on('radio', ({ text }) => this.sign(text, 'Police radio', 3)); on('escaped', () => { this.repair(); this.sign('They lost you', 'No longer wanted'); });
+    const on = (n, f) => events.on(n, f); on('step', ({ dt, player }) => this.step(dt, player)); on('mode', () => this.reset()); on('start', () => { const n = g.wanted?.() || 0; this.reset(); this.law.p = g.game.you; this.law.wake(n); }); on('teleport', () => { if (!this.law.stars) { this.police.clear(); this.officers?.clear(); } });
+    on('offence', (e) => this.sign(e.text, 'New offence')); on('signal', () => this.sign('Pull over and stop', 'Bothell Police', 9)); on('ticket', ({ list }) => { this.repair(); g.fine?.(list.length); this.sign(`Ticket: ${list.join(', ') || 'traffic stop'}`, 'You can go', 6); }); on('radio', ({ text }) => this.sign(text, 'Police radio', 3)); on('escaped', () => { this.repair(); this.sign('They lost you', 'No longer wanted'); });
     on('busted', () => { this.repair(); this.police.clear(); this.officers?.clear(); const stolen = g.release(); // any taken car is lost, also one left at the kerb
-      this.sign(stolen ? 'The car went back to its owner' : 'Your car is where you left it', 'Arrested', 7); }); on('spiked', ({ car }) => { if (!car || car.flat) return; car.flat = true; this.flat.push([car, car.sim.spec]); car.sim.spec = { ...car.sim.spec, mu: car.sim.spec.mu * 0.62, top: 14 }; this.sign('Your tyres are flat', 'Spike strip'); g.sound.thud(6); });
+      this.sign(stolen ? 'The car went back to its owner' : 'Your car is where you left it', 'Arrested', 7); g.jailed?.(stolen); }); on('spiked', ({ car }) => { if (!car || car.flat) return; car.flat = true; this.flat.push([car, car.sim.spec]); car.sim.spec = { ...car.sim.spec, mu: car.sim.spec.mu * 0.62, top: 14 }; this.sign('Your tyres are flat', 'Spike strip'); g.sound.thud(6); });
     g.game.guards.teleport.push(() => (this.law.stars ? 'You cannot do that while police are looking for you' : ''));
   }
-  reset() { this.repair(); this.law.clear(); this.police.clear(); this.officers?.clear(); this.traffic.sirens = []; this.law.on = this.game.mode === 'driving'; this.hide(); }
+  reset() { this.repair(); this.law.clear(); this.police.clear(); this.officers?.clear(); this.traffic.sirens = []; this.mode(); this.hide(); }
+  /** Every law counts in Driving mode, only crimes in the campaign, and none in Freeplay. */
+  mode() { const m = this.game.mode; this.law.on = m === 'driving' || m === 'campaign'; this.law.crimes = m === 'campaign'; }
   repair() { for (const [v, spec] of this.flat) { v.sim.spec = spec; v.flat = false; } this.flat = []; }
   sign(text, head, secs = 4) { const e = $('#police-note'); e.querySelector('i').textContent = head; e.querySelector('em').textContent = text; e.hidden = false; this.until = this.clock + secs; }
   /** Menus that stop the game also stop the sirens. */
@@ -23,7 +25,7 @@ export class Chase {
   hide() { $('#police-note').hidden = true; this.until = 0; }
 
   step(dt, p) {
-    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.law.on = this.game.mode === 'driving'; const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb, half: v ? v.spec.L / 2 : 0, down: p.state === 'fallen' }; const eyes = this.officers?.eyes || []; this.law.tick(dt, this.p, eyes.length ? [...this.police.officers, ...eyes] : this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); this.traffic.sirens = this.police.units.filter((u) => u.lights).map((u) => u.sim); // other drivers pull over
+    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.mode(); const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb, half: v ? v.spec.L / 2 : 0, down: p.state === 'fallen' }; const eyes = this.officers?.eyes || []; this.law.tick(dt, this.p, eyes.length ? [...this.police.officers, ...eyes] : this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); this.traffic.sirens = this.police.units.filter((u) => u.lights).map((u) => u.sim); // other drivers pull over
   }
   /** Every drawn frame, playing or not. */
   draw(dt, live) {

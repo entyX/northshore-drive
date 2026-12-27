@@ -127,7 +127,7 @@ export class Impact {
     if (!this.torn?.size) return; for (const v of this.torn) {
       const { vis, v: sp = [0, 0, 0], d } = v.last, root = vis.root; root.updateMatrixWorld(true); const M4 = vis.body.matrixWorld, broke = v.crumple.apply(vis), go = [sp[0] * 0.7, 0.6, sp[2] * 0.7];
       if (this.bits) { let n = 0; for (const b of broke) { if (n++ > 9) break; va.set(...b.mid).applyMatrix4(M4); const area = Math.max(...b.size) * [...b.size].sort((a, c) => c - a)[1], glass = b.name === 'glass' || b.name === 'head'; this.bits.burst(glass ? 'glass' : 'hard', va.x, va.y, va.z, clamp(Math.round(area * 16), 2, 9), { size: 0.09 + Math.min(0.12, area * 0.1), color: { glass: '#dfeeea', head: '#f4f6f4', tail: '#b0161a', amber: '#d07a1c' }[b.name], v: go, spread: Math.min(0.6, Math.sqrt(area)), fling: 2 }); }
-        for (const [name, need, region] of TEAR) { v.off ||= new Set(); if (v.off.has(name) || v.shook < need || v.spec?.bus) continue; const front = name !== 'rear'; if (front ? d[2] > -0.5 : d[2] < 0.5) continue; if (name === 'bonnet' && Math.random() > 0.55) continue; v.off.add(name); const skin = v.crumple.peel(vis, region(v.spec || v.sim.spec)); if (skin) this.shed(skin, vis, M4, go, name); } }
+        for (const [name, need, region] of TEAR) { v.peeled ||= new Set(); if (v.peeled.has(name) || v.shook < need || v.spec?.bus) continue; const front = name !== 'rear'; if (front ? d[2] > -0.5 : d[2] < 0.5) continue; if (name === 'bonnet' && Math.random() > 0.55) continue; v.peeled.add(name); const skin = v.crumple.peel(vis, region(v.spec || v.sim.spec)); if (skin) this.shed(skin, vis, M4, go, name); } }
       if (broke.length) this.on.glass?.(M4.elements[12], M4.elements[14], broke.length); v.shook = 0;
     } this.torn.clear();
   }
@@ -167,7 +167,7 @@ export class Impact {
   /** The driver has jumped out: it rolls on by itself. */
   abandon(v) { const t = this.cars.get(v.sim); if (!t || t.how !== 'drive') return false; const s = v.sim, f = Math.sin(s.h), g = Math.cos(s.h); this.free(t, [f * s.vf + g * s.vl, 0, g * s.vf - f * s.vl, 0, s.r, 0]); this.R.grip(t, 0.12); return true; }
   /** Good as new. */
-  repair(v) { v.crumple?.reset(v.vis); v.off = null; }
+  repair(v) { v.crumple?.reset(v.vis); v.peeled = null; }
   /** The game jumped somewhere else, or started again. */
   clear() { this.falls.clear(); this.bits?.clear(); for (const o of [...this.cars.keys()]) this.drop(o); this.jobs = []; this.torn?.clear(); this.wrecks = this.wrecks.filter((v) => this.fleet.list.includes(v)); }
 }

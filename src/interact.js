@@ -2,8 +2,8 @@
 import { Lock, Alarms } from './theft.js';
 import { title } from './cars.js';
 const HOLD = 0.6;
-/** In the campaign only cars you have bought can be used. */
-const mine = (v, slot) => !!v && !v.locked && !v.stolen && slot.owned.includes(v.spec.id);
+/** In the campaign nothing is lent out: a car is yours, or it is locked and somebody else's, or you have already taken it. */
+const allowed = (v, slot) => !v || v.locked || v.stolen || slot.owned.includes(v.spec.id);
 export class Interact {
   constructor({ player, fleet, events, sound, save, toast, el }) { Object.assign(this, { player, fleet, events, save, toast }); this.lock = new Lock(el); this.alarms = new Alarms(sound); this.hold = 0; this.held = false; this.target = null; this.still = 0; }
   get busy() { return this.lock.on; }
@@ -14,16 +14,16 @@ export class Interact {
   cancel() { this.up(); if (this.lock.on) this.lock.end('left'); }
   prompt() {
     const t = this.target; if (!t || this.lock.on || !this.player.walking) return null; if (t.bike) return { key: 'E', text: `Ride the ${this.player.cycles.title(t.bike)}` }; const v = t.v, name = v ? v.name : title(this.fleet.specAt(t.s)); if (v && !v.locked) return { key: 'E', text: `Get in the ${name}` };
-    return v?.alarm > 0 ? { key: 'E', text: `${name}`, sub: 'Wait for the alarm to stop' } : { key: 'E', text: `Hold to try the ${name}`, sub: 'Parked and empty', hold: this.hold / HOLD };
+    return v?.alarm > 0 ? { key: 'E', text: `${name}`, sub: 'Wait for the alarm to stop' } : { key: 'E', text: `Hold to try the ${name}`, sub: this.save.mode === 'campaign' ? 'This is theft. Police come at once, and take all your money if they catch you' : 'Parked and empty', hold: this.hold / HOLD };
   }
   begin(t) { const v = t.v || this.fleet.wake(t.s), P = this.player; this.up(); this.lock.start(v, (result) => { if (result === 'open') { v.locked = false; v.stolen = true; this.events.emit('theft', { car: v, tier: v.tier, x: v.sim.x, z: v.sim.z, mode: this.save.mode }); P.enter(v); } else if (result === 'failed') { this.alarms.ring(v); this.toast('That set off the alarm'); this.events.emit('alarm', { car: v, tier: v.tier, x: v.sim.x, z: v.sim.z, mode: this.save.mode }); } }); }
   update(dt, live) {
     const P = this.player, W = P.walker, at = P.body; this.alarms.update(dt, this.fleet, at.x, at.z, live); if (!live) return;
-    this.target = P.walking && !W.air ? this.fleet.closest(W.x, W.z, W.y, W.h) : null; if (this.target && this.save.mode === 'campaign' && !mine(this.target.v, this.save.slot)) this.target = null; if (P.walking && !W.air && P.cycles) { const b = P.cycles.closest(W.x, W.z, W.y, W.h); if (b && (!this.target || b.d < this.target.d + 0.4)) this.target = { bike: b }; } if (this.lock.on) { this.lock.update(dt); return; } const t = this.target, shut = t && (!t.v || (t.v.locked && t.v.alarm <= 0)); if (this.held && shut) { this.hold += dt; if (this.hold >= HOLD) this.begin(t); } else this.hold = 0;
+    this.target = P.walking && !W.air ? this.fleet.closest(W.x, W.z, W.y, W.h) : null; if (this.target && this.save.mode === 'campaign' && !allowed(this.target.v, this.save.slot)) this.target = null; if (P.walking && !W.air && P.cycles) { const b = P.cycles.closest(W.x, W.z, W.y, W.h); if (b && (!this.target || b.d < this.target.d + 0.4)) this.target = { bike: b }; } if (this.lock.on) { this.lock.update(dt); return; } const t = this.target, shut = t && (!t.v || (t.v.locked && t.v.alarm <= 0)); if (this.held && shut) { this.hold += dt; if (this.hold >= HOLD) this.begin(t); } else this.hold = 0;
     if (P.driving) this.deliver(dt, P.car);
   }
   /** Stop a taken car in a garage bay and it is yours. */
   deliver(dt, v) {
-    const s = v.sim, b = v.stolen && s.speed < 0.6 && this.fleet.bays.find((q) => Math.hypot(q.keep.x - s.x, q.keep.z - s.z) < 3.4); this.still = b ? this.still + dt : 0; if (this.still < 0.7) return; this.still = 0; const slot = this.save.slot; v.stolen = false; if (!slot.owned.includes(v.spec.id)) slot.owned.push(v.spec.id); if (v.stall && this.fleet.rare.has(v.stall)) { slot.taken.push(v.stall); this.fleet.gone.add(v.stall); } slot.paint[v.spec.id] = v.color; slot.car = v.spec.id; v.stall = null; this.save.write(); this.toast(`${v.name} is now in your garage`); this.events.emit('keepCar', { car: v, bay: b.name });
+    const s = v.sim, b = v.stolen && s.speed < 0.6 && this.fleet.bays.find((q) => Math.hypot(q.keep.x - s.x, q.keep.z - s.z) < 3.4); this.still = b ? this.still + dt : 0; if (this.still < 0.7) return; this.still = 0; if (this.wanted?.()) { this.toast('Lose the police first'); this.still = -5; return; } const slot = this.save.slot; v.stolen = false; if (!slot.owned.includes(v.spec.id)) slot.owned.push(v.spec.id); if (v.stall && this.fleet.rare.has(v.stall)) { slot.taken.push(v.stall); this.fleet.gone.add(v.stall); } slot.paint[v.spec.id] = v.color; slot.car = v.spec.id; v.stall = null; this.save.write(); this.toast(`${v.name} is now in your garage`); this.events.emit('keepCar', { car: v, bay: b.name });
   }
 }

@@ -8,7 +8,7 @@ import { CARS } from '../src/vehicles.js';
 import { Walker, RADIUS } from '../src/walker.js';
 import { Roads } from '../src/traffic.js'; import { onPath, sight } from '../src/arrive.js'; import { STARTS } from '../src/settings.js'; import { project } from '../src/geo.js'; import { terrain } from '../src/data.js';
 import { AddressBook } from '../src/address.js';
-import { Save, upgrade, VERSION, KEY, LEGACY } from '../src/save.js';
+import { Save, upgrade, VERSION, KEY } from '../src/save.js';
 const rd = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), copy = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 const w = Object.assign(JSON.parse(rd('world.json')), { buildings: JSON.parse(rd('buildings.json')), H: new Uint16Array(copy(rd('height.bin'))), S: new Uint8Array(copy(rd('surface.bin'))), treeBytes: new Uint8Array(copy(rd('trees.bin'))) });
 JSON.parse(rd('measured.json')).forEach((m, i) => { if (m && m[1]) w.buildings[i][1] = m[1]; }); // as loadWorld does
@@ -38,9 +38,8 @@ test('address variants, typos and missing numbers', () => {
   const top = (q) => book.search(q)[0]; for (const q of ['18115 Campus Way Northeast, Bothell, WA 98011', '18115 campus way ne', '18115 ne campus wy', '18115 Campus Way NE #204', '18115 campsu way ne']) assert.equal(top(q)?.label, '18115 Campus Way Northeast', q);
   assert.equal(top('10201 E Riversde Dr')?.label, '10201 East Riverside Drive'); assert.match(top('228th st se').label, /^228th Street Southeast$/); const near = top('99999 Main St'); assert.ok(!near.exact && /No number 99999/.test(near.note)); assert.equal(book.search('zzqx blorp').length, 0); assert.equal(book.search('').length, 0);
 });
-test('saves survive a round trip, a version upgrade and bad files', () => {
+test('saves survive a round trip and bad files', () => {
   const s = store(), a = new Save(s); a.slot.owned.push('osprey'); a.slot.paint.osprey = '#3a5a8c'; a.slot.last = { x: 1, y: 2, z: 3, h: 0.5, driving: true, car: { id: 'osprey', color: '#3a5a8c', x: 1, y: 2, z: 3, h: 0.5, stolen: false, stall: null } }; a.write(); const b = new Save(s); assert.deepEqual(b.data, a.data); b.mode = 'driving'; assert.deepEqual(b.slot.owned, []); const c = new Save(store()); c.import(b.export()); assert.deepEqual(c.data, b.data);
-  const old = new Save(store({ [LEGACY]: JSON.stringify({ car: 'heron', paint: '#23272b', quality: 'high' }) })); assert.equal(old.data.version, VERSION); assert.equal(old.slot.car, 'heron'); assert.equal(old.slot.paint.heron, '#23272b');
   assert.throws(() => c.import('nonsense')); assert.throws(() => c.import('{"hello":1}')); assert.throws(() => upgrade({ version: VERSION + 1 }), /newer/); assert.deepEqual(c.data, b.data); const broken = store({ [KEY]: '{oops' }); assert.equal(new Save(broken).slot.car, 'wren'); assert.equal(broken.o[`${KEY}.unreadable`], '{oops');
 });
 test('address arrivals are clear of walls and traffic lanes, and near the address', async () => {

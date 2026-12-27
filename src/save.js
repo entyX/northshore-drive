@@ -1,11 +1,15 @@
 /**
- * Versioned progress, one slot per game mode, kept in localStorage.
- * Version 1 was the single settings blob of v1.0, which only knew the chosen car and its paint.
+ * Versioned progress, kept in localStorage: one slot each for Freeplay and Driving, and any number of campaign files.
+ * A campaign file is played alone ('solo') or with friends ('multi'), and then keeps its own game code for good.
+ * Version 3 starts everybody afresh (owner decision, December 2026): saves of versions 1 and 2 are erased, not converted.
  */
 import { cleanCareer, newCareer } from './career.js';
 import { cleanLife, newLife } from './life-sim/needs.js';
-export const VERSION = 2, KEY = 'northshore.save', LEGACY = 'northshore';
-export const MODES = { freeplay: 'Freeplay', driving: 'Driving', campaign: 'Campaign' };
+export const VERSION = 3, KEY = 'northshore.save.3', GONE = ['northshore.save', 'northshore.save.unreadable'];
+export const MODES = { campaign: 'Campaign', freeplay: 'Freeplay', driving: 'Driving' };
+/** Ways to play a campaign file. */
+export const KINDS = { solo: 'Independent', multi: 'Multiplayer' };
+export const MOST_FILES = 8;
 
 const num = (v) => (Number.isFinite(v) ? v : null), id = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? v : null), hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
 const list = (v) => (Array.isArray(v) ? v : []), known = (m) => typeof m === 'string' && Object.hasOwn(MODES, m), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -14,8 +18,8 @@ export const LOOK = { outfit: 4, skin: 5, hair: 3 };
 const FAR = 1e5, place = (o) => [o.x, o.y, o.z, o.h].every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 
 export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: { outfit: 0, skin: 1, hair: 0 }, last: null, walked: 0, driven: 0, drift: 0 });
-/** The campaign slot also keeps money, jobs, the home, the clock and the player's needs. */
-const slotFor = (mode) => (mode === 'campaign' ? { ...newSlot(), career: newCareer(), life: newLife() } : newSlot());
+/** A campaign slot also keeps money, jobs, the home, the clock and the player's needs. */
+export const newCampaign = () => ({ ...newSlot(), career: newCareer(), life: newLife() });
 
 /** Keep only fields we know, with the right types. Imported files are not trusted. */
 function cleanSlot(s) {
@@ -27,18 +31,21 @@ function cleanSlot(s) {
   const l = s.last; if (obj(l) && place(l)) { const c = l.car; o.last = { x: l.x, y: l.y, z: l.z, h: l.h, driving: !!l.driving, car: obj(c) && id(c.id) && place(c) ? { id: id(c.id), color: hex(c.color), x: c.x, y: c.y, z: c.z, h: c.h, stolen: !!c.stolen, stall: typeof c.stall === 'string' && /^-?\d+,-?\d+$/.test(c.stall) ? c.stall : null } : null }; }
   return o;
 }
+const cleanCampaign = (s) => ({ ...cleanSlot(s), career: cleanCareer(s?.career), life: cleanLife(s?.life) });
+export const CODE = /^[A-HJ-KMNP-Z2-9]{6}$/;
+/** What a file may be called: one short line of plain text. */
+export const cleanName = (v, or = 'My campaign') => (typeof v === 'string' ? v.slice(0, 200).replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 24).trim() : '') || or;
+function cleanFile(f, n) {
+  const kind = f?.kind === 'multi' && typeof f.code === 'string' && CODE.test(f.code) ? 'multi' : 'solo', when = (v) => (Number.isFinite(v) && v > 0 && v < 1e14 ? Math.round(v) : 0);
+  return { id: n, name: cleanName(f?.name), kind, code: kind === 'multi' ? f.code : '', made: when(f?.made), played: when(f?.played), slot: cleanCampaign(f?.slot) };
+}
 
-const UPGRADE = {
-  1: (d) => { const slot = () => ({ ...newSlot(), car: id(d.car) || 'wren', paint: id(d.car) && hex(d.paint) ? { [d.car]: hex(d.paint) } : {} }); return { version: 2, mode: 'freeplay', slots: { freeplay: slot(), driving: slot() } }; },
-};
-
-/** Bring any older save up to the current version. Throws on something that is not a save. */
+/** Any stored or imported save with everything unusable replaced. Throws on something that is not a save of this version. */
 export function upgrade(data) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('This is not a Northshore Drive save');
-  let d = data; if (d.version === undefined) { if (!('car' in d) && !('quality' in d)) throw new Error('This is not a Northshore Drive save'); d = { ...d, version: 1 }; }
-  if (!Number.isInteger(d.version) || d.version < 1) throw new Error('This is not a Northshore Drive save'); if (d.version > VERSION) throw new Error('This save comes from a newer version of the game');
-  while (d.version < VERSION) d = UPGRADE[d.version](d);
-  return { version: VERSION, mode: known(d.mode) ? d.mode : 'freeplay', slots: { freeplay: cleanSlot(d.slots?.freeplay), driving: cleanSlot(d.slots?.driving), campaign: { ...cleanSlot(d.slots?.campaign), career: cleanCareer(d.slots?.campaign?.career), life: cleanLife(d.slots?.campaign?.life) } } };
+  if (!obj(data) || !Number.isInteger(data.version) || data.version < 1) throw new Error('This is not a Northshore Drive save');
+  if (data.version > VERSION) throw new Error('This save comes from a newer version of the game'); if (data.version < VERSION) throw new Error('This save is from before the new campaign, and cannot be used any more');
+  const files = list(data.files).filter(obj).slice(0, MOST_FILES).map(cleanFile), file = Number.isInteger(data.file) && files[data.file] ? data.file : 0; let mode = known(data.mode) ? data.mode : 'freeplay'; if (mode === 'campaign' && !files.length) mode = 'freeplay';
+  return { version: VERSION, mode, slots: { freeplay: cleanSlot(data.slots?.freeplay), driving: cleanSlot(data.slots?.driving) }, files, file };
 }
 
 /** Where the player is and the car they last used, `v`, as kept in a slot. */
@@ -46,15 +53,25 @@ export function snapshot(player, v) { const b = player.body, s = v?.sim; return 
 
 export class Save {
   constructor(store = globalThis.localStorage) {
-    this.store = store; this.data = upgrade({ version: VERSION });
-    try { const now = store.getItem(KEY), old = store.getItem(LEGACY); if (now) this.data = upgrade(JSON.parse(now)); else if (old) this.data = upgrade(JSON.parse(old)); }
+    this.store = store; this.data = upgrade({ version: VERSION }); try { for (const k of GONE) if (store.getItem(k) !== null) { store.removeItem(k); this.wiped = true; } } catch { /* storage blocked */ }
+    try { const now = store.getItem(KEY); if (now) this.data = upgrade(JSON.parse(now)); }
     catch (e) { this.problem = e.message; try { const bad = store.getItem(KEY); if (bad) store.setItem(`${KEY}.unreadable`, bad); } catch { /* storage blocked */ } }
   }
   get mode() { return this.data.mode; }
-  set mode(m) { if (known(m)) { this.data.mode = m; this.write(); } }
-  get slot() { return this.data.slots[this.data.mode]; }
-  write() { try { this.store.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
-  reset() { this.data.slots[this.mode] = slotFor(this.mode); this.write(); }
+  /** The campaign always has a file open, so choosing it with none makes one. */
+  set mode(m) { if (!known(m)) return; if (m === 'campaign' && !this.files.length) this.add(); this.data.mode = m; this.write(); }
+  get files() { return this.data.files; }
+  /** The campaign file that is open, or undefined when there is none. */
+  get file() { return this.data.files[this.data.file]; }
+  get slot() { return this.data.mode === 'campaign' ? this.file.slot : this.data.slots[this.data.mode]; }
+  /** Makes a campaign file and opens it. null when there is no room for another. */
+  add({ name = '', kind = 'solo', code = '', look = null } = {}) { if (this.files.length >= MOST_FILES) return null; const n = this.files.length, f = cleanFile({ name: name || (n ? `Campaign ${n + 1}` : 'My campaign'), kind, code, made: Date.now(), played: Date.now(), slot: { look } }, n); this.files.push(f); this.data.file = n; this.write(); return f; }
+  open(n) { if (!this.files[n]) return false; this.data.file = n; this.write(); return true; }
+  rename(n, name) { const f = this.files[n]; if (f) { f.name = cleanName(name, f.name); this.write(); } }
+  /** Erases a campaign file. With the last one gone the campaign is closed. */
+  remove(n) { if (!this.files[n]) return; const open = this.file; this.files.splice(n, 1); this.files.forEach((f, i) => { f.id = i; }); this.data.file = Math.max(0, this.files.indexOf(open)); if (!this.files.length && this.mode === 'campaign') this.data.mode = 'freeplay'; this.write(); }
+  write() { if (this.data.mode === 'campaign' && this.file) this.file.played = Date.now(); try { this.store.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; } }
+  reset() { if (this.mode === 'campaign') this.file.slot = newCampaign(); else this.data.slots[this.mode] = newSlot(); this.write(); }
   export() { return JSON.stringify({ game: 'Northshore Drive', ...this.data }, null, 2); }
   /** Checks an exported file and returns its contents, without changing anything. */
   read(text) { let d; try { d = JSON.parse(text); } catch { throw new Error('That file is not readable as a save'); } if (!obj(d) || d.game !== 'Northshore Drive' || !obj(d.slots)) throw new Error('This is not a Northshore Drive save'); return upgrade(d); }

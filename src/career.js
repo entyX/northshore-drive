@@ -42,14 +42,16 @@ export const price = (c) => PRICES[c.id] ?? Math.round((c.power / c.mass) * 1000
 /** What the lot sells, cheapest first. Nobody sells buses. */
 export const STOCK = ALL_CARS.filter((c) => !c.bus).sort((a, b) => price(a) - price(b));
 export const CHEAPEST = price(STOCK[0]);
-export const dollars = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+/** Whole cents, so that sums stay exact. */
+export const cents = (n) => Math.round(n * 100) / 100;
+export const dollars = (n) => { const v = cents(n), odd = Math.abs(v - Math.round(v)) > 0.004; return `$${v.toLocaleString('en-US', odd ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`; };
 
 // ------------------------------------------------------------ the record kept in a save
-export const newCareer = () => ({ cash: 0, earned: 0, jobs: {}, last: [], home: null, rentDay: 0, owed: 0, run: null, best: {}, resume: newResume() });
+export const newCareer = () => ({ cash: 0, earned: 0, jobs: {}, last: [], home: null, rentDay: 0, owed: 0, wanted: 0, arrests: 0, run: null, best: {}, resume: newResume() });
 const whole = (v, most) => (Number.isFinite(v) ? Math.min(most, Math.max(0, Math.round(v))) : 0), near = (v) => Number.isFinite(v) && Math.abs(v) < 1e5, own = (o, k) => (o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 /** Keep only what makes sense. Imported saves are not trusted. */
 export function cleanCareer(s) {
-  const o = newCareer(); if (!s || typeof s !== 'object' || Array.isArray(s)) return o; o.cash = whole(s.cash, 1e7); o.earned = whole(s.earned, 1e9); o.owed = whole(s.owed, 1e5); for (const j of ALL_JOBS) { const n = whole(own(s.jobs, j.id), 1e6); if (n) o.jobs[j.id] = n; const b = own(s.best, j.id); if (b > 0 && b <= 1) o.best[j.id] = b; }
+  const o = newCareer(); if (!s || typeof s !== 'object' || Array.isArray(s)) return o; o.cash = Number.isFinite(s.cash) ? cents(Math.min(1e7, Math.max(0, s.cash))) : 0; o.wanted = whole(s.wanted, 5); o.arrests = whole(s.arrests, 1e4); o.earned = whole(s.earned, 1e9); o.owed = Number.isFinite(s.owed) ? cents(Math.min(1e5, Math.max(0, s.owed))) : 0; for (const j of ALL_JOBS) { const n = whole(own(s.jobs, j.id), 1e6); if (n) o.jobs[j.id] = n; const b = own(s.best, j.id); if (b > 0 && b <= 1) o.best[j.id] = b; }
   o.last = (Array.isArray(s.last) ? s.last : []).filter((k) => typeof k === 'string' && jobOf(k.split('@')[0])).map((k) => k.slice(0, 80)).slice(-2); if (s.home === HOME.id) { o.home = HOME.id; o.rentDay = whole(s.rentDay, 1e6) || HOME.every; } const r = s.run, j = r && typeof r === 'object' ? jobOf(r.job) : null;
   if (j?.kind === 'run' && Array.isArray(r.stops)) { const stops = r.stops.filter((p) => p && near(p.x) && near(p.z) && typeof p.name === 'string').slice(0, 6).map((p) => ({ x: p.x, z: p.z, name: p.name.slice(0, 60) })); if (stops.length) o.run = { job: j.id, stops, done: whole(r.done, stops.length - 1), pay: whole(r.pay, 5000), par: Math.max(20, whole(r.par, 7200)), t: whole(r.t, 1e5), bumps: whole(r.bumps, 99) }; }
   o.resume = cleanResume(own(s, 'resume'), (k) => !!jobOf(k.split('@')[0]) && (!k.startsWith('t-') || k.includes('@')), [...Object.keys(o.jobs).filter((k) => !k.startsWith('t-')), ...o.last]); return o;
@@ -71,15 +73,19 @@ export function offer(j, metres, spec = null) { const km = metres / 1000, truck 
 export const tip = (r) => Math.round(r.pay * 0.4 * Math.min(1, Math.max(0, 2 - r.t / r.par)) * Math.max(0, 1 - r.bumps * 0.2));
 /** Pays for a finished job. What was owed in rent comes off first. */
 export function finish(c, j, amount) {
-  c.jobs[j.id] = (c.jobs[j.id] || 0) + 1; c.earned += amount; c.last = [...c.last, seat(j)].slice(-2); const back = Math.min(c.owed, amount); c.owed -= back; c.cash += amount - back; return { amount, back };
+  c.jobs[j.id] = (c.jobs[j.id] || 0) + 1; c.earned += amount; c.last = [...c.last, seat(j)].slice(-2); const back = Math.min(c.owed, amount); c.owed = cents(c.owed - back); c.cash = cents(c.cash + amount - back); return { amount, back };
 }
 /** Takes the rent for every week that has come due by `day`. Returns { rent, short }. */
 export function payRent(c, day) {
   const out = { rent: 0, short: 0 }; if (!c.home) return out;
-  while (day >= c.rentDay) { c.rentDay += HOME.every; const short = Math.max(0, HOME.rent - c.cash); out.rent += HOME.rent; out.short += short; c.owed += short; c.cash = Math.max(0, c.cash - HOME.rent); } return out;
+  while (day >= c.rentDay) { c.rentDay += HOME.every; const short = cents(Math.max(0, HOME.rent - c.cash)); out.rent += HOME.rent; out.short += short; c.owed = cents(c.owed + short); c.cash = cents(Math.max(0, c.cash - HOME.rent)); } return out;
 }
-export function buy(c, slot, spec) { const p = price(spec); if (spec.bus || slot.owned.includes(spec.id) || c.cash < p) return false; c.cash -= p; slot.owned.push(spec.id); slot.car = spec.id; return true; }
-export function rent(c, day = 0) { if (c.home || c.cash < HOME.movein) return false; c.cash -= HOME.movein; c.home = HOME.id; c.rentDay = day + HOME.every; return true; }
+export function buy(c, slot, spec) { const p = price(spec); if (spec.bus || slot.owned.includes(spec.id) || c.cash < p) return false; c.cash = cents(c.cash - p); slot.owned.push(spec.id); slot.car = spec.id; return true; }
+export function rent(c, day = 0) { if (c.home || c.cash < HOME.movein) return false; c.cash = cents(c.cash - HOME.movein); c.home = HOME.id; c.rentDay = day + HOME.every; return true; }
+/** Pays for something. False when there is not enough. */
+export function spend(c, amount) { if (c.cash < amount) return false; c.cash = cents(c.cash - amount); return true; }
+/** Caught by the police: every dollar in hand and any delivery is gone. Returns what was lost. */
+export function arrest(c) { const lost = c.cash; c.cash = 0; c.run = null; c.wanted = 0; c.arrests++; return lost; }
 /** A new day, or a night's sleep: every place has hours again. */
 export const rest = (c) => { c.last = []; };
 

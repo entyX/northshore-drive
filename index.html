@@ -14,10 +14,12 @@
   <div id="street" class="blade"><span></span></div>
   <div id="dash"><strong id="mph">0</strong><div><span>MPH</span><span id="gear">P</span></div><div id="limit"><small>SPEED<br>LIMIT</small><b>25</b></div><div id="rev"><i></i></div></div>
   <div id="perf"></div>
-  <div id="career" hidden><small id="c-time"></small><p><b id="c-cash">$0</b><span id="c-gain" aria-hidden="true"></span></p><em id="c-goal"></em><i id="c-note"></i><div id="c-bar" hidden><u></u></div><div id="c-needs" hidden></div></div>
+  <div id="side">
+    <div id="career" hidden><small id="c-time"></small><p><b id="c-cash">$0</b><span id="c-gain" aria-hidden="true"></span></p><em id="c-goal"></em><i id="c-note"></i><div id="c-bar" hidden><u></u></div><div id="c-needs" hidden></div></div>
+    <div id="stars" role="img" hidden><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="police-note" role="status" hidden><i></i><em></em></div>
+  </div>
   <div id="drift" hidden><small>Drift</small><b></b><i></i></div>
-  <div id="stars" role="img" hidden><i></i><i></i><i></i><i></i><i></i></div>
-  <div id="police-note" role="status" hidden><i></i><em></em></div>
   <ul id="hints" aria-label="Keys"></ul>
   <div id="prompt" class="sign" hidden><kbd></kbd><span><em></em><i></i></span><b id="hold"><u></u></b></div>
 </div>
@@ -26,23 +28,26 @@
 <div id="toast" role="status"></div>
 <main id="menu">
   <section id="home">
-    <header class="sign big"><div><h1>Northshore Drive</h1><small id="tagline">Parks, Play, and Physics!</small></div><p>Bothell <span>on foot and by car</span></p></header>
-    <div class="cols">
-      <div><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div><button id="again" type="button" hidden>Start the campaign over</button></div>
-      <div><h2>Mode</h2><div class="seg" id="mode" role="radiogroup" aria-label="Game mode"></div><p id="modenote"></p>
-        <h2>You</h2><div class="rows" id="outfits" role="radiogroup" aria-label="Outfit"></div><div class="dots" id="skins" role="radiogroup" aria-label="Skin tone"></div><div class="seg three" id="hairs" role="radiogroup" aria-label="Hair"></div></div>
-      <div><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
-        <details><summary>Fine tuning</summary><div id="tune"></div></details>
-        <details><summary>Driving help</summary><div id="aids"></div></details>
-        <details id="savebox"><summary>Saved game</summary><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden><div id="replace" role="alertdialog" aria-labelledby="replace-text" hidden><p id="replace-text"></p><button id="replace-yes" type="button">Replace my progress</button><button id="replace-no" type="button">Keep mine</button></div></div></details>
-        <div id="friends" hidden>
-          <h2>Play with friends</h2>
-          <div id="f-off"><input id="f-name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button id="f-host" type="button">Host a game</button><form id="f-join"><input id="f-code" placeholder="Code or link" aria-label="Game code or link" autocomplete="off" spellcheck="false"><button>Join</button></form></div>
-          <div id="f-on"><span id="f-room" class="sign"><small>Game code</small><b id="f-show"></b></span><button id="f-copy" type="button">Copy invite link</button><ul id="f-list"></ul><button id="f-leave" type="button">Leave game</button></div>
-          <p id="f-msg" role="status"></p>
-        </div></div>
+    <header class="sign big"><h1>Northshore Drive</h1><p>Bothell, Washington</p></header>
+    <nav id="pages" role="tablist" aria-label="Menu"><button type="button" role="tab" data-page="play" aria-selected="true">Play</button><button type="button" role="tab" data-page="you">You</button><button type="button" role="tab" data-page="with">Friends</button><button type="button" role="tab" data-page="setup">Settings</button></nav>
+    <div class="page" id="p-play">
+      <div class="seg three" id="mode" role="radiogroup" aria-label="Game mode"></div><p id="modenote"></p>
+      <div id="campfiles" hidden><h2>Save files</h2><div id="files" role="radiogroup" aria-label="Campaign save files"></div>
+        <div id="fileacts"><button id="f-new" type="button">New save file</button><button id="f-rename" type="button">Rename</button><button id="f-erase" type="button">Erase</button></div>
+        <form id="newfile" hidden><label>Name<input id="n-name" maxlength="24" autocomplete="off" placeholder="My campaign"></label><div class="seg" id="n-kind" role="radiogroup" aria-label="How to play"></div><p id="n-note"></p><label id="n-codebox" hidden>Code from a friend, or leave it empty for a new one<input id="n-code" maxlength="80" autocomplete="off" spellcheck="false" placeholder="6 letters and numbers"></label><div class="acts"><button class="main">Create</button><button id="n-cancel" class="side" type="button">Cancel</button></div></form></div>
+      <div id="startbox"><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div></div>
     </div>
-    <footer><button id="go" disabled>Loading map</button><button id="togarage" class="side" disabled>Garage</button><button id="toaddress" class="side" disabled>Go to an address</button><p id="legal">Not affiliated with or endorsed by any vehicle maker or public agency.</p></footer>
+    <div class="page" id="p-you" hidden><h2>Clothes</h2><div class="rows" id="outfits" role="radiogroup" aria-label="Outfit"></div><h2>Skin</h2><div class="dots" id="skins" role="radiogroup" aria-label="Skin tone"></div><h2>Hair</h2><div class="seg three" id="hairs" role="radiogroup" aria-label="Hair"></div></div>
+    <div class="page" id="p-with" hidden><div id="friends" hidden>
+      <div id="f-off"><input id="f-name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button id="f-host" type="button">Host a game</button><form id="f-join"><input id="f-code" placeholder="Code or link" aria-label="Game code or link" autocomplete="off" spellcheck="false"><button>Join</button></form></div>
+      <div id="f-on"><span id="f-room" class="sign"><small>Game code</small><b id="f-show"></b></span><button id="f-copy" type="button">Copy invite link</button><ul id="f-list"></ul><button id="f-leave" type="button">Leave game</button></div>
+      <p id="f-msg" role="status"></p><p class="note">To play the campaign together, make a Multiplayer save file and send its code. It keeps the same code every time you play.</p></div></div>
+    <div class="page" id="p-setup" hidden><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><h2>Style</h2><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
+      <details><summary>Fine tuning</summary><div id="tune"></div></details>
+      <details><summary>Driving help</summary><div id="aids"></div></details>
+      <details id="savebox"><summary>Back up your progress</summary><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden><div id="replace" role="alertdialog" aria-labelledby="replace-text" hidden><p id="replace-text"></p><button id="replace-yes" type="button">Replace my progress</button><button id="replace-no" type="button">Keep mine</button></div></div></details>
+      <p id="legal">Not affiliated with or endorsed by any vehicle maker or public agency.</p></div>
+    <footer><button id="go" disabled>Loading map</button><button id="togarage" class="side" disabled>Garage</button><button id="toaddress" class="side" disabled>Go to an address</button></footer>
   </section>
   <section id="garage" hidden aria-label="Garage">
     <aside class="panel"><header class="sign"><h2>Garage</h2><p id="g-count"></p></header><div id="cars" role="radiogroup" aria-label="Vehicle"></div></aside>
@@ -55,6 +60,7 @@
 <section id="jobs" hidden role="dialog" aria-label="Work and places"><div class="card"><header class="sign"><h2>Work and places</h2></header><p id="jobs-sum"></p><div id="jobs-needs"></div><div id="jobs-run" hidden><span></span><button id="jobs-drop" type="button">Give it up</button></div><div id="jobs-tabs" role="tablist"><button type="button" role="tab" data-tab="work">Work</button><button type="button" role="tab" data-tab="places">Places</button><button type="button" role="tab" data-tab="resume">Resume</button></div><div id="jobs-list"></div><div class="acts"><button id="jobs-close" class="side" type="button">Close</button></div></div></section>
 <section id="work" hidden role="application" aria-label="Work"><header class="sign"><b id="w-title"></b><span id="w-dots"></span><i id="w-time"></i></header><div id="w-tickets"></div><div id="w-tags" aria-hidden="true"></div><div id="w-note" role="status"></div><div id="w-panel" class="sign" hidden></div><footer><span id="w-hint"></span><button id="w-leave" type="button"><kbd>F</kbd> Leave without pay</button></footer><i id="w-cursor" hidden></i></section>
 <section id="order" hidden role="dialog" aria-labelledby="order-name"><div class="card"><header class="sign"><h2 id="order-name"></h2><p id="order-kind"></p></header><div id="order-list" role="group" aria-label="Menu"></div><button id="order-work" type="button"></button><div class="acts"><button id="order-eat" class="main" type="button">Eat</button><button id="order-close" class="side" type="button">Leave</button></div></div></section>
+<section id="sheet" hidden role="dialog" aria-labelledby="sheet-title"><div class="card"><header class="sign"><h2 id="sheet-title"></h2><p id="sheet-sub"></p></header><p id="sheet-text"></p><div id="sheet-rows"></div><div class="acts"><button id="sheet-close" class="side" type="button">Not now</button></div></div></section>
 <section id="result" hidden role="dialog" aria-labelledby="result-name"><div class="card"><header class="sign"><h2 id="result-name"></h2><p id="result-place"></p></header><p id="result-said"></p><div id="result-parts"></div><p id="result-sum"></p><div class="acts"><button id="result-ok" class="main" type="button">OK</button></div></div></section>
 <section id="map" hidden>
   <canvas></canvas>

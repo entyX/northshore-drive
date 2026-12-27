@@ -60,11 +60,15 @@ export class Room {
   get active() { return this.status === 'on'; }
   set(status) { this.status = status; this.api.change(); }
 
-  async start(code) { // no code: host a new room
-    this.leave(); const run = ++this.run, live = () => run === this.run; this.isHost = !code; this.code = code || newCode(); this.set('wait'); this.timer = setTimeout(() => live() && this.fail(this.isHost ? 'Could not reach the matchmaking service. Check your connection' : 'Could not connect. The game may have ended, or a network is blocking it'), CONNECT_MS);
+  /** A game that keeps its code for good, as a multiplayer campaign does: whoever is there first runs it, the others join, and when that player leaves another takes over. */
+  meet(code) { this.keep = code; this.tries = 0; this.start(code, true); }
+  /** The player is done with playing together. */
+  quit() { this.keep = ''; clearTimeout(this.again); this.leave(); }
+  async start(code, host = !code) { // no code: host a new room
+    if (code !== this.keep) this.keep = ''; clearTimeout(this.again); this.leave(); const run = ++this.run, live = () => run === this.run; this.isHost = host; this.code = code || newCode(); this.set('wait'); this.timer = setTimeout(() => live() && this.fail(this.isHost ? 'Could not reach the matchmaking service. Check your connection' : 'Could not connect. The game may have ended, or a network is blocking it'), CONNECT_MS);
     let Peer; try { ({ Peer } = await import('peerjs')); } catch { if (live()) this.fail('Could not load multiplayer. Check your connection'); return; } if (!live()) return;
     const peer = (this.peer = this.isHost ? new Peer(PREFIX + this.code) : new Peer());
-    peer.on('error', (e) => { if (!live()) return; if (e.type === 'unavailable-id' && this.isHost && this.status === 'wait') { this.start(); return; } if (e.type === 'peer-unavailable') this.fail('No game found with that code. The host needs to keep the game open'); else if (this.status === 'wait') this.fail('Could not connect. Check your connection and try again'); });
+    peer.on('error', (e) => { if (!live()) return; if (e.type === 'unavailable-id' && this.isHost && this.status === 'wait') { if (this.keep) this.start(this.keep, false); else this.start(); return; } if (e.type === 'peer-unavailable') this.fail('No game found with that code. The host needs to keep the game open'); else if (this.status === 'wait') this.fail('Could not connect. Check your connection and try again'); });
     peer.on('disconnected', () => { if (live() && this.active && this.isHost) setTimeout(() => { if (live() && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000); }); // keep the code joinable
     peer.on('open', () => { if (!live() || this.active) return; if (this.isHost) { this.id = 0; this.nextId = 1; this.go(); } else this.toHost(peer.connect(PREFIX + this.code, { serialization: 'json', reliable: false }), live); });
     if (this.isHost) peer.on('connection', (c) => live() ? this.fromGuest(c, live) : c.close());
@@ -130,6 +134,9 @@ export class Room {
     const v = Math.hypot(sim.vf, sim.vl), f = Math.sin(sim.h), g = Math.cos(sim.h), dx = o.x - sim.x, dz = o.z - sim.z, c = sim.spec; if (v < 2.5 || o.flags & DOWN || now < p.hitUntil || Math.abs(o.y - sim.y) > 2 || Math.abs(dx * f + dz * g) > c.L / 2 + 0.35 || Math.abs(dx * g - dz * f) > c.W / 2 + 0.3) return;
     p.hitUntil = now + 1500; const x = f * sim.vf + g * sim.vl, z = g * sim.vf - f * sim.vl, m = Math.min(110, v * 8); this.blow(p.id, { v: [x * 0.8, Math.min(3.4, v * 0.2), z * 0.8], hit: [8, (x / v) * m, 0, (z / v) * m], down: true }); this.api.ran?.(p, v);
   }
-  fail(text) { this.leave(); this.api.message(text); }
+  fail(text) {
+    const was = this.active; this.leave(); if (!this.keep) { this.api.message(text); return; } if (was) this.tries = 0; if (++this.tries > 8) { this.keep = ''; this.api.message(text); return; }
+    if (was) this.api.message('The connection was lost. Finding the others again'); this.again = setTimeout(() => this.keep && this.start(this.keep, true), 1200 + Math.random() * 2500 * this.tries); // the old name is free again after a moment
+  }
   leave() { this.run++; clearTimeout(this.timer); clearInterval(this.beat); const p = this.peer; this.peer = null; this.links.clear(); this.players.clear(); this.at = null; this.code = ''; try { p?.destroy(); } catch { /* already closed */ } if (this.status !== 'off') this.set('off'); }
 }

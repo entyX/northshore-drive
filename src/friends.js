@@ -41,15 +41,17 @@ export class Friends {
     return go(last || arriveByCar(w, ground, roads, at.x, at.z, ''));
   }
 
+  /** Opens the shared game of a multiplayer campaign file, or closes it for any other game. */
+  world(file) { const { room } = this; if (file?.kind === 'multi') { if (room.keep !== file.code) { room.quit(); room.meet(file.code); } } else if (room.keep) room.quit(); }
   // ---- menu panel
   join(text) { const c = readCode(text); if (c) this.room.start(c); else this.room.api.message('That code does not look right. It has 6 letters and numbers'); }
   build() {
-    const { S, keep, toast } = this.g; $('#friends').hidden = false; $('#f-name').value = S.name || ''; $('#f-name').oninput = (e) => { S.name = e.target.value.trim(); keep(); }; $('#f-host').onclick = () => this.room.start(); $('#f-join').onsubmit = (e) => { e.preventDefault(); this.join($('#f-code').value); }; $('#f-leave').onclick = () => { this.room.leave(); $('#f-msg').textContent = ''; history.replaceState(null, '', location.pathname + location.search); };
+    const { S, keep, toast } = this.g; $('#friends').hidden = false; $('#f-name').value = S.name || ''; $('#f-name').oninput = (e) => { S.name = e.target.value.trim(); keep(); }; $('#f-host').onclick = () => this.room.start(); $('#f-join').onsubmit = (e) => { e.preventDefault(); this.join($('#f-code').value); }; $('#f-leave').onclick = () => { this.room.quit(); $('#f-msg').textContent = ''; history.replaceState(null, '', location.pathname + location.search); };
     $('#f-copy').onclick = async () => { const link = `${location.origin}${location.pathname}#join=${this.room.code}`; try { await navigator.clipboard.writeText(link); toast('Invite link copied'); } catch { prompt('Copy this link', link); } };
     const fromLink = () => { if (location.hash.startsWith('#join=')) this.join(location.hash); }; addEventListener('hashchange', fromLink); addEventListener('pagehide', () => this.room.leave()); this.show(); setTimeout(fromLink);
   }
   show() {
-    const { room } = this, { traffic, S, setTime, carNow, play } = this.g; if (!room) return; const on = room.active, wait = room.status === 'wait'; if (on && traffic.on) this.clock = traffic.t - performance.now() / 1000; traffic.on = !on; // each browser has its own AI cars, so they would not match between players
+    const { room } = this, { traffic, S, setTime, carNow, play } = this.g; if (!room) return; const on = room.active, wait = room.status === 'wait'; if (on && traffic.on) this.clock = traffic.t - performance.now() / 1000; traffic.on = !(on && room.players.size); // each browser has its own AI cars, so they would not match between players
     if (room.status === 'off' && this.home) { const t = this.home; this.home = null; if (t !== S.time) setTime(t); } $('#f-off').hidden = on; $('#f-on').hidden = !on; for (const e of document.querySelectorAll('#f-off button')) e.disabled = wait; if (wait) $('#f-msg').textContent = room.isHost ? 'Opening your game' : 'Joining'; if (!on) return;
     $('#f-show').textContent = room.code; $('#f-msg').textContent = room.players.size ? 'AI traffic is off while you play together.' : 'Send the link to your friends and keep this page open. The game ends when you leave.';
     const row = (name, paint, p) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.background = paint; li.append(dot, name); if (p) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Go to'; b.setAttribute('aria-label', `Go to ${name}`); b.onclick = () => { if (this.near(p)) play(); }; li.append(b); } return li; };
@@ -60,7 +62,7 @@ export class Friends {
   drop(id, f) { const { scene } = this.g; this.g.falls?.()?.drop(f.fall); if (f.vis) { scene.remove(f.vis.root); f.vis.dispose(); } if (f.who) { scene.remove(f.who.root); f.who.root.traverse((o) => o.geometry?.dispose()); f.who.mat.dispose(); } this.unbike(f); f.tag.remove(); this.seen.delete(id); }
   setEnv(tex) { for (const f of this.seen.values()) { f.who?.setEnv(tex); for (const m of Object.values(f.vis?.mats || {})) { m.envMap = tex; m.needsUpdate = true; } } }
   draw() {
-    const { room, g } = this; for (const [id, f] of this.seen) { const p = room.players.get(id); if (!p) this.drop(id, f); else if (f.vis && p.car !== f.car) { g.scene.remove(f.vis.root); f.vis.dispose(); f.vis = f.crumple = f.off = null; } } if (!room.active) return; const now = performance.now(); g.traffic.t = this.clock + now / 1000;
+    const { room, g } = this; for (const [id, f] of this.seen) { const p = room.players.get(id); if (!p) this.drop(id, f); else if (f.vis && p.car !== f.car) { g.scene.remove(f.vis.root); f.vis.dispose(); f.vis = f.crumple = f.peeled = null; } } if (!room.active) return; const now = performance.now(); g.traffic.t = this.clock + now / 1000;
     for (const p of room.players.values()) {
       const q = p.sample(now); if (!q) continue; let f = this.seen.get(p.id); if (!f) { f = { now, spin: 0, tag: document.createElement('div') }; f.tag.className = 'player'; $('#labels').append(f.tag); this.seen.set(p.id, f); } const dt = Math.min(0.1, (now - f.now) / 1000), walk = !!(q.flags & WALK), shown = Math.hypot(q.x - g.cam.position.x, q.z - g.cam.position.z) < g.view(); f.now = now; if (f.tag.textContent !== p.name) f.tag.textContent = p.name;
       if (walk) { const l = (q.flags >> 4) & 127; if (!f.who) { f.who = new Character(readLook(q.flags)); f.who.setEnv(g.env()); f.look = l; g.scene.add(f.who.root); } else if (f.look !== l) { f.look = l; f.who.dress(readLook(q.flags)); } if (q.flags & RIDE && !f.fall) this.ride(f, q, dt, p.id); else { if (f.bike) this.unbike(f, q.flags & DOWN); this.move(f, q, dt); } } else if (f.bike) this.unbike(f);

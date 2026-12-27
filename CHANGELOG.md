@@ -2,6 +2,16 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.5 – Fresh Start (26 December 2026)
+
+- **Everyone starts over:** progress from before this version is erased, in every mode. Your settings stay.
+- **Campaign files:** keep up to eight campaigns, each one independent or multiplayer. A multiplayer campaign has its own code for good: whoever types it plays in the same town, and you find each other again next time.
+- **New start menu:** Play, You, Friends and Settings on pages of their own.
+- **Stealing cars:** you can now break into parked cars in the campaign. Police come at once with four stars, and if they catch you they take all your money and you spend the night in a cell.
+- **Food costs money:** every dish has a price. Workers get a meal after a food shift, and students eat for free at the student pantry.
+- **Sleep:** nap for an hour, sleep four, or stay until morning. There are now couches and nap pods on campus, nine hotels around town, and your own car.
+- **Fixed:** patrol cars no longer lose their way through the crash code, and the stars no longer cover your money.
+
 ## 2.4 – Interviews (26 December 2026)
 
 - **Get hired first:** every job now starts with an interview, except the bag delivery on foot. Read the ad, listen to what they tell you, answer the questions in time, then show that you can do the work.

@@ -45,7 +45,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 - There are 23 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
 - Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
-- Garage figures are measured from the driving model. Each mode has its own progress, saved in your browser. **Saved game** in the menu exports it to a file and imports it again.
+- Garage figures are measured from the driving model. Each mode and each campaign has its own progress, saved in your browser. **Saved game** under Settings exports it to a file and imports it again.
 
 ## Bikes and scooters
 
@@ -66,16 +66,16 @@ Choose the mode in the menu.
 - **Freeplay:** no traffic laws. Slides earn drift points.
 - **Driving:** speeding, red lights, stop signs, crashes and taking cars count when an officer sees them or someone reports them. Stars go from 0 to 5. At one star, pull over for a ticket. Lose the patrol cars and the stars fade. If you are caught, you lose any car that is not yours and start again on foot.
 
-- **Campaign:** start on foot at Cascadia College with no money, job, home or car.
+- **Campaign:** start on foot at Cascadia College with no money, job, home or car. Keep up to eight campaigns, each **Independent** or **Multiplayer**. A multiplayer campaign keeps one 6-character code: friends who make a file with the same code play in the same town.
   - Walk into a ring marked **$** and press **E** to work a shift. Every shift is the real work of that job, done with the mouse: make drinks to order, cook burgers, build sandwiches, shelve books by call number, check dates and stock shelves, scan a basket and count out change, seat and serve a dining room, find out what is wrong with a laptop, or patch network cables. More than 400 real places offer work: cafés, restaurants, shops, garages, tire shops, car washes, pharmacies, clinics, vets, banks, labs and offices. At a restaurant, press **E** and choose **Work here**. Good work pays more, and it gets busier as you gain experience. Without a mouse, a gamepad stick or the arrow keys move a pointer. The same place has no hours three times in a row.
   - Carry bags on foot, then buy a car at the used car lot and deliver food, parcels and building supplies to real addresses. Being quick and careful earns a tip; a truck earns more on building supplies.
   - Every job but the bag delivery starts with an interview: read the ad, listen, answer the questions in time, then show your work in a short try-out. Better jobs book you for a later day, ask more and forgive less, and call you with the answer. **J** shows your resume, and the careers desk at Cascadia lets you practice for free. Jobs you worked at before interviews existed stay yours.
   - The clock runs, and the light follows it: a day takes 12 minutes, and a shift four hours of it. Food, energy and washing run down slowly. You can go days without a meal.
-  - Every restaurant on the map takes orders. Stand in a ring with a knife and fork and press **E**, or stop a car beside a fast food place. Food is free for now.
-  - Sleep on the library couch or at the inn, and shower at the ARC, until you have a home. If food or energy runs out completely you wake up in the clinic, with a bill.
+  - Every restaurant on the map takes orders. Stand in a ring with a knife and fork and press **E**, or stop a car beside a fast food place. Every dish has a price. A food shift comes with a free staff meal, and the student pantry is free.
+  - Sleep on a campus couch, in a nap pod, in one of nine hotels or in your own car, and shower at the ARC, until you have a home. Choose a nap, four hours or the whole night. If food or energy runs out completely you wake up in the clinic, with a bill.
   - Move into The Edition to open better jobs. Rent is due every week. A new day gives every place hours again.
   - Money and the current goal are at the top right. **J** lists all work, with the closest place for each kind, and places to eat, sleep and wash. It also shows the way. After the last goal you carry on freely, with better cars to save for.
-  - There are no free cars, no taking parked cars, and no jumping across the map. Shops are real places on the map; the jobs, wages and prices are made up.
+  - There are no free cars and no jumping across the map. You can steal a parked car, but police come at once with four stars, and take all your money if they catch you. Shops are real places on the map; the jobs, wages and prices are made up.
 
 ## Winter
 
@@ -87,7 +87,7 @@ Press **N**, type an address such as `18115 Campus Way NE`, then press Enter to 
 
 ## Play with friends
 
-In the menu, choose **Host a game** and send the invite link or the 6-character code. Friends open the link, or type the code and choose **Join**. Up to 8 players.
+In the menu, open **Friends** and choose **Host a game** and send the invite link or the 6-character code. Friends open the link, or type the code and choose **Join**. Up to 8 players.
 
 - There is no game server. Browsers connect directly to the host's browser, so the game ends when the host leaves. Players' browsers can see each other's IP address, as with any direct connection.
 - The free PeerJS service introduces the players, and may relay the connection if a network blocks direct ones. It is only contacted when you host or join.
