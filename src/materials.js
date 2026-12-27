@@ -3,7 +3,7 @@ import { detailTexture } from './ground-detail.js';
 import { foliageTexture, twigBytes } from './foliage.js';
 
 // Uniforms shared by every world material, so one write restyles the city.
-export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uLook: { value: 0 }, uSky: { value: new THREE.Color('#9fc0d8') }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uDetail: { value: 1 }, uSnow: { value: 0 }, uGrain: { value: detailTexture() }, uLeaves: { value: foliageTexture() }, uTwigs: { value: foliageTexture(twigBytes()) } };
+export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uLook: { value: 0 }, uSky: { value: new THREE.Color('#9fc0d8') }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uDetail: { value: 1 }, uSnow: { value: 0 }, uShop: { value: new THREE.Vector4(0, 0, 0, 9) }, uGrain: { value: detailTexture() }, uLeaves: { value: foliageTexture() }, uTwigs: { value: foliageTexture(twigBytes()) } };
 
 const COMMON = /* glsl */`
 uniform float uTime,uNight,uWet,uLook,uDetail,uSnow; uniform vec3 uSky,uSun; varying vec3 vW;
@@ -87,8 +87,9 @@ export const roadMaterial = () => patch(new THREE.MeshLambertMaterial({ color: '
     if(uLook<.5&&uWet>.1){ vec3 V=normalize(cameraPosition-vW); float pud=smoothstep(.5,.75,vn(vW.xz*.22)); emit_+=uSky*uWet*(.03+.4*pow(1.-clamp(V.y,0.,1.),5.))*(.4+.6*pud); }` });
 
 export const buildingMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }), 'building', {
-  vHead: 'attribute vec4 bd;attribute vec2 be;varying vec4 vB;varying vec2 vE;', vBody: 'vB=bd;vE=be;', fHead: 'varying vec4 vB;varying vec2 vE;',
+  vHead: 'attribute vec4 bd;attribute vec2 be;varying vec4 vB;varying vec2 vE;', vBody: 'vB=bd;vE=be;', fHead: 'uniform vec4 uShop;varying vec4 vB;varying vec2 vE;',
   fColor: /* glsl */`
+    if(uShop.w<2.){ vec2 q_=vW.xz-uShop.xy; float a_=q_.x*uShop.w-q_.y*uShop.z,b_=q_.x*uShop.z+q_.y*uShop.w; if(abs(a_)<6.45&&b_<.9&&b_>-9.7&&vW.y>12.&&vW.y<17.85) discard; } // the bike shop stands here (bikeshop.js)
     float s=floor(vB.w+.01),front=step(.25,fract(vB.w)),u=vB.x,v=vB.y,L=vB.z,H=vE.x,sd=vE.y,dist=length(vW-cameraPosition); vec3 base=diffuseColor.rgb,c=base; float win=0.,lit=0.,trim=0.;
     float fl=s==0.?2.8:s==2.?4.1:s==4.?3.6:s==8.?3.1:s==5.?H:s==3.?4.6:3.1, cw=s==0.?3.:s==1.?2.7:s==2.?2.4:s==4.?1.5:s==3.?3.4:s==5.?7.:s==7.?3.6:3.4;
     if(s<12.&&s!=9.){

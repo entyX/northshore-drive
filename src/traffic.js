@@ -401,7 +401,7 @@ export class Traffic {
   update(dt, player, focus) {
     this.player = player; const solid = (p) => ({ x: p.x, y: p.y, z: p.z, h: p.h, hl: p.spec.L / 2, hw: p.spec.W / 2, v: 0, id: 1e9, still: true, car: p }); // parked cars, and police cars that have stopped
     this.still = [...(this.obstacles || []), ...(this.sirens || []).filter((p) => !this.obstacles?.includes(p) && p !== player)].filter((p) => Math.abs(p.x - focus.x) < 470 && Math.abs(p.z - focus.z) < 470).map((p) => { const o = solid(p); if (Math.abs(p.speed ?? 0) > 1) { o.v = Math.abs(p.speed); o.still = false; } return o; });
-    this.giving = []; for (const p of this.walkers || []) { if (Math.abs(p.x - focus.x) > 470 || Math.abs(p.z - focus.z) > 470) continue; if (p.crossing) this.still.push({ x: p.x, y: p.y, z: p.z, h: p.h, hl: 0.5 + p.speed * 0.6, hw: 0.45, v: 0, id: 1e9, still: false }); else if (p.waiting && p.at.light === null && !this.giving.some((o) => o.at === p.at)) this.giving.push({ at: p.at, x: p.at.x, y: p.at.y, z: p.at.z, h: p.at.h, hl: 0.9, hw: p.at.hw, v: 0, id: 1e9, still: false, give: true }); } // people on the road, and crossings where someone waits
+    this.giving = []; for (const p of this.walkers || []) { if (Math.abs(p.x - focus.x) > 470 || Math.abs(p.z - focus.z) > 470) continue; if (p.crossing) this.still.push({ x: p.x, y: p.y, z: p.z, h: p.h, hl: 0.5 + p.speed * 0.6, hw: p.narrow || 0.45, v: p.narrow ? p.speed : 0, id: 1e9, still: false }); else if (p.waiting && p.at.light === null && !this.giving.some((o) => o.at === p.at)) this.giving.push({ at: p.at, x: p.at.x, y: p.at.y, z: p.at.z, h: p.at.h, hl: 0.9, hw: p.at.hw, v: 0, id: 1e9, still: false, give: true }); } // people on the road, and crossings where someone waits
     this.t += dt; const P = this.list, px = focus.x, pz = focus.z; if (this.on && P.length < this.max) this.spawn(px, pz, P.length < this.max * 0.6 && this.t < 3); while (P.length > (this.on ? this.max : 0)) P.pop();
     this.zip();
     for (let i = P.length - 1; i >= 0; i--) {
@@ -436,7 +436,10 @@ export class Traffic {
     }
     if (player) this.collide(player);
   }
+  /** Takes a car out of the traffic, for good: { spec, color }. */
+  release(c) { const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); c.dead = true; return { spec: this.kinds[c.kind].spec, color: `#${COLORS[c.col % COLORS.length].getHexString()}` }; }
   collide(p) {
+    if (p.body) return; // the physics world sees to it
     for (const c of this.list) { if (Math.abs(c.y - p.y) > 2.2) continue; const S = this.kinds[c.kind].spec, reach = (p.spec.L + S.L) / 2 + 0.5; if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 > reach * reach) continue; let best = null;
       for (const i of [-1, -0.33, 0.33, 1]) for (const j of [-1, -0.33, 0.33, 1]) { const a = i * (p.spec.L / 2 - p.spec.W / 2), b = j * (S.L / 2 - S.W / 2), dx = p.x + Math.sin(p.h) * a - c.x - Math.sin(c.h) * b, dz = p.z + Math.cos(p.h) * a - c.z - Math.cos(c.h) * b, d = Math.hypot(dx, dz), dep = (p.spec.W + S.W) / 2 - d; if (dep > 0 && (!best || dep > best[2])) best = [dx / (d || 1), dz / (d || 1), dep, a]; }
       if (best) { const share = S.mass / (S.mass + p.spec.mass), n = p.bump(best[0], best[1], best[2] * share, best[3], 0.1); c.x -= best[0] * best[2] * (1 - share); c.z -= best[1] * best[2] * (1 - share); if (n > 1.2) { const k = n * clamp(p.spec.mass / S.mass, 0.3, 2.4) * 0.75; if (!(c.stun > 0)) { c.kx = Math.sin(c.h) * c.v * 0.5; c.kz = Math.cos(c.h) * c.v * 0.5; c.kr = 0; } c.kx -= best[0] * k; c.kz -= best[1] * k; c.kr = (c.kr || 0) + (Math.random() - 0.5) * n * 0.22; c.stun = 5; c.v = 0; } } }

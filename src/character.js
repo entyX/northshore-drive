@@ -1,5 +1,6 @@
 /** An original person built from code: rigid, overlapping limbs posed by a small procedural animator. */
 import * as THREE from 'three';
+import { gait, turns, overlay, spread, local, N } from './rig.js';
 export const OUTFITS = [
   { name: 'Hoodie and jeans', top: '#3f6b5a', trim: '#d9d5c7', legs: '#2f3f57', shoes: '#e8e6df', hood: true },
   { name: 'Rain shell', top: '#d08a1e', trim: '#2a2f33', legs: '#3b3f42', shoes: '#4a3a2c', hood: true, pack: '#2f4858', long: true },
@@ -20,7 +21,7 @@ function tube(rings, seg = 12) {
 }
 
 export class Character {
-  constructor(look = {}) { this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }); this.phase = 0; this.t = 0; this.run = 0; this.move = 0; this.airT = 0; this.crouch = 0; this.sit = 0; this.dress(look); }
+  constructor(look = {}) { this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }); this.phase = 0; this.t = 0; this.run = 0; this.move = 0; this.airT = 0; this.crouch = 0; this.sit = 0; this.P = new Float32Array(N); this.q = new Float32Array(52); this.dress(look); }
   part(parent, x, y, z, ...geos) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); for (const q of geos) { const m = new THREE.Mesh(q, this.mat); m.castShadow = true; g.add(m); } return g; }
   dress({ outfit = 0, skin = 1, hair = 0 }) {
     this.root.traverse((o) => o.geometry?.dispose()); this.root.clear(); const o = OUTFITS[outfit] || OUTFITS[0], s = SKINS[skin] || SKINS[1], h = HAIR[skin % 3], T = o.top, L = o.legs, sleeve = o.tee ? s : T, dark = new THREE.Color(T).multiplyScalar(0.78).getStyle();
@@ -35,18 +36,18 @@ export class Character {
     this.legs = [1, -1].map((k) => { const up = this.part(this.hips, k * 0.088, 0, 0, tube([[0.05, 0.07, 0.085, 0, 0, L], [-0.04, 0.086, 0.096, 0, 0, L], [-0.2, 0.074, 0.083, 0, 0, L], ...(o.shorts ? [[-0.27, 0.078, 0.085, 0, 0, L], [-0.272, 0.058, 0.064, 0, 0, s]] : []), [-0.37, 0.056, 0.062, 0, 0, o.shorts ? s : L], [-0.45, 0.053, 0.058, 0, 0, o.shorts ? s : L]])), c = o.shorts ? s : L, low = this.part(up, 0, -THIGH, 0, tube([[0.03, 0.052, 0.057, 0, 0, c], [-0.08, 0.054, 0.062, 0, -0.01, c], [-0.17, 0.05, 0.057, 0, -0.012, c], [-0.33, o.shorts ? 0.033 : 0.047, o.shorts ? 0.037 : 0.053, 0, -0.004, o.shorts ? '#f0efe9' : c], [-0.39, o.shorts ? 0.034 : 0.05, o.shorts ? 0.038 : 0.057, 0, 0, o.shorts ? '#f0efe9' : c]])), S = o.shoes, foot = this.part(low, 0, -SHIN, 0, tube([[-ANKLE, 0.042, 0.128, 0, 0.055, '#2a2826'], [-0.052, 0.046, 0.134, 0, 0.055, '#2a2826'], [-0.05, 0.045, 0.13, 0, 0.053, S], [-0.02, 0.042, 0.1, 0, 0.028, S], [0.015, 0.038, 0.056, 0, -0.004, S], [0.03, 0.036, 0.048, 0, -0.006, S]], 14)); return { up, low, foot, k }; });
   }
   setEnv(tex) { this.mat.envMap = tex; this.mat.envMapIntensity = 0.5; this.mat.needsUpdate = true; }
-  /** a: { speed, run, air, vy, landed, sit 0..1, reach 0..1, grade, punch: { k 0..1, side 1 left or -1 right } } */
+  /** a: { speed, air, landed, sit 0..1, reach 0..1, grade, act: { name, t, side } a clip from rig.js laid over walking } */
   pose(dt, a) {
     this.t += dt; const k = (r) => 1 - Math.exp(-dt * r), sp = a.speed; this.move += (clamp(sp / 1.4, 0, 1) - this.move) * k(12); this.run += (clamp((sp - 2.4) / 2.6, 0, 1) - this.run) * k(9); this.airT += ((a.air ? 1 : 0) - this.airT) * k(14); this.crouch = Math.max(this.crouch - dt * 3.2, a.landed ? clamp(a.landed / 9, 0, 0.6) : 0); this.sit += ((a.sit || 0) - this.sit) * k(16);
-    const M = this.move, R = this.run, A = this.airT, S = this.sit, stride = mix(1.45, 2.75, R); this.phase = (this.phase + (sp * dt) / stride) % 1; const p = this.phase * Math.PI * 2, breathe = Math.sin(this.t * 1.7);
-    let low = 1e9; for (const l of this.legs) {
-      const q = p + (l.k > 0 ? 0 : Math.PI), swing = Math.sin(q), lift = Math.max(0, Math.cos(q)); let hip = mix(swing * 0.42 + 0.03, swing * 0.78 + 0.22, R) * M, knee = mix(0.08 + lift ** 1.4 * 0.95, 0.28 + lift ** 1.1 * 1.65, R) * M; hip += knee * 0.22;
-      hip = mix(hip, l.k > 0 ? 0.75 : 0.1, A); knee = mix(knee, l.k > 0 ? 1.15 : 0.6, A); const c = this.crouch * (1 - S); hip += c * 0.9; knee += c * 1.7; hip = mix(hip, 1.45, S); knee = mix(knee, 1.35, S);
-      l.up.rotation.set(-hip, 0, l.k * 0.025); l.low.rotation.x = knee; const flat = hip - knee; l.foot.rotation.x = mix(clamp(flat * 0.85 - Math.max(0, -swing) * 0.35 * M * (1 - lift), -0.6, 0.7), 0.35, A) * (1 - S);
-      low = Math.min(low, -(THIGH * Math.cos(hip) + SHIN * Math.cos(hip - knee)) - ANKLE);
-    }
-    const bob = R * M * (1 - A) * 0.045 * (0.5 + 0.5 * Math.cos(p * 2)); this.hips.position.y = mix(mix(-low, HIP, A), 0.42, S) + bob; this.hips.rotation.set(0, Math.sin(p) * -0.09 * M, Math.cos(p) * 0.03 * M * (1 - R)); const lean = mix(0.03, 0.2, R) * M + this.crouch * 0.5 + A * 0.1 - S * 0.18 + clamp(a.grade || 0, -0.4, 0.4) * 0.35 * M, J = a.punch, jab = J ? (J.k < 0.3 ? -Math.sin((J.k / 0.3) * Math.PI) * 0.35 + (J.k / 0.3) ** 3 : J.k < 0.45 ? 1 : Math.max(0, 1 - ((J.k - 0.45) / 0.55) ** 1.4)) : 0;
-    this.chest.rotation.set(lean + breathe * 0.008 + Math.max(0, jab) * 0.1, Math.sin(p) * mix(0.14, 0.24, R) * M - (J ? J.side * jab * 0.55 : 0), 0); this.chest.scale.set(1, 1, 1 + breathe * 0.012 * (1 - M)); this.head.rotation.set(-lean * 0.8 + breathe * 0.006, -Math.sin(p) * 0.1 * M + Math.sin(this.t * 0.37) * 0.16 * (1 - M), 0);
-    for (const r of this.arms) { const s = Math.sin(p + (r.k > 0 ? Math.PI : 0)); let sh = mix(s * 0.36, s * 0.72 - 0.05, R) * M, el = mix(0.16, mix(0.28 + Math.max(0, s) * 0.2, 1.5, R), M), out = mix(0.075, 0.1, M); sh = mix(sh, 0.35, A); out = mix(out, 0.5, A); el = mix(el, 0.6, A); sh = mix(sh, 0.75, S); el = mix(el, 0.75, S); if (a.reach && r.k > 0) { sh = mix(sh, 0.95, a.reach); el = mix(el, 0.35, a.reach); } if (J) { const f = Math.max(0, jab), up = Math.min(1, J.k * 7, (1 - J.k) * 4); if (r.k === J.side) { sh = mix(sh, mix(0.55, 1.62, f), up); el = mix(el, mix(2.15, 0.06, f), up); out = mix(out, mix(0.2, -0.12, f), up); } else { sh = mix(sh, 0.95, up); el = mix(el, 1.95, up); out = mix(out, 0.02, up); } } r.up.rotation.set(-sh, 0, r.k * (out + breathe * 0.006)); r.low.rotation.set(-el, 0, -r.k * 0.05); r.hand.rotation.set(0, 0, 0); }
+    this.phase = (this.phase + (sp * dt) / mix(1.45, 2.75, this.run)) % 1; const br = Math.sin(this.t * 1.7), P = gait(this.P, { phase: this.phase, M: this.move, R: this.run, A: this.airT, S: this.sit, crouch: this.crouch, grade: a.grade, reach: a.reach, br, t: this.t });
+    if (a.act) overlay(P, a.act.name, a.act.t, a.act.side, this.move); this.chest.scale.set(1, 1, 1 + br * 0.012 * (1 - this.move)); this.set(turns(P, this.q), P);
   }
+  /** The joints in the order of rig.js. */
+  get joints() { const [l, r] = this.arms, [a, b] = this.legs; return [this.hips, this.chest, this.head, l.up, l.low, r.up, r.low, a.up, a.low, a.foot, b.up, b.low, b.foot]; }
+  /** Local turns of all joints, and where the hips are above the root. */
+  set(q, hip) { this.joints.forEach((g, i) => g.quaternion.fromArray(q, i * 4)); this.hips.position.set(hip[0], hip[1], hip[2]); }
+  /** Where every joint is right now, to start a fall from. */
+  spread(root) { const q = new Float32Array(52); this.joints.forEach((g, i) => g.quaternion.toArray(q, i * 4)); return spread(q, this.hips.position.toArray(), root); }
+  /** Joints given in the world, from a fall. */
+  show(world) { this.root.position.set(world.p[0], world.p[1], world.p[2]); this.root.rotation.set(0, 0, 0); this.set(local(world.q, this.q), [0, 0, 0]); }
 }

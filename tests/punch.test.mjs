@@ -2,9 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Walker, WALK, RUN } from '../src/walker.js';
-import { Punch, JAB, LAND } from '../src/punch.js';
+import * as THREE from 'three';
+import { Punch } from '../src/punch.js';
+import { CLIPS } from '../src/rig.js';
+import { Rigid, loadJolt } from '../src/rigid.js';
+import { Falls } from '../src/falls.js';
+import { carTurn } from '../src/impact.js';
 import { People } from '../src/people.js';
-import { w, roads, game } from './city.mjs';
+import { w, roads, game, random } from './city.mjs';
 const G = game(), g = G.ground, dt = 1 / 60, flat = Object.assign(Object.create(g), { grip: 1, height: () => 0, onDeck: () => false, kind: () => 1, hit: () => null, furniture: null, decks: new Map(), solid: new Map() });
 const on = (over = {}) => { const p = new Walker(Object.assign(Object.create(flat), over)); p.place(0, 0, 0, 0); return p; }, go = (p, s, i) => { for (let t = 0; t < s - 1e-6; t += dt) p.step(dt, i); return p; };
 
@@ -21,13 +26,29 @@ test('jumps: one per press, forgiving at an edge and just before landing', () =>
 });
 
 const fighter = (o = {}) => { const walker = on(o.over || {}); return { walking: true, walker }; };
-test('a punch lands once, after the swing, and cannot be spammed', () => {
-  const hits = [], player = fighter({ over: { hit: (x, z) => (z > 0.6 ? [0, 0, 1] : null) } }), P = new Punch({ player, ground: player.walker.g, on: { wall: () => hits.push(P.t) } }); assert.ok(P.start()); assert.ok(!P.start()); for (let i = 0; i < 60; i++) P.update(dt); assert.equal(hits.length, 1); assert.ok(hits[0] >= LAND && hits[0] < LAND + 0.03); assert.equal(P.pose, null); const a = P.side; assert.ok(P.start()); assert.equal(P.side, -a, 'the other hand'); assert.ok(P.pose.k < 0.1 && JAB < 0.6); player.walking = false; P.t = 9; assert.ok(!P.start(), 'not from a car');
+test('blows land once, chain into a combination, and only on foot', () => {
+  const hits = [], player = fighter({ over: { hit: (x, z) => (z > 0.6 ? [0, 0, 1] : null) } }), P = new Punch({ player, ground: player.walker.g, on: { wall: (m) => hits.push([m, P.t]) } }), run = (n) => { for (let i = 0; i < n; i++) { player.walker.h = player.walker.vx = player.walker.vz = 0; P.update(dt); } };
+  assert.ok(P.start()); assert.ok(!P.start(), 'not twice at once'); run(80); assert.deepEqual(hits.map((h) => h[0]), ['haymaker']); assert.ok(Math.abs(hits[0][1] - CLIPS.haymaker.hit) < 0.03); assert.equal(P.pose, null);
+  P.since = 9; hits.length = 0; P.start(); run(12); P.start(); run(30); P.start(); run(90); assert.deepEqual(hits.map((h) => h[0]), ['haymaker', 'hook', 'uppercut'], 'presses during a swing follow on'); hits.length = 0; P.since = 9; P.start('foot'); run(80); P.start('foot'); run(90); assert.deepEqual(hits.map((h) => h[0]), ['kick', 'roundhouse']); player.walking = false; assert.ok(!P.start(), 'not from a car');
 });
-test('people step back and hurry off, unhurt; those behind the player are not hit', () => {
-  const people = new People({ w, ground: g, roads, life: { benches: [], tables: [], racks: [] } }); people.max = 60; people.time = 'day'; const foot = { x: 20, z: 60, speed: 0, h: 0 }; for (let i = 0; i < 200; i++) people.update(0.05, { eye: { x: foot.x, z: foot.z, h: 0 }, foot, cars: [], t: i * 0.05 });
-  const p = people.list.find((q) => q.kind === 'walk'); assert.ok(p, 'someone is out walking'); const walker = new Walker(g); walker.place(p.x, p.z - 0.9, 0, p.y); walker.x = p.x; walker.z = p.z - 0.9; walker.y = p.y; const P = new Punch({ player: { walking: true, walker }, people, ground: g, on: {} }), n = people.list.length;
-  walker.h = Math.PI; for (const q of people.list) if (q !== p && Math.hypot(q.x - walker.x, q.z - walker.z) < 2.5) q.x += 50; assert.notEqual(P.hit(), 'person'); walker.h = 0; const from = [p.x, p.z]; assert.equal(P.hit(), 'person'); assert.ok(p.scare > 0); for (let i = 0; i < 60; i++) people.update(dt, { eye: { x: foot.x, z: foot.z, h: 0 }, foot: { x: walker.x, z: walker.z, speed: 0, h: 0 }, cars: [], t: 10 + i * dt });
-  assert.ok(Math.hypot(p.x - from[0], p.z - from[1]) > 0.4, 'moved back'); assert.ok(people.list.includes(p) && people.list.length >= n - 5); assert.ok([p.x, p.y, p.z].every(Number.isFinite));
+/** Someone out walking, with the player a step away and facing them. */
+function meeting(falls) {
+  const people = new People({ w, ground: g, roads, life: { benches: [], tables: [], racks: [] }, random: random(4) }); people.max = 60; people.time = 'day'; const eye = { x: 20, z: 60, h: 0 }; for (let i = 0; i < 200; i++) people.update(0.05, { eye, foot: null, cars: [], t: i * 0.05 }); people.falls = falls;
+  const p = people.list.find((q) => q.kind === 'walk' && !g.hit(q.x, q.z, 2, q.y)), walker = new Walker(g); assert.ok(p, 'someone is out walking'); walker.place(p.x, p.z - 0.9, 0, p.y); walker.h = 0; for (const q of people.list) if (q !== p && Math.hypot(q.x - walker.x, q.z - walker.z) < 3) q.x += 50; return { people, p, walker, eye };
+}
+test('without physics people step back and hurry off; those behind the player are not hit', () => {
+  const { people, p, walker, eye } = meeting(null), P = new Punch({ player: { walking: true, walker }, people, ground: g, on: {} }); walker.h = Math.PI; assert.notEqual(P.hit(), 'person'); walker.h = 0; const from = [p.x, p.z]; assert.equal(P.hit(), 'person'); assert.ok(p.scare > 0);
+  for (let i = 0; i < 60; i++) people.update(dt, { eye, foot: { x: walker.x, y: walker.y, z: walker.z, speed: 0, h: 0 }, cars: [], t: 10 + i * dt }); assert.ok(Math.hypot(p.x - from[0], p.z - from[1]) > 0.4, 'moved back'); assert.ok(people.list.includes(p));
 });
+const J = await loadJolt();
+test('a haymaker puts someone on the ground, and they get up again', () => {
+  const R = new Rigid(J, g), falls = new Falls(R, g), { people, p, walker, eye } = meeting(falls), P = new Punch({ player: { walking: true, walker }, people, ground: g, on: {} }), from = [p.x, p.z]; P.name = 'haymaker'; assert.equal(P.hit(), 'person'); assert.ok(p.fall, 'falling'); let low = 9, t = 0;
+  while (p.fall && t < 15) { R.step(dt, walker.x, walker.y, walker.z); falls.update(dt); people.update(dt, { eye, foot: { x: walker.x, y: walker.y, z: walker.z, speed: 0, h: 0 }, cars: [], t: 10 + t }); if (p.fall) low = Math.min(low, p.fall.y - g.height(p.x, p.z, p.y + 0.5)); t += dt; }
+  assert.ok(low < 0.35, `hips came down to ${low}`); assert.ok(!p.fall && t > 2 && t < 12, `up after ${t} s`); assert.ok(p.z - from[1] > 0.3, 'fell away from the blow'); assert.ok([p.x, p.y, p.z].every(Number.isFinite)); assert.equal(R.solids.size, 0, 'nothing left behind');
+});
+test('a car knocks down whoever does not get out of the way', () => {
+  const R = new Rigid(J, g), falls = new Falls(R, g), { people, p, eye } = meeting(falls), car = { x: p.x - 6, y: p.y, z: p.z, h: Math.PI / 2, vf: 11, vl: 0, r: 0 }, spec = { L: 4.6, W: 1.8 }; let hit = null; people.on.runDown = (q, a) => { hit = [q, a.v]; }; p.saw = car; p.quick = 9; p.pace = 0; p.v = 0;
+  for (let i = 0; i < 90; i++) { car.x += car.vf * dt; car.z = p.fall ? car.z : p.z; people.update(dt, { eye, cars: [{ sim: car, spec, own: true }], t: 10 + i * dt }); R.step(dt, car.x, car.y, car.z); falls.update(dt); } assert.equal(hit?.[0], p); assert.ok(p.fall || people.list.includes(p)); assert.ok(car.vf > 10.9, 'no invisible brake');
+});
+test('the turn given to the physics is the turn that is drawn', () => { const o = new THREE.Object3D(); o.rotation.order = 'YXZ'; o.rotation.set(-0.2, 1.1, -0.3); const q = carTurn(1.1, 0.2, 0.3); o.quaternion.toArray().forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-6)); });
 test('snowmen burst, other street furniture only thuds', () => { for (const [kind, burst] of [['snowman', 1], ['lamp', 0]]) { let n = 0; const o = { kind }, heard = [], player = fighter({ over: { furniture: { hit: (x, z) => (z > 0.6 ? [0, 0, 1, o] : null), strike: (q) => { assert.equal(q, o); n++; } } } }), P = new Punch({ player, ground: player.walker.g, on: { thing: (q) => heard.push(q.kind) } }); assert.equal(P.hit(), kind); assert.equal(n, burst); assert.deepEqual(heard, [kind]); } });

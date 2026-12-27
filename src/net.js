@@ -4,7 +4,7 @@
 import { CARS } from './vehicles.js';
 import { ALL_CARS } from './cars.js';
 
-export const VERSION = 2, MAX_PLAYERS = 8;
+export const VERSION = 3, MAX_PLAYERS = 8;
 const PREFIX = 'northshore-drive-v1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 const SEND_MS = 50, DELAY_MS = 110, SILENCE_MS = 12000, CONNECT_MS = 20000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -17,7 +17,11 @@ export function readCode(text) { const link = /join=([a-z0-9]+)/i.exec(text), c 
 export function cleanPlayer(m) { const name = (typeof m?.name === 'string' ? m.name.slice(0, 200) : '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Driver', car = ALL_CARS.some((c) => c.id === m?.car) ? m.car : CARS[0].id, paint = typeof m?.paint === 'string' && /^#[0-9a-f]{6}$/i.test(m.paint) ? m.paint : ALL_CARS.find((c) => c.id === car).color; return { name, car, paint }; }
 /** [time ms, x, y, z, heading, pitch, roll, forward speed, side speed, steer, flags] */
 export const cleanState = (d) => Array.isArray(d) && d.length === 11 && d.every(Number.isFinite) && Math.abs(d[1]) < 2e4 && Math.abs(d[2]) < 5e3 && Math.abs(d[3]) < 2e4 && Math.abs(d[7]) < 200 && Math.abs(d[8]) < 200 ? d : null;
-export const BRAKE = 1, LIGHTS = 2, WALK = 4, JUMP = 8;
+export const BRAKE = 1, LIGHTS = 2, WALK = 4, JUMP = 8, DOWN = 1 << 16, RIDE = 1 << 17;
+/** On foot, bits 11 to 14 say which move is being made, bit 15 its side, and the pitch carries how far into it they are. Riding: bits 18 and 19 say on what, and pitch, roll and steer mean what they do for a car. */
+export const ACTS = ['', 'haymaker', 'hook', 'uppercut', 'kick', 'roundhouse', 'dropkick', 'shove', 'flinch', 'tackle'];
+export const packAct = (a) => (a ? (Math.max(0, ACTS.indexOf(a.name)) << 11) | (a.side > 0 ? 1 << 15 : 0) : 0), readAct = (f, t) => { const name = ACTS[(f >> 11) & 15]; return name ? { name, t, side: f & (1 << 15) ? 1 : -1 } : null; };
+export const packRide = (k) => RIDE | ((k & 3) << 18), readRide = (f) => (f & RIDE ? (f >> 18) & 3 : -1);
 /** On foot, the spare flag bits carry how the player looks. */
 export const packLook = (l) => ((l.outfit & 3) << 4) | ((l.skin & 7) << 6) | ((l.hair & 3) << 9);
 export const readLook = (f) => ({ outfit: (f >> 4) & 3, skin: (f >> 6) & 7, hair: (f >> 9) & 3 });
@@ -76,7 +80,8 @@ export class Room {
       const link = this.links.get(id); if (!link) return; link.heard = performance.now();
       if (m.k === 's') { const d = cleanState(m.d); if (d) { this.players.get(id)?.push(d, link.heard); this.relay({ k: 's', id, d }, id, true); } }
       else if (m.k === 'me') { this.add(id, m); this.relay({ k: 'me', id, ...cleanPlayer(m) }, id); }
-      else if (m.k === 'hit') { const h = { k: 'hit', id, to: m.to, v: m.v }; if (m.to === 0) this.onHit(h); else this.post(this.links.get(m.to), h); } });
+      else if (m.k === 'hit') { const h = { k: 'hit', id, to: m.to, v: m.v }; if (m.to === 0) this.onHit(h); else this.post(this.links.get(m.to), h); }
+      else if (m.k === 'blow') { const h = { k: 'blow', id, to: m.to, v: m.v, hit: m.hit, down: !!m.down }; if (m.to === 0) this.onBlow(h); else this.post(this.links.get(m.to), h); } });
     const gone = () => { clearTimeout(early); if (live() && id > 0) this.drop(id); }; c.on('close', gone); c.on('error', gone);
   }
   drop(id) { const l = this.links.get(id); if (!l) return; this.links.delete(id); l.c.close(); this.remove(id); this.relay({ k: 'bye', id }); }
@@ -91,7 +96,7 @@ export class Room {
       else if (m.k === 'in' && !this.active && Array.isArray(m.players)) { this.id = m.id; for (const p of m.players.slice(0, MAX_PLAYERS)) if (Number.isInteger(p?.id) && p.id !== m.id) { this.add(p.id, p, true); this.players.get(p.id).push(p.d, link.heard); } this.go(); this.api.setWorld(m.world); this.api.joined(this.players.get(0)); }
       else if (m.k === 's') this.players.get(m.id)?.push(m.d, link.heard);
       else if (m.k === 'me' && Number.isInteger(m.id) && m.id !== this.id) this.add(m.id, m);
-      else if (m.k === 'bye') this.remove(m.id); else if (m.k === 'hit') this.onHit(m); else if (m.k === 'world') this.api.setWorld(m.world); });
+      else if (m.k === 'bye') this.remove(m.id); else if (m.k === 'hit') this.onHit(m); else if (m.k === 'blow') this.onBlow(m); else if (m.k === 'world') this.api.setWorld(m.world); });
     const gone = () => live() && this.fail(this.active ? 'The host left, so the game ended' : 'Could not connect. The game may have ended, or a network is blocking it'); c.on('close', gone); c.on('error', gone);
   }
 
@@ -104,15 +109,26 @@ export class Room {
     if (this.isHost && this.api.world().time !== this.sentTime) { const world = this.api.world(); this.sentTime = world.time; this.relay({ k: 'world', world }); }
     this.relay({ k: 's', id: this.id, d: this.api.state() }, undefined, true);
   }
-  onHit(m) { const p = this.players.get(m.id), v = m.v, now = performance.now(); if (!p || m.to !== this.id || now < p.hitUntil || !Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) return; const l = Math.hypot(v[0], v[1]), k = l > 25 ? 25 / l : 1; p.hitUntil = now + 350; this.api.hit(v[0] * k, v[1] * k, clamp(v[2], -7, 7)); }
+  /** Another player's fist, foot or car has caught this one. Everything is limited, whatever they send. */
+  onBlow(m) {
+    const p = this.players.get(m.id), now = performance.now(), ok = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite); if (!p || m.k !== 'blow' || m.to !== this.id || now < (p.blowUntil || 0) || !ok(m.v, 3) || !ok(m.hit, 4)) return; p.blowUntil = now + 250; const l = Math.hypot(...m.v), k = l > 14 ? 14 / l : 1, i = Math.hypot(m.hit[1], m.hit[2], m.hit[3]), q = i > 120 ? 120 / i : 1; this.api.blow?.({ v: m.v.map((x) => x * k), hit: [clamp(Math.round(m.hit[0]), 0, 12), m.hit[1] * q, m.hit[2] * q, m.hit[3] * q], down: !!m.down }, p);
+  }
+  /** Tells another player that they were struck. b: { v, hit, down } as punch.js makes it. */
+  blow(to, b) { this.post(this.links.get(this.isHost ? to : 0), { k: 'blow', id: this.id, to, v: b.v, hit: b.hit, down: !!b.down }); }
+  onHit(m) { if (m.k !== 'hit') return; const p = this.players.get(m.id), v = m.v, now = performance.now(); if (!p || m.to !== this.id || now < p.hitUntil || !Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) return; const l = Math.hypot(v[0], v[1]), k = l > 25 ? 25 / l : 1; p.hitUntil = now + 350; this.api.hit(v[0] * k, v[1] * k, clamp(v[2], -7, 7), p); }
   /** Keep the local car out of the others. Whoever notices a crash first tells the other player. */
   collide(sim) {
     const now = performance.now(), jumped = this.at && Math.hypot(sim.x - this.at[0], sim.z - this.at[1]) > 15; this.at = [sim.x, sim.z];
-    for (const p of this.players.values()) { if (jumped) p.ghost = true; const o = p.pose; if (!o) continue; if (o.flags & WALK) { p.ghost = true; continue; } /* people are never hit */ const c = overlap(sim, sim.spec, o, p.spec); if (!c) { p.ghost = false; continue; } if (p.ghost) continue; // arrived on top of each other: pass through until clear
+    for (const p of this.players.values()) { if (jumped) p.ghost = true; const o = p.pose; if (!o) continue; if (o.flags & WALK) { p.ghost = true; this.runDown(sim, p, o, now); continue; } const c = overlap(sim, sim.spec, o, p.spec); if (!c) { p.ghost = false; continue; } if (p.ghost) continue; // arrived on top of each other: pass through until clear
       const [nx, nz, dep, arm, arm2] = c, share = p.spec.mass / (p.spec.mass + sim.spec.mass), f = Math.sin(sim.h), g = Math.cos(sim.h), F = Math.sin(o.h), C = Math.cos(o.h); sim.x += nx * dep * share; sim.z += nz * dep * share;
       const rel = (f * sim.vf + g * sim.vl - F * o.vf - C * o.vl) * nx + (g * sim.vf - f * sim.vl - C * o.vf + F * o.vl) * nz; if (rel > -0.5 || now < p.hitUntil) continue; // their screen needs a moment to show the last one
-      const k = -rel * 1.15; shove(sim, nx * k * share, nz * k * share, arm); p.hitUntil = now + 350; const m = { k: 'hit', id: this.id, to: p.id, v: [-nx * k * (1 - share), -nz * k * (1 - share), arm2] }; this.post(this.links.get(this.isHost ? p.id : 0), m); }
+      const k = -rel * 1.15; shove(sim, nx * k * share, nz * k * share, arm); p.hitUntil = now + 350; const m = { k: 'hit', id: this.id, to: p.id, v: [-nx * k * (1 - share), -nz * k * (1 - share), arm2] }; this.post(this.links.get(this.isHost ? p.id : 0), m); this.api.crash?.(p, nx, nz, -rel, arm, arm2); }
     this.at = [sim.x, sim.z];
+  }
+  /** A friend on foot in the way of this car: they fall on their own screen, and everybody sees it. The car is not slowed. */
+  runDown(sim, p, o, now) {
+    const v = Math.hypot(sim.vf, sim.vl), f = Math.sin(sim.h), g = Math.cos(sim.h), dx = o.x - sim.x, dz = o.z - sim.z, c = sim.spec; if (v < 2.5 || o.flags & DOWN || now < p.hitUntil || Math.abs(o.y - sim.y) > 2 || Math.abs(dx * f + dz * g) > c.L / 2 + 0.35 || Math.abs(dx * g - dz * f) > c.W / 2 + 0.3) return;
+    p.hitUntil = now + 1500; const x = f * sim.vf + g * sim.vl, z = g * sim.vf - f * sim.vl, m = Math.min(110, v * 8); this.blow(p.id, { v: [x * 0.8, Math.min(3.4, v * 0.2), z * 0.8], hit: [8, (x / v) * m, 0, (z / v) * m], down: true }); this.api.ran?.(p, v);
   }
   fail(text) { this.leave(); this.api.message(text); }
   leave() { this.run++; clearTimeout(this.timer); clearInterval(this.beat); const p = this.peer; this.peer = null; this.links.clear(); this.players.clear(); this.at = null; this.code = ''; try { p?.destroy(); } catch { /* already closed */ } if (this.status !== 'off') this.set('off'); }

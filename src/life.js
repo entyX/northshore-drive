@@ -1,36 +1,37 @@
-/** Benches, picnic tables, bike racks with bikes in them, and the crows that fly in to the North Creek wetland at dusk. */
+/** Benches, picnic tables, and the crows that fly in to the North Creek wetland at dusk. */
 import * as THREE from 'three';
 import { terrain } from './data.js';
 import { U } from './materials.js';
-import { bikeShape, propLike, BIKE_PAINT } from './walkers.js';
+import { propLike } from './walkers.js';
 import { merge, tint } from './shapes.js';
-const box = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return tint(g, c); }, hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
+import { Breakables } from './breakable.js';
+const box = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return tint(g, c); };
 const WOOD = '#8a6746', IRON = '#2c3133', STEEL = '#9aa1a3';
 
-export function loadLife(base) {
-  return (async () => { const r = await fetch(`${base}data/life.json.gz`); if (!r.ok) throw new Error('Benches and crows missing. Run "npm run life:build".'); let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2); if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return JSON.parse(new TextDecoder().decode(b)); })();
-}
+const unpack = async (url, need) => { const r = await fetch(url); if (!r.ok) { if (need) throw new Error(need); return {}; } let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2); if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return JSON.parse(new TextDecoder().decode(b)); };
+export async function loadLife(base) { const [life, rides] = await Promise.all([unpack(`${base}data/life.json.gz`, 'Benches and crows missing. Run "npm run life:build".'), unpack(`${base}data/rides.json.gz`).catch(() => ({}))]); return Object.assign(life, rides); }
 /** Things to bump into: circles for the shared collision grid in physics.js. */
 export function addSolids(ground, life) {
-  const S = ground.solid, add = (x, z, r, h) => { const k = `${Math.floor(x / 20)},${Math.floor(z / 20)}`; (S.get(k) || S.set(k, []).get(k)).push([x, z, r, h]); }, row = (list, l, r, h, across) => { for (const [x, z, a] of list) { const q = a / 100 + (across ? Math.PI / 2 : 0); for (const s of [-l, 0, l]) add(x / 10 + Math.sin(q) * s, z / 10 + Math.cos(q) * s, r, h); } };
-  row(life.benches, 0.6, 0.22, 0.5, true); row(life.tables, 0.65, 0.5, 0.8, false); for (const [x, z, a, n] of life.racks) for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * 0.9; add(x / 10 + Math.sin(a / 100) * s, z / 10 + Math.cos(a / 100) * s, 0.16, 0.85); }
+  const B = (ground.breakables ||= new Breakables().attach(ground.furniture)); let o = null; const S = ground.solid, add = (x, z, r, h) => { const k = `${Math.floor(x / 20)},${Math.floor(z / 20)}`; (S.get(k) || S.set(k, []).get(k)).push(o.circles[o.circles.length] = Object.assign([x, z, r, h], { item: o })); }, row = (kind, list, l, r, h, across) => { for (const p of list) { const [x, z, a] = p; o = B.of(kind, p, x / 10, z / 10); const q = a / 100 + (across ? Math.PI / 2 : 0); for (const s of [-l, 0, l]) add(x / 10 + Math.sin(q) * s, z / 10 + Math.cos(q) * s, r, h); } };
+  row('bench', life.benches, 0.6, 0.22, 0.5, true); row('table', life.tables, 0.65, 0.5, 0.8, false);
 }
 const legs = (z) => [-0.68, 0.68].map((x) => box(0.05, 0.44, 0.36, x, 0.22, z, IRON)), slats = [-0.15, 0, 0.15].map((z) => box(1.62, 0.04, 0.125, 0, 0.455, z, WOOD));
-const benchShape = (back) => { const l = [...legs(0), ...slats]; if (back) for (const [y, z] of [[0.62, -0.225], [0.78, -0.26]]) l.push(box(1.62, 0.11, 0.035, 0, y, z, WOOD)); if (back) for (const x of [-0.68, 0.68]) { const g = new THREE.BoxGeometry(0.05, 0.46, 0.04); g.rotateX(-0.2); g.translate(x, 0.63, -0.25); l.push(tint(g, IRON)); } return merge(l); };
-const tableShape = () => merge([box(0.76, 0.05, 1.8, 0, 0.75, 0, WOOD), ...[-0.62, 0.62].map((x) => box(0.27, 0.045, 1.8, x, 0.44, 0, WOOD)), ...[-0.6, 0.6].flatMap((z) => [box(1.4, 0.07, 0.07, 0, 0.4, z, '#6e5238'), ...[-1, 1].map((s) => { const g = new THREE.BoxGeometry(0.08, 0.86, 0.07); g.rotateZ(s * 0.42); g.translate(s * 0.34, 0.37, z); return tint(g, '#6e5238'); })])]);
-const hoopShape = () => { const c = new THREE.CurvePath(); const pts = [[0, 0, -0.36], [0, 0.62, -0.36], [0, 0.78, -0.3], [0, 0.85, -0.18], [0, 0.85, 0.18], [0, 0.78, 0.3], [0, 0.62, 0.36], [0, 0, 0.36]].map((p) => new THREE.Vector3(...p)); for (let i = 1; i < pts.length; i++) c.add(new THREE.LineCurve3(pts[i - 1], pts[i])); return tint(new THREE.TubeGeometry(c, 16, 0.026, 5), STEEL); };
+export const benchShape = (back) => { const l = [...legs(0), ...slats]; if (back) for (const [y, z] of [[0.62, -0.225], [0.78, -0.26]]) l.push(box(1.62, 0.11, 0.035, 0, y, z, WOOD)); if (back) for (const x of [-0.68, 0.68]) { const g = new THREE.BoxGeometry(0.05, 0.46, 0.04); g.rotateX(-0.2); g.translate(x, 0.63, -0.25); l.push(tint(g, IRON)); } return merge(l); };
+export const tableShape = () => merge([box(0.76, 0.05, 1.8, 0, 0.75, 0, WOOD), ...[-0.62, 0.62].map((x) => box(0.27, 0.045, 1.8, x, 0.44, 0, WOOD)), ...[-0.6, 0.6].flatMap((z) => [box(1.4, 0.07, 0.07, 0, 0.4, z, '#6e5238'), ...[-1, 1].map((s) => { const g = new THREE.BoxGeometry(0.08, 0.86, 0.07); g.rotateZ(s * 0.42); g.translate(s * 0.34, 0.37, z); return tint(g, '#6e5238'); })])]);
+export const hoopShape = () => { const c = new THREE.CurvePath(); const pts = [[0, 0, -0.36], [0, 0.62, -0.36], [0, 0.78, -0.3], [0, 0.85, -0.18], [0, 0.85, 0.18], [0, 0.78, 0.3], [0, 0.62, 0.36], [0, 0, 0.36]].map((p) => new THREE.Vector3(...p)); for (let i = 1; i < pts.length; i++) c.add(new THREE.LineCurve3(pts[i - 1], pts[i])); return tint(new THREE.TubeGeometry(c, 16, 0.026, 5), STEEL); };
 
 /** Fixed street furniture near the viewer. Lists are refilled only after moving 25 m. */
 export class Props {
   constructor(w, scene, life) {
-    this.at = null; this.o = new THREE.Object3D(); const M = propLike('lifeprop'), many = (g, n, mat = M) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; scene.add(m); return m; }, y = (x, z) => terrain(w, x, z) + 0.05;
-    this.sets = [[many(benchShape(true), 40), life.benches.filter((b) => b[3]).map(([x, z, h]) => [x / 10, z / 10, h / 100])], [many(benchShape(false), 24), life.benches.filter((b) => !b[3]).map(([x, z, h]) => [x / 10, z / 10, h / 100])], [many(tableShape(), 40), life.tables.map(([x, z, h]) => [x / 10, z / 10, h / 100])]];
-    const hoops = [], bikes = []; for (const [x, z, a, n] of life.racks) for (let i = 0; i < n; i++) { const h = a / 100, s = (i - (n - 1) / 2) * 0.9, px = x / 10 + Math.sin(h) * s, pz = z / 10 + Math.cos(h) * s; hoops.push([px, pz, h + Math.PI / 2]); const k = hash(px, pz); if (k < 0.55) bikes.push([px + Math.sin(h) * 0.17, pz + Math.cos(h) * 0.17, h + Math.PI / 2 + (k < 0.28 ? Math.PI : 0) + (k - 0.3) * 0.2, Math.floor(k * 97)]); }
-    const bg = bikeShape(); this.sets.push([many(hoopShape(), 90), hoops], [many(bg, 60), bikes]); this.y = y; this.sets[4][0].setColorAt(0, new THREE.Color('#fff')); this.col = new THREE.Color();
+    this.at = null; this.o = new THREE.Object3D(); const M = propLike('lifeprop'), many = (g, n, mat = M) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; scene.add(m); return m; }, y = (x, z) => terrain(w, x, z) + 0.05, at = (q) => [q[0] / 10, q[1] / 10, q[2] / 100, q];
+    this.sets = [[many(benchShape(true), 40), life.benches.filter((b) => b[3]).map(at)], [many(benchShape(false), 24), life.benches.filter((b) => !b[3]).map(at)], [many(tableShape(), 40), life.tables.map(at)]];
+    this.y = y;
   }
+  /** Something was broken or mended. */
+  again() { this.at = null; }
   update(cam) {
     if (this.at && Math.hypot(cam.x - this.at[0], cam.z - this.at[1]) < 25) return; this.at = [cam.x, cam.z]; const { o } = this;
-    for (const [m, list] of this.sets) { const l = []; for (const p of list) { const d = Math.hypot(p[0] - cam.x, p[1] - cam.z); if (d < 170) l.push([d, p]); } l.sort((a, b) => a[0] - b[0]); m.count = Math.min(l.length, m.instanceMatrix.count); m.visible = m.count > 0; for (let i = 0; i < m.count; i++) { const p = l[i][1]; o.position.set(p[0], this.y(p[0], p[1]), p[1]); o.rotation.y = p[2]; o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (p.length > 3) m.setColorAt(i, this.col.set(BIKE_PAINT[p[3] % BIKE_PAINT.length])); } m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const [m, list] of this.sets) { const l = []; for (const p of list) { const d = Math.hypot(p[0] - cam.x, p[1] - cam.z); if (d < 170 && !p[3].gone) l.push([d, p]); } l.sort((a, b) => a[0] - b[0]); m.count = Math.min(l.length, m.instanceMatrix.count); m.visible = m.count > 0; for (let i = 0; i < m.count; i++) { const p = l[i][1]; o.position.set(p[0], this.y(p[0], p[1]), p[1]); o.rotation.y = p[2]; o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.instanceMatrix.needsUpdate = true; }
   }
 }
 
