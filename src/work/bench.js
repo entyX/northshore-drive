@@ -27,8 +27,8 @@ export class Bench {
   // ---------------------------------------------------------- input
   /** The thing under the pointer, or the closest one near it. */
   aim() {
-    const { x, y } = this.p, W = innerWidth, H = innerHeight, list = []; for (const n of this.nodes.values()) if (n.t.use) list.push(n.o); this.ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, this.cam); const shown = (q) => { for (; q; q = q.parent) if (!q.visible) return false; return true; }; let o = this.ray.intersectObjects(list, true).find((h) => shown(h.object))?.object; while (o && !o.userData.id) o = o.parent; this.hot = o ? o.userData.id : null; if (this.hot) return;
-    let best = NEAR; for (const [id, n] of this.nodes) if (n.t.use) { n.o.getWorldPosition(V); V.y += n.top / 2; V.project(this.cam); let d = Math.hypot((V.x * 0.5 + 0.5) * W - x, (0.5 - V.y * 0.5) * H - y); const g = this.tags.get(id); if (g?.at) d = Math.min(d, Math.hypot(g.at[0] - x, g.at[1] - y) * 1.6); if (d < best) { best = d; this.hot = id; } }
+    const { x, y } = this.p, W = innerWidth, H = innerHeight, list = []; for (const n of this.nodes.values()) if (n.t.use) list.push(n.o); this.ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, this.cam); const shown = (q) => { for (; q; q = q.parent) if (!q.visible) return false; return true; }; let o = this.ray.intersectObjects(list, true).find((h) => shown(h.object))?.object; while (o && !o.userData.id) o = o.parent; const as = (id) => this.nodes.get(id)?.t.as || id; this.hot = o ? as(o.userData.id) : null; if (this.hot) return;
+    let best = NEAR; for (const [id, n] of this.nodes) if (n.t.use) { n.o.getWorldPosition(V); V.y += n.top / 2; V.project(this.cam); let d = Math.hypot((V.x * 0.5 + 0.5) * W - x, (0.5 - V.y * 0.5) * H - y); const g = this.tags.get(id); if (g?.at) d = Math.min(d, Math.hypot(g.at[0] - x, g.at[1] - y) * 1.6); if (d < best) { best = d; this.hot = as(id); } }
   }
   /** A talk is waiting for an answer, so the four pad buttons answer instead of pointing. */
   get asks() { return this.on && !!this.s.panel()?.talk; }
