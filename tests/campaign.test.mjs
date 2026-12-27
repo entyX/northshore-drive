@@ -1,5 +1,6 @@
 // The rules of Campaign Mode, played without a screen.
 import { newOutdoors } from '../src/outdoors.js';
+import { newCrime } from '../src/crime/rules.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JOBS, HOME, STOCK, CHEAPEST, jobOf, closed, shiftPay, offer, tip, finish, payRent, buy, rent, rest, price, objective, newCareer, cleanCareer, worked, spend, arrest, dollars } from '../src/career.js';
@@ -34,7 +35,7 @@ test('pay, tips and rent', () => {
 test('the lot sells every car but the buses, once each, and the cheapest comes first', () => { assert.equal(STOCK.length, ALL_CARS.filter((c) => !c.bus).length); assert.ok(STOCK.every((c, i) => price(c) > 0 && (!i || price(c) >= price(STOCK[i - 1])))); const s = { ...newSlot() }, c = { ...newCareer(), cash: CHEAPEST * 2 }; assert.ok(buy(c, s, STOCK[0])); assert.ok(!buy(c, s, STOCK[0])); assert.equal(c.cash, CHEAPEST); });
 test('the campaign survives a reload, keeps apart from the other modes, and starts over cleanly', () => {
   const s = store(), a = new Save(s); a.mode = 'campaign'; Object.assign(a.slot.career, { cash: 321, home: HOME.id, rentDay: 4, jobs: { coffee: 3 }, run: { job: 'subs', stops: [{ x: 10, z: 20, name: '1 Main St' }], done: 0, pay: 44, par: 200, t: 12.4, bumps: 1 } }); a.slot.owned.push('versa12'); a.write();
-  const b = new Save(s); assert.equal(b.mode, 'campaign'); assert.equal(b.slot.career.cash, 321); assert.equal(b.slot.career.run.stops[0].name, '1 Main St'); assert.deepEqual(b.slot.owned, ['versa12']); b.mode = 'freeplay'; assert.deepEqual(b.slot, newSlot()); b.mode = 'campaign'; b.reset(); assert.deepEqual({ ...b.slot, career: plain(b.slot.career) }, { ...newSlot(), career: plain(newCareer()), life: newLife(), outdoors: newOutdoors() });
+  const b = new Save(s); assert.equal(b.mode, 'campaign'); assert.equal(b.slot.career.cash, 321); assert.equal(b.slot.career.run.stops[0].name, '1 Main St'); assert.deepEqual(b.slot.owned, ['versa12']); b.mode = 'freeplay'; assert.deepEqual(b.slot, newSlot()); b.mode = 'campaign'; b.reset(); assert.deepEqual({ ...b.slot, career: plain(b.slot.career) }, { ...newSlot(), career: plain(newCareer()), life: newLife(), outdoors: newOutdoors(), crime: newCrime() });
 });
 test('nonsense in a campaign is dropped, and what is left still plays', () => {
   const d = upgrade({ version: VERSION, mode: 'driving', slots: { freeplay: { car: 'alder', owned: ['m3'] } } }); assert.equal(d.mode, 'driving'); assert.deepEqual(d.slots.freeplay.owned, ['m3']); assert.deepEqual(d.files, []); assert.equal(d.slots.freeplay.career, undefined);

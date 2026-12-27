@@ -95,7 +95,7 @@ const LAY = {
   },
   market(R) {
     const { W, D } = R; R.door = -W / 2 + 2.4; R.glass = [[-W / 2 + 0.4, R.door - 1.1], [R.door + 1.1, W / 2 - 0.4]]; R.put('fridge', 0, -D + 0.38, 0, { l: W - 1.2 }); R.put('fridge', W / 2 - 0.38, -D / 2 - 1.2, -PI / 2, { l: D - 6 });
-    const n = Math.floor((W - 5.4) / 2.5); for (let i = 0; i < n; i++) { const x = -W / 2 + 3.5 + i * 2.5; R.put('shelf', x, -D / 2 - 1.2, PI / 2, { l: D - 6.6, kind: i % 4 }); R.roam.push([x + 1.25, -D / 2 - 0.4], [x + 1.25, -D + 2.6]); } for (const z of [-3.6, -5.6, -7.6]) R.put('produce', -W / 2 + 0.6, z, PI / 2, { wood: /depot|hardware|lumber|mclendon|tools?\b/i.test(R.name),  kind: Math.round(-z) % 3 }); R.roam.push([-W / 2 + 2, -5]);
+    const n = Math.floor((W - 5.4) / 2.5); for (let i = 0; i < n; i++) { const x = -W / 2 + 3.5 + i * 2.5; R.put('shelf', x, -D / 2 - 1.2, PI / 2, { l: D - 6.6, kind: i % 4 }); R.roam.push([x + 1.25, -D / 2 - 0.4], [x + 1.25, -D + 2.6]); } for (const z of [-3.6, -5.6, -7.6]) R.put('produce', -W / 2 + 0.6, z, PI / 2, { wood: /depot|hardware|lumber|mclendon|tools?\b/i.test(R.name),  kind: Math.round(-z) % 3 }); R.roam.push([-W / 2 + 2, -5]); R.spot('browse', -W / 2 + 1.75, -5.6, -PI / 2);
     for (let i = 0; i < 2; i++) { const x = -0.2 + i * 2.6; R.put('till', x, -2.1, 0); R.worker(x + 0.85, -2.3, -PI / 2, { role: 'till' }); } R.spot('order', -1.05, -2.1, PI / 2); R.register = [-0.2, -2.1]; R.spot('work', 1.15, -3.55, 0); R.spot('pickup', -1.05, -1.35, PI / 2, { on: [-0.2, -1.5, 0.98] }); R.put('atm', W / 2 - 0.5, -1.2, -PI / 2); R.hang('sign', 'b', 0, 2.6, { text: R.name, w: 3.4 }); R.ledge = true; R.table('table2', W / 2 - 1.6, -2.9, 2); R.lamps = 'panel';
   },
   shop(R) {

@@ -4,6 +4,7 @@
  * Version 3 starts everybody afresh (owner decision, December 2026): saves of versions 1 and 2 are erased, not converted.
  */
 import { newOutdoors, cleanOutdoors } from './outdoors.js';
+import { newCrime, cleanCrime } from './crime/rules.js';
 import { cleanCareer, newCareer } from './career.js';
 import { cleanLife, newLife } from './life-sim/needs.js';
 import { cleanLook, newLook } from './looks.js';
@@ -21,7 +22,7 @@ const FAR = 1e5, place = (o) => [o.x, o.y, o.z, o.h].every((v) => Number.isFinit
 export const newAndy = () => ({ met: 0, sold: 0, no: 0, fights: 0, stolen: 0, mute: 0 });
 export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: newLook(), last: null, walked: 0, driven: 0, drift: 0, purse: 3500, andy: newAndy() });
 /** A campaign slot also keeps money, jobs, the home, the clock and the player's needs. */
-export const newCampaign = () => ({ ...newSlot(), career: newCareer(), life: newLife(), outdoors: newOutdoors() });
+export const newCampaign = () => ({ ...newSlot(), career: newCareer(), life: newLife(), outdoors: newOutdoors(), crime: newCrime() });
 
 /** Keep only fields we know, with the right types. Imported files are not trusted. */
 function cleanSlot(s) {
@@ -34,7 +35,7 @@ function cleanSlot(s) {
   const l = s.last; if (obj(l) && place(l)) { const c = l.car; o.last = { x: l.x, y: l.y, z: l.z, h: l.h, driving: !!l.driving, car: obj(c) && id(c.id) && place(c) ? { id: id(c.id), color: hex(c.color), x: c.x, y: c.y, z: c.z, h: c.h, stolen: !!c.stolen, stall: typeof c.stall === 'string' && /^-?\d+,-?\d+$/.test(c.stall) ? c.stall : null } : null }; }
   return o;
 }
-const cleanCampaign = (s) => ({ ...cleanSlot(s), career: cleanCareer(s?.career), life: cleanLife(s?.life), outdoors: cleanOutdoors(s?.outdoors) });
+const cleanCampaign = (s) => ({ ...cleanSlot(s), career: cleanCareer(s?.career), life: cleanLife(s?.life), outdoors: cleanOutdoors(s?.outdoors), crime: cleanCrime(s?.crime) });
 export const CODE = /^[A-HJ-KMNP-Z2-9]{6}$/;
 /** What a file may be called: one short line of plain text. */
 export const cleanName = (v, or = 'My campaign') => (typeof v === 'string' ? v.slice(0, 200).replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 24).trim() : '') || or;

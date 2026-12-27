@@ -37,6 +37,20 @@ export const friendArrow = (g, x, y, a, k) => arrow(g, x, y, a, k, '#1f62c4');
 export function arrow(g, x, y, a, k = 1, color = '#c8281e') { g.save(); g.setTransform(1, 0, 0, 1, x, y); g.rotate(a); g.scale(k, k); g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 13); g.lineTo(0, 6); g.lineTo(-12, 13); g.closePath(); g.fillStyle = color; g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke(); g.fill(); g.restore(); }
 
 /** Garage bay marker. */
+/** A car seen from above, to scale but never too small to see. at(x, z) gives canvas pixels, s is pixels per metre. */
+export function carMark(g, at, s, c, colour, edge = null, least = 0) {
+  const h = c.h || 0, [x, y] = at(c.x, c.z), [u, v] = at(c.x + Math.sin(h) * 10, c.z + Math.cos(h) * 10), k = Math.max(1, least / (4.8 * s)), l = 4.8 * s * k, w = 2.1 * s * k;
+  g.setTransform(1, 0, 0, 1, x, y); g.rotate(Math.atan2(u - x, y - v)); g.beginPath(); g.roundRect(-w / 2, -l / 2, w, l, w * 0.3); g.fillStyle = colour; if (edge) { g.strokeStyle = edge; g.lineWidth = 5; g.stroke(); } g.fill(); g.setTransform(1, 0, 0, 1, 0, 0);
+}
+/** Where the line from the player at (cx, cy) to a point leaves the map, with its direction, or null when the point is on the map. */
+export function rim(x, y, size = 440, cx = 220, cy = 273, pad = 26) {
+  if (x >= 8 && y >= 8 && x <= size - 8 && y <= size - 8) return null; const dx = x - cx, dy = y - cy, k = Math.min(dx ? ((dx > 0 ? size - pad : pad) - cx) / dx : 1e9, dy ? ((dy > 0 ? size - pad : pad) - cy) / dy : 1e9); return { x: cx + dx * k, y: cy + dy * k, a: Math.atan2(dx, -dy) };
+}
+/** A pointer at the edge of the map to something further away: a chevron and how far it is, so it is never taken for the thing itself. */
+export function pointTo(g, q, metres, colour) {
+  g.setTransform(1, 0, 0, 1, q.x, q.y); g.rotate(q.a); g.beginPath(); g.moveTo(-13, 5); g.lineTo(0, -9); g.lineTo(13, 5); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 13; g.stroke(); g.strokeStyle = colour; g.lineWidth = 7; g.stroke();
+  const m = metres / 1609.3, x = Math.min(404, Math.max(36, q.x - Math.sin(q.a) * 30)), y = q.y + Math.cos(q.a) * 27; g.setTransform(1, 0, 0, 1, 0, 0); g.font = '700 19px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = '#fff'; const t = m < 0.1 ? `${Math.round((metres * 3.28) / 50) * 50} ft` : `${m.toFixed(1)} mi`; g.strokeText(t, x, y); g.fillStyle = colour; g.fillText(t, x, y);
+}
 export function bay(g, x, y, k = 1) { g.setTransform(k, 0, 0, k, x, y); g.fillStyle = '#00634a'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.roundRect(-13, -13, 26, 26, 5); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '800 19px Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('G', 0, 2); }
 
 /** A key place: a round badge with its name, always drawn, that can be clicked to go there. */

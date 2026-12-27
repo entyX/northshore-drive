@@ -2,6 +2,17 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.16 – Small Crimes (27 December 2026)
+
+- **Nothing is known by magic:** in the campaign, police only hear of a crime that somebody sees. A witness takes a moment to phone 911, with a sign over their head. Pay them, talk them out of it, or be gone before they get through.
+- **Descriptions:** police drive to the place that was reported and look for the clothes or the car they were told about. Cover your face, change clothes or change cars and they have to come much closer to know you.
+- **Cameras and a case file:** shops and doorbells film you. Evidence adds up to a warrant, and then any officer who recognises you comes after you. A quiet spell lets it go cold.
+- **Small crimes, each done with the mouse:** shoplifting, leaving a restaurant without paying, picking pockets, packages on doorsteps and bikes locked to racks. Several in one night are worth more.
+- **Dell:** he buys what you took, in Grace, from 5 PM to 4 AM.
+- **Pockets:** press I for what you carry, your face covering and what police have on you.
+- **Restaurants with waiters:** you pay on the way out.
+- **Minimap:** police, the search circle and cars stay where they really are when you turn, and cars are drawn to scale. Friends and garages further away get a pointer at the edge with the distance.
+
 ## 2.15 – Adventure and More (27 December 2026)
 
 - **In the campaign:** boats, jet skis and helicopters have to be rented for a day or bought for good. The price is on the prompt.

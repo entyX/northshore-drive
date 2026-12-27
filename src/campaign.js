@@ -14,6 +14,7 @@ import { NEEDS, LOW, WEAK, HINTS, PLACES, CLINIC, CAR_BED, pass, weak, spent, ti
 import { hired, levelOf, raiseOf } from './life-sim/resume.js';
 import { Hiring } from './life-sim/hiring.js';
 import { menuFor, driveThru, listed, bill, STAFF_MEAL } from './life-sim/food.js';
+import { rim, pointTo } from './maps.js';
 import { visitOf, wallNear, behind, doorText } from './inside/visit.js';
 const $ = (s) => document.querySelector(s), REACH = 3.2, WINDOW = 24, SHIFT = 4 * HOUR, LOOKS = { shift: ['#f2b01e', '#14201c', '$'], run: ['#2f7fd6', '#ffffff', '▣'], lot: ['#c4372e', '#ffffff', '⛍'], home: ['#00634a', '#ffffff', '⌂'], food: ['#7a4a21', '#ffffff', '¶'], bed: ['#4b4fa3', '#ffffff', 'z'], wash: ['#1f7f93', '#ffffff', '~'], desk: ['#2c5f4c', '#ffffff', '?'], drop: ['#ff6a2b', '#ffffff', '↓'] };
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`, miles = (m) => (m < 300 ? `${Math.round((m * 3.28) / 50) * 50}\u00a0ft` : `${(m / 1609.3).toFixed(1)}\u00a0mi`);
@@ -117,22 +118,23 @@ export class Campaign {
   get carBed() { const P = this.player; return !!this.c && P.driving && P.car.sim.speed < 0.3 && !P.car.stolen && this.save.slot.owned.includes(P.car.spec.id) && this.life.energy < 60 && !this.c.run; }
   /** The police have the player: all the money goes, a night in a cell, and out of the station in the morning. */
   jailed(stolen) {
-    const c = this.c, l = this.life; if (!c) return; const lost = arrest(c); this.game.route = null; this.hiring.at = null; this.dark(); this.report(jail(l)); rest(c); this.putAt(this.station); this.save.write();
-    this.sheet.open({ title: 'Arrested', sub: `${timeText(l.minute)}, ${dateText(l.minute)}`, text: `${lost ? `They took all ${dollars(lost)} you had.` : 'You had no money to take.'}${stolen ? ' The car went back to its owner.' : ''} You spent the night in a cell in Bothell and are free to go.`, close: 'Walk out' });
+    const c = this.c, l = this.life; if (!c) return; const lost = arrest(c), back = this.crime?.arrested() || ''; this.game.route = null; this.hiring.at = null; this.dark(); this.report(jail(l)); rest(c); this.putAt(this.station); this.save.write();
+    this.sheet.open({ title: 'Arrested', sub: `${timeText(l.minute)}, ${dateText(l.minute)}`, text: `${lost ? `They took all ${dollars(lost)} you had.` : 'You had no money to take.'}${stolen ? ' The car went back to its owner.' : ''}${back} You spent the night in a cell in Bothell and are free to go.`, close: 'Walk out' });
   }
-  fined(n) { const c = this.c; if (!c) return; const f = Math.min(c.cash, 80 * Math.max(1, n)); c.cash = cents(c.cash - f); if (f) this.toast(`Fined ${dollars(f)}`); this.save.write(); }
+  fined(n) { const c = this.c; if (!c) return; const f = Math.min(c.cash, 80 * Math.max(1, n)); c.cash = cents(c.cash - f); const back = this.crime?.ticketed() || ''; if (f || back) this.toast([f ? `Fined ${dollars(f)}` : '', back].filter(Boolean).join('. ')); this.save.write(); }
   /** Out of food or energy: wake up in the clinic. */
   faint(why) {
     const c = this.c, l = this.life; this.inside?.close(); this.game.chase?.reset(); c.wanted = 0; if (c.run) { c.run = null; } this.game.route = null; if (this.player.driving) this.player.car.sim.reset(); const r = collapse(l, c); this.dark(); this.putAt(this.clinic); this.report(r); rest(c); this.toast(`You passed out ${why === 'food' ? 'from hunger' : 'from tiredness'} and woke up in the clinic.${r.bill ? ` The bill is ${dollars(r.bill)}` : ''}`); this.save.write();
   }
   /** Fill the order screen for the place the player stands at. */
   order() {
-    const p = this.orderAt, m = menuFor(p.name), picked = new Set(), eatIt = $('#order-eat'), show = () => { [...$('#order-list').children].forEach((b, i) => b.setAttribute('aria-pressed', String(picked.has(i)))); const sum = bill([...picked].map((i) => m.items[i])), short = sum > this.c.cash; eatIt.disabled = !picked.size || short; eatIt.textContent = !picked.size ? 'Pick something' : short ? `${dollars(sum)}, and you have ${dollars(this.c.cash)}` : sum ? `Pay ${dollars(sum)}` : p.done ? 'Take it' : 'Eat'; }; $('#order-name').textContent = p.name; $('#order-kind').textContent = `You have ${dollars(this.c.cash)}`;
+    const p = this.orderAt, m = menuFor(p.name), picked = new Set(), eatIt = $('#order-eat'), show = () => { [...$('#order-list').children].forEach((b, i) => b.setAttribute('aria-pressed', String(picked.has(i)))); const sum = bill([...picked].map((i) => m.items[i])), short = !p.tab && sum > this.c.cash; eatIt.disabled = !picked.size || short; eatIt.textContent = !picked.size ? 'Pick something' : short ? `${dollars(sum)}, and you have ${dollars(this.c.cash)}` : sum ? (p.tab ? `Order, ${dollars(sum)} on the bill` : `Pay ${dollars(sum)}`) : p.done ? 'Take it' : 'Eat'; }; $('#order-name').textContent = p.name; $('#order-kind').textContent = `You have ${dollars(this.c.cash)}`;
     this.pick1 = (i) => { if (i >= m.items.length) return; if (!picked.delete(i)) picked.add(i); show(); }; $('#order-list').replaceChildren(...m.items.map((q, i) => { const b = document.createElement('button'), k = document.createElement('kbd'), s = document.createElement('span'), f = document.createElement('i'); b.type = 'button'; k.textContent = i + 1; s.textContent = q.name; f.textContent = q.cost ? `$${q.cost.toFixed(2)}` : 'Free'; b.append(k, s, f); b.onclick = () => this.pick1(i); return b; }));
-    this.eatNow = () => { const items = [...picked].sort((a, b) => a - b).map((i) => m.items[i]); if (!items.length || !spend(this.c, bill(items))) return; this.orderDone(); this.chime(false); this.save.write(); if (p.done) p.done(items); else { this.dark(); this.ate(items); } }; eatIt.onclick = this.eatNow; $('#order-close').onclick = () => this.orderDone(); show(); $('#order-list').firstChild.focus();
+    this.eatNow = () => { const items = [...picked].sort((a, b) => a - b).map((i) => m.items[i]); if (!items.length || !p.tab && !spend(this.c, bill(items))) return; p.tab?.(bill(items)); this.orderDone(); this.chime(false); this.save.write(); if (p.done) p.done(items); else { this.dark(); this.ate(items); } }; eatIt.onclick = this.eatNow; $('#order-close').onclick = () => this.orderDone(); show(); $('#order-list').firstChild.focus();
   }
   /** From a counter, a table or a machine indoors. done(items) gets what was paid for. */
-  menu(name, done) { this.orderAt = { name, done }; this.openOrder(); }
+  /** tab(sum): it goes on a bill instead, to be paid on the way out. */
+  menu(name, done, tab = null) { this.orderAt = { name, done, tab }; this.openOrder(); }
   orderKey(code) { const n = /^(?:Digit|Numpad)([1-9])$/.exec(code); if (n) this.pick1(n[1] - 1); else if (code === 'KeyE') this.eatNow(); else return false; return true; }
   /** The gamepad moves over the menu one line at a time. */
   orderMove(d) { const l = [...$('#order-list').children], i = l.indexOf(document.activeElement); l[(Math.max(0, i) + d + l.length) % l.length].focus(); }
@@ -145,9 +147,9 @@ export class Campaign {
   // ---------------------------------------------------------- shifts
   /** Start work: the bench shows it, and nothing else in the city moves until it is over. */
   begin(j) { this.job = j; this.target = null; const s = workFor(j.id, this.c.jobs[j.id] || 0), t = `${j.role}, ${j.place}`; this.openWork(s, t); this.together?.begin(j, s, t); }
-  quit() { if (this.together?.quit()) return; if (this.hiring.at) return this.hiring.walkOut(); if (!this.job) return; this.job = null; this.together?.end(0); this.toast('You left early, so there is no pay'); }
+  quit() { if (this.crime?.on) return this.crime.quit(); if (this.together?.quit()) return; if (this.hiring.at) return this.hiring.walkOut(); if (!this.job) return; this.job = null; this.together?.end(0); this.toast('You left early, so there is no pay'); }
   /** The shift ran to its end: four hours pass and the pay comes in. */
-  worked(station) { if (this.hiring.at) return this.hiring.next(station); const { score } = station, j = this.job; if (!j) return; this.job = null; this.shift(j, score, this.together?.end(score) || 1); }
+  worked(station) { if (this.crime?.on) return this.crime.finished(station); if (this.hiring.at) return this.hiring.next(station); const { score } = station, j = this.job; if (!j) return; this.job = null; this.shift(j, score, this.together?.end(score) || 1); }
   /** A shift worked at a friend's counter pays the same. */
   helped(j, score, team) { this.closeBoard(); this.shift(j, score, team); }
   shift(j, score, team) { const l = this.life; this.c.best[j.id] = Math.max(this.c.best[j.id] || 0.01, score); const pay = Math.round(shiftPay(j, score) * tidy(l) * team * raiseOf(this.c.resume, j)), fed = l.food < 80 && this.eats.some((p) => p.name === j.place); this.dark(); this.report(pass(l, SHIFT)); if (fed) l.food = Math.min(100, l.food + STAFF_MEAL.fill); this.paid(j, pay, `${score > 0.9 ? 'Great shift' : score > 0.6 ? 'Good shift' : 'Shift done'}, ${Math.round(score * 100)}%.${fed ? ' A staff meal too.' : ''}`); }
@@ -179,10 +181,11 @@ export class Campaign {
   // ---------------------------------------------------------- every frame
   /** What maps draw: [x, z, kind]. Places with nothing to offer yet are left out. */
   pins() { const c = this.c; if (!c) return []; const l = c.run ? [] : [...this.near, ...this.places].filter((p) => !p.jobs.length || p.jobs.some((j) => !closed(c, j, this.cars))).map((p) => [p.x, p.z, p.kind]); if (c.run) { const s = c.run.stops[c.run.done]; l.push([s.x, s.z, 'drop']); } return l; }
-  map(g, at, far = 195, cx = 220, cy = 220) { const b = this.player.body; for (const [x, z, k] of this.pins()) { let [px, py] = at(x, z); const dx = px - cx, dy = py - cy, m = Math.max(Math.abs(dx), Math.abs(dy)), edge = m > far; if (edge && k !== 'drop' && (k === 'food' || Math.hypot(x - b.x, z - b.z) > 700)) continue; if (edge) { px = cx + (dx * far) / m; py = cy + (dy * far) / m; } const q = edge ? 24 : 32; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.badges[k].c, px - q / 2, py - q / 2, q, q); } }
+  map(g, at) { const b = this.player.body; for (const [x, z, k] of this.pins()) { const [px, py] = at(x, z), out = rim(px, py); if (out) { if (k === 'drop') pointTo(g, out, Math.hypot(x - b.x, z - b.z), '#b3261e'); continue; } g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.badges[k].c, px - 16, py - 16, 32, 32); } }
   /** Behind a menu in a shared game: the town's clock and a delivery go on, but nobody gets hungry from reading a menu. */
   wait(dt) { const l = this.life, was = Object.fromEntries(Object.keys(NEEDS).map((k) => [k, l[k]])), gone = pass(l, dt * PACE); Object.assign(l, was); if (gone.days) this.report({ ...gone, low: [] }); if (this.c.run) this.c.run.t += dt; }
   update(dt, live, going = live) {
+    this.crime?.update(dt, going);
     const c = this.c; this.group.visible = !!c; if ($('#career').hidden === !!c) $('#career').hidden = !c; if (!c) { if (this.bag.visible) this.bag.visible = false; return; } const P = this.player, b = P.body; this.bag.visible = !!c.run && P.walking; if (!live) { if (going) this.wait(dt); return; }
     const l = this.life, gone = pass(l, dt * PACE); if (gone.days || gone.low.length) this.report(gone); this.hold = Math.max(0, this.hold - dt); if ((P.walking || P.driving) && !this.hold) { const why = spent(l); if (why) return this.faint(why); }
     if (c.run) c.run.t += dt; if (this.inside?.on) { this.target = null; this.group.visible = false; if ((this.t -= dt) <= 0) { this.t = 0.2; if (!this.hold) this.hiring.update(); this.show(c, b, c.run?.stops[c.run.done]); } return; }

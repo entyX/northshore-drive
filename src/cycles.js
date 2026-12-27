@@ -21,7 +21,7 @@ export function slotsOf(life) {
   const out = [], hoops = [], docks = []; for (const [x, z, a, n, type = 0] of [...life.racks, ...(life.stands || [])]) {
     const h = a / 100, gap = type === 1 ? 0.62 : type === 2 ? 0.85 : 0.9; for (let i = 0; i < n; i++) {
       const s = (i - (n - 1) / 2) * gap, px = x / 10 + Math.sin(h) * s, pz = z / 10 + Math.cos(h) * s, k = hash(px, pz), k2 = hash(pz, px + 3); if (type === 0) hoops.push([px, pz, h + Math.PI / 2]); if (type === 2) docks.push([px, pz, h + Math.PI / 2]); if (k > FULL[type]) continue;
-      const kind = type === 3 ? 'trail' : type === 1 ? 'scooter' : type === 2 ? 'ebike' : pickKind(k / FULL[0], 0.05), face = h + Math.PI / 2 + (type === 0 && k2 < 0.5 ? Math.PI : 0) + (k2 - 0.5) * (type === 0 ? 0.16 : 0.08), o = type === 0 ? 0.17 : 0; out.push({ x: px + Math.sin(h) * o, z: pz + Math.cos(h) * o, h: face, kind, paint: type === 0 ? paintOf(kind, k2 * 97) : type === 1 ? paintOf(kind, hash(x, z) * 97) : '#2f6f6a', tilt: type === 0 ? 0.05 : type === 1 ? 0.12 : 0 });
+      const kind = type === 3 ? 'trail' : type === 1 ? 'scooter' : type === 2 ? 'ebike' : pickKind(k / FULL[0], 0.05), face = h + Math.PI / 2 + (type === 0 && k2 < 0.5 ? Math.PI : 0) + (k2 - 0.5) * (type === 0 ? 0.16 : 0.08), o = type === 0 ? 0.17 : 0; out.push({ rack: type === 0, x: px + Math.sin(h) * o, z: pz + Math.cos(h) * o, h: face, kind, paint: type === 0 ? paintOf(kind, k2 * 97) : type === 1 ? paintOf(kind, hash(x, z) * 97) : '#2f6f6a', tilt: type === 0 ? 0.05 : type === 1 ? 0.12 : 0 });
     }
   } return { slots: out, hoops, docks };
 }
