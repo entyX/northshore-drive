@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { terrain } from '../src/data.js';
 import { arrowPieces, corners, decks, dense, inRing, laneCentre, prepareRoads, roads, seam, taper } from '../src/roadmesh.js';
+/** Milliseconds of processor time. A busy machine cannot slow this down, unlike a stopwatch. */
+const cpu = () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000; };
 const rd = (n) => gunzipSync(readFileSync(new URL(`../public/data/${n}.gz`, import.meta.url))), w = JSON.parse(rd('world.json')), hb = rd('height.bin');
 w.buildings = JSON.parse(rd('buildings.json')); w.treeBytes = new Uint8Array(rd('trees.bin')); w.H = new Uint16Array(hb.buffer, hb.byteOffset, hb.length / 2); prepareRoads(w);
 class Geo { constructor(x) { this.p = []; this.n = []; this.x = {}; for (const k of x) this.x[k] = []; this.i = []; } get count() { return this.p.length / 3; } out() { return this; } }
@@ -34,7 +36,7 @@ test('turn arrows fit their lane and face the way of travel', () => {
 });
 test('road surfaces are finite and face up in tiles across the map', () => {
   const C = w.chunk, by = new Map(); w.edges.forEach((e, i) => { const seen = new Set(); for (const q of dense(e)) seen.add(`${Math.floor(q[0] / C)},${Math.floor(q[1] / C)}`); for (const k of seen) (by.get(k) || by.set(k, []).get(k)).push(i); });
-  let tiles = 0, tri = 0, down = 0, slow = 0; for (const [k, l] of [...by].filter((_, i) => i % 7 === 0)) { const [cx, cz] = k.split(',').map(Number), t = performance.now(); for (const G of [roads(Geo, cx, cz, C, l), decks(Geo, cx, cz, C, l)]) { if (!G) continue; assert.ok(G.p.every(Number.isFinite), k); assert.ok(G.i.every((v) => v < G.count), k); const p = G.p; for (let i = 0; i < G.i.length; i += 3) { const [a, b, c] = [G.i[i] * 3, G.i[i + 1] * 3, G.i[i + 2] * 3], y = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]); tri++; if (y < -0.02) down++; } } slow = Math.max(slow, performance.now() - t); tiles++; }
+  let tiles = 0, tri = 0, down = 0, slow = 0; for (const [k, l] of [...by].filter((_, i) => i % 7 === 0)) { const [cx, cz] = k.split(',').map(Number), t = cpu(); for (const G of [roads(Geo, cx, cz, C, l), decks(Geo, cx, cz, C, l)]) { if (!G) continue; assert.ok(G.p.every(Number.isFinite), k); assert.ok(G.i.every((v) => v < G.count), k); const p = G.p; for (let i = 0; i < G.i.length; i += 3) { const [a, b, c] = [G.i[i] * 3, G.i[i + 1] * 3, G.i[i + 2] * 3], y = (p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]); tri++; if (y < -0.02) down++; } } slow = Math.max(slow, cpu() - t); tiles++; }
   assert.ok(tiles > 80 && tri > 5e4, `${tiles} ${tri}`); assert.ok(down / tri < 0.002, `${down} of ${tri} face down`); assert.ok(slow < 400, `${slow} ms for one tile`);
 });
 test('where a street narrows, both ends agree on the width', () => {

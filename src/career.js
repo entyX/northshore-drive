@@ -4,6 +4,7 @@
  */
 import { ALL_CARS, tierOf } from './cars.js';
 import { TRADES } from './work/trades.js';
+import { cleanResume, newResume, seat } from './life-sim/resume.js';
 /**
  * kind 'shift': the real work at one place, set up in work/kits.js. kind 'run': carry something to one or more addresses.
  * need: { shifts, car, home }. reach: how far a run goes, in metres. A better job is one that wants a home address.
@@ -30,8 +31,7 @@ export const JOBS = [
 ];
 /** Jobs with one place of their own, then those that many places offer. */
 export const ALL_JOBS = [...JOBS, ...TRADES];
-/** What hours are counted by: a trade has hours at every place that offers it. */
-export const seat = (j) => (j.trade ? `${j.id}@${j.place}`.slice(0, 80) : j.id);
+export { seat };
 export const jobOf = (id) => ALL_JOBS.find((j) => j.id === id) || null, better = (j) => !!j.need?.home;
 /** Rent is due every `every` days. */
 export const HOME = { id: 'edition', name: 'The Edition', at: [-894, -158], movein: 900, rent: 300, every: 7 };
@@ -45,14 +45,14 @@ export const CHEAPEST = price(STOCK[0]);
 export const dollars = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 // ------------------------------------------------------------ the record kept in a save
-export const newCareer = () => ({ cash: 0, earned: 0, jobs: {}, last: [], home: null, rentDay: 0, owed: 0, run: null, best: {} });
+export const newCareer = () => ({ cash: 0, earned: 0, jobs: {}, last: [], home: null, rentDay: 0, owed: 0, run: null, best: {}, resume: newResume() });
 const whole = (v, most) => (Number.isFinite(v) ? Math.min(most, Math.max(0, Math.round(v))) : 0), near = (v) => Number.isFinite(v) && Math.abs(v) < 1e5, own = (o, k) => (o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 /** Keep only what makes sense. Imported saves are not trusted. */
 export function cleanCareer(s) {
   const o = newCareer(); if (!s || typeof s !== 'object' || Array.isArray(s)) return o; o.cash = whole(s.cash, 1e7); o.earned = whole(s.earned, 1e9); o.owed = whole(s.owed, 1e5); for (const j of ALL_JOBS) { const n = whole(own(s.jobs, j.id), 1e6); if (n) o.jobs[j.id] = n; const b = own(s.best, j.id); if (b > 0 && b <= 1) o.best[j.id] = b; }
   o.last = (Array.isArray(s.last) ? s.last : []).filter((k) => typeof k === 'string' && jobOf(k.split('@')[0])).map((k) => k.slice(0, 80)).slice(-2); if (s.home === HOME.id) { o.home = HOME.id; o.rentDay = whole(s.rentDay, 1e6) || HOME.every; } const r = s.run, j = r && typeof r === 'object' ? jobOf(r.job) : null;
   if (j?.kind === 'run' && Array.isArray(r.stops)) { const stops = r.stops.filter((p) => p && near(p.x) && near(p.z) && typeof p.name === 'string').slice(0, 6).map((p) => ({ x: p.x, z: p.z, name: p.name.slice(0, 60) })); if (stops.length) o.run = { job: j.id, stops, done: whole(r.done, stops.length - 1), pay: whole(r.pay, 5000), par: Math.max(20, whole(r.par, 7200)), t: whole(r.t, 1e5), bumps: whole(r.bumps, 99) }; }
-  return o;
+  o.resume = cleanResume(own(s, 'resume'), (k) => !!jobOf(k.split('@')[0]) && (!k.startsWith('t-') || k.includes('@')), [...Object.keys(o.jobs).filter((k) => !k.startsWith('t-')), ...o.last]); return o;
 }
 export const worked = (c, f = () => true) => ALL_JOBS.reduce((n, j) => n + (f(j) ? c.jobs[j.id] || 0 : 0), 0);
 /** Why this job is not open right now, or ''. */
@@ -87,7 +87,8 @@ export const rest = (c) => { c.last = []; };
 /** { id, text, note, part (0 to 1 or null), at (place id or null), intro } worked out from the record alone, so it can never get stuck. */
 export function objective(c, slot) {
   const own = slot.owned.length > 0, G = (id, text, note, at = null, part = null, intro = true) => ({ id, text, note, at, part, intro }), have = (n) => `${dollars(c.cash)} of ${dollars(n)}`;
-  if (!worked(c)) return G('first', 'Get your first job', 'Walk to Gold Brew and work a shift', 'coffee'); if (!worked(c, (j) => j.kind === 'run')) return G('bag', 'Deliver a bag on foot', 'Pick it up at Provisions On Demand', 'bags');
+  // a place that said no is skipped, so there is always one to walk to
+  const first = jobOf(['coffee', 'library', 'kitchen', 'market', 'deli', 'games'].find((k) => c.resume.hired.includes(k) || !c.resume.tries[k]?.until) || 'coffee'); if (!worked(c)) return G('first', 'Get your first job', `Walk to ${first.place} and ${c.resume.hired.includes(first.id) ? 'work a shift' : 'ask for work'}`, first.id); if (!worked(c, (j) => j.kind === 'run')) return G('bag', 'Deliver a bag on foot', 'Pick it up at Provisions On Demand', 'bags');
   if (!own) return c.cash < CHEAPEST ? G('save', 'Save up for a used car', have(CHEAPEST), null, c.cash / CHEAPEST) : G('buy', 'Buy your first car', 'The used car lot is on Bothell Way', 'lot');
   if (!worked(c, (j) => j.kind === 'run' && j.need?.car)) return G('drive', 'Make a delivery by car', 'Pick one up at Tubs Gourmet Subs', 'subs'); if (!c.home) return c.cash < HOME.movein ? G('deposit', 'Save up for an apartment', have(HOME.movein), null, c.cash / HOME.movein) : G('rent', 'Rent your own place', `${HOME.name} has one free`, 'home');
   if (!worked(c, better)) return G('better', 'Take a better job', 'The post office wants a driver', 'post'); const next = STOCK.find((s) => !slot.owned.includes(s.id) && price(s) > Math.max(...slot.owned.map((id) => PRICES[id] || 0)));

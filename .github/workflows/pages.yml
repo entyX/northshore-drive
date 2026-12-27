@@ -23,7 +23,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
+      # names of failed tests become notes on the run, which anyone can read
+      - run: |
+          set -o pipefail
+          npm test 2>&1 | tee test.log || { sed -n '/failing tests/,$p' test.log | grep -E '^✖|Error' | head -8 | sed 's/^ */::error::/'; exit 1; }
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

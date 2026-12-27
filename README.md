@@ -57,6 +57,7 @@ Choose the mode in the menu.
 - **Campaign:** start on foot at Cascadia College with no money, job, home or car.
   - Walk into a ring marked **$** and press **E** to work a shift. Every shift is the real work of that job, done with the mouse: make drinks to order, cook burgers, build sandwiches, shelve books by call number, check dates and stock shelves, scan a basket and count out change, seat and serve a dining room, find out what is wrong with a laptop, or patch network cables. More than 400 real places offer work: cafés, restaurants, shops, garages, tire shops, car washes, pharmacies, clinics, vets, banks, labs and offices. At a restaurant, press **E** and choose **Work here**. Good work pays more, and it gets busier as you gain experience. Without a mouse, a gamepad stick or the arrow keys move a pointer. The same place has no hours three times in a row.
   - Carry bags on foot, then buy a car at the used car lot and deliver food, parcels and building supplies to real addresses. Being quick and careful earns a tip; a truck earns more on building supplies.
+  - Every job but the bag delivery starts with an interview: read the ad, listen, answer the questions in time, then show your work in a short try-out. Better jobs book you for a later day, ask more and forgive less, and call you with the answer. **J** shows your resume, and the careers desk at Cascadia lets you practice for free. Jobs you worked at before interviews existed stay yours.
   - The clock runs, and the light follows it: a day takes 12 minutes, and a shift four hours of it. Food, energy and washing run down slowly. You can go days without a meal.
   - Every restaurant on the map takes orders. Stand in a ring with a knife and fork and press **E**, or stop a car beside a fast food place. Food is free for now.
   - Sleep on the library couch or at the inn, and shower at the ARC, until you have a home. If food or energy runs out completely you wake up in the clinic, with a bill.
@@ -129,7 +130,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/weather.js`, `src/winter.js`, `src/lit.js` snow, blizzards, lights and decorations
 - `src/career.js`, `src/campaign.js` campaign rules, and jobs in the world
 - `src/work/` the work of each job: rules for each kind of station, what every job is made of (`kits.js`), and the 3D bench that shows it
-- `src/life-sim/` the campaign's clock and light, needs, and what restaurants serve
+- `src/life-sim/` the campaign's clock and light, needs, what restaurants serve, and interviews: questions (`questions.js`), scoring and hiring rules (`resume.js`), one round (`interview.js`), and turning up for it in the world (`hiring.js`)
 - `src/punch.js` the punch
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends

@@ -11,6 +11,7 @@ export const PLACES = [
   { id: 'couch', kind: 'bed', place: 'Library Annex', at: [41, 67], name: 'Library couch', act: 'Sleep on the library couch', energy: 75, cost: 0 },
   { id: 'showers', kind: 'wash', place: 'Activities & Recreation Center (ARC)', at: [88, 32], name: 'ARC showers', act: 'Take a shower' },
   { id: 'inn', kind: 'bed', place: 'Country Inn & Suites', at: [407, -868], name: 'Country Inn & Suites', act: 'Take a room for the night', energy: 100, cost: 45, wash: true },
+  { id: 'careers', kind: 'desk', place: 'CC1', at: [-5, -60], name: 'Cascadia careers desk', act: 'Practice an interview' },
 ];
 /** Where you wake up after collapsing, and what that costs at most. */
 export const CLINIC = { name: 'Northshore Medical Center', at: [806, -923], bill: 120, hours: 10 };

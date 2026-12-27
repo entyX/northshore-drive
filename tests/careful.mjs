@@ -1,6 +1,7 @@
 // What a careful person would do next at each kind of work: ['click', id], ['down', id], ['up'], ['rub', id] or null. Also runs inside the page, so it must stand alone.
 export function move(s, kind) {
   const C = (id) => ['click', id], p = s.line?.[0]; switch (kind) {
+    case 'Talk': return s.phase === 'ad' ? C('ready') : s.phase === 'say' ? C('on') : s.phase === 'ask' && s.at > 0.8 ? C(`card${s.q.cards.findIndex((c) => c.v === 1)}`) : null;
     case 'Drinks': { if (!p) return null; const o = p.order, c = s.cup; if (!c) return C(`b-${o.base}`); if (s.busy) return null; for (const [k, n] of Object.entries(o.need)) if ((c.n[k] || 0) < n) return C(k); if (o.pour && c.level < 0.84) return s.hold ? null : ['down', o.pour]; return s.hold ? ['up'] : C(p.id); }
     case 'Grill': { if (!p) return null; for (const h of s.heat) if (!h.up && h.a > 0.6) return C(h.id); const baking = s.heat.find((q) => q.stack), need = p.order.need, k = need[s.plate.length]; if (baking) return baking.b > 0.6 ? C('oven') : null; if (!k) return C(p.id); if (k === 'bake') return C('oven'); if (!s.raw(k)) return C(k); const h = s.heat.find((q) => q.what?.id === k); return !h ? C(k) : h.up && h.b > 0.6 ? C(h.id) : null; }
     case 'Books': { const b = s.cart[0]; if (!b) return null; if (!s.hand) return C(b.id); const key = (q) => q.a + String(q.n).padStart(4, '0') + q.c, h = key(s.hand), i = s.shelf.findIndex((q) => key(q) > h); return C(`gap${i < 0 ? s.shelf.length : i}`); }

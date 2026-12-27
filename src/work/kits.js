@@ -12,6 +12,7 @@ import { Lab } from './lab.js';
 import { Pills } from './pills.js';
 import { Code } from './code.js';
 import { TRADES } from './trades.js';
+import { LEVELS, levelOf } from '../life-sim/resume.js';
 const SIZES = [{ id: 's', name: 'Small cup', size: 0.8, color: '#f6f1e6' }, { id: 'm', name: 'Medium cup', size: 1, color: '#f6f1e6' }, { id: 'l', name: 'Large cup', size: 1.22, color: '#f6f1e6' }];
 const I = (id, name, look, color, o = {}) => ({ id, name, look, color, ...o }), G = (name, bin, color, shape = 'box') => ({ name, bin, color, shape }), P = (name, price, color, shape = 'box', loose = false) => ({ name, price, color, shape, loose }), F = (id, name, color, shape) => ({ id, name, color, shape }), R = (id, name, color, shape, brown) => ({ id, name, color, shape, brown });
 const BUN = [F('bottom', 'Bottom bun', '#d09a4e', 'bun'), F('top', 'Top bun', '#d99a4a', 'dome')], GROCERY = [P('Bread', 380, '#c98f4c', 'bag'), P('Milk', 415, '#f2f4f5', 'carton'), P('Cereal', 495, '#c0392b'), P('Soup', 225, '#b5472f', 'can'), P('Coffee', 895, '#4a3020', 'bag'), P('Soda', 185, '#2f7fd6', 'can'), P('Chips', 350, '#e2b13c', 'bag'), P('Juice', 340, '#e58a2a', 'carton'), P('Apples', 260, '#b8322a', 'ball', true), P('Lemons', 145, '#f0d23c', 'ball', true), P('Limes', 130, '#6da32f', 'ball', true), P('Oranges', 285, '#ee8a22', 'ball', true), P('Peaches', 325, '#f0a878', 'ball', true)];
@@ -69,3 +70,7 @@ export const WORK = { coffee: ['coffee'], library: ['books'], kitchen: ['burgers
 export const rankOf = (shifts) => (shifts < 2 ? 0 : shifts < 6 ? 1 : shifts < 14 ? 2 : 3);
 /** The work for one shift, or for an interview when n and strict are given. */
 export function workFor(jobId, shifts = 0, o = {}) { const l = WORK[jobId], kit = KITS[l[shifts % l.length]], { station: S } = kit; return new S(kit, { rank: Math.max(kit.least || 0, rankOf(shifts)), ...o }); }
+/** What a delivery job has people do to show that they can work. */
+const RUNS = { subs: 'sandwiches', teriyaki: 'teriyaki', pizza: 'pizza', coffeebeans: 'coffee', post: 'mail', depot: 'hardware', medical: 'lab' };
+/** The work test in an interview: a few of the job's real tasks, with less room for error in better jobs. */
+export function tryout(j, { rnd, n = 0 } = {}) { const L = LEVELS[levelOf(j) || 1], l = RUNS[j.id] ? [RUNS[j.id]] : WORK[j.id], kit = KITS[l[n % l.length]], { station: S } = kit; return new S(kit, { rnd, rank: Math.max(0, levelOf(j) - 2), strict: L.strict, n: L.tasks }); }

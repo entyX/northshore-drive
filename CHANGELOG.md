@@ -2,6 +2,14 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.4 – Interviews (26 December 2026)
+
+- **Get hired first:** every job now starts with an interview, except the bag delivery on foot. Read the ad, listen to what they tell you, answer the questions in time, then show that you can do the work.
+- **Five levels:** a café takes you on the spot. Better jobs give you an appointment, ask harder questions, forgive fewer mistakes and call you the next day. The best ones take two or three rounds.
+- **Being turned down:** you always see your points and what let you down. Come back after a few days, or practice for free at the Cascadia careers desk.
+- **Resume:** press J to see it. Shifts, new kinds of work, high scores and a home of your own make it stronger, and a very good interview brings better starting pay.
+- Jobs you already worked at in an older save stay yours.
+
 ## 2.3 – Jobs Everywhere (26 December 2026)
 
 - **Work all over town:** more than 400 real places now hire, in 29 trades. Make bubble tea, pizza, tacos and sushi, sort mail, wash cars, change tires, find out what is wrong with a car or a dog, fill prescriptions, count out cash, pipette in a lab, wire a panel, or fix code.

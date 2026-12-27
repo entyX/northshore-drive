@@ -6,6 +6,8 @@ import { Ground } from '../src/physics.js';
 import { CARS } from '../src/vehicles.js';
 import { Law } from '../src/law.js';
 import { Police, Driver, FLEET, smoothPath } from '../src/police.js';
+/** Milliseconds of processor time. A busy machine cannot slow this down, unlike a stopwatch. */
+const cpu = () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000; };
 const w = load(), roads = new Roads(w), ground = new Ground(w), dt = 1 / 60;
 const seeded = (q) => () => { q = (q + 0x6d2b79f5) | 0; let t = Math.imul(q ^ (q >>> 15), 1 | q); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** A player (driven by the same autopilot) and the police, with everything that happens written to a log. */
@@ -17,7 +19,7 @@ function scene(seed, x, z, stars, car = 'alder', on = true) {
     run(secs, speed, until = () => false) { const end = t + secs; while (t < end) {
       if (speed > 0 && (me.path.length < 3 || me.i >= me.path.length - 4)) { const a = random() * 6.28, r = roads.route(me.sim, { x: me.sim.x + Math.sin(a) * 900, z: me.sim.z + Math.cos(a) * 900 }); if (r) me.follow(smoothPath(r.pts, 1.7, 0.9)); }
       if (speed > 0) me.along(dt, speed); else me.sim.step(dt, { throttle: 0, brake: me.sim.speed > 0.3 ? 1 : 0, steer: 0, hand: me.sim.speed < 0.3, analog: true });
-      at(); law.tick(dt, p, police.officers, t, traffic); const c = performance.now(); police.update(dt, p); cost += performance.now() - c; steps++; t += dt;
+      at(); law.tick(dt, p, police.officers, t, traffic); const c = cpu(); police.update(dt, p); cost += cpu() - c; steps++; t += dt;
       for (const u of police.units) { assert.ok(Number.isFinite(u.sim.x + u.sim.z + u.sim.vf), 'a unit has broken numbers'); if (!known.has(u.id)) { known.add(u.id); const h = Math.atan2(u.sim.x - p.x, u.sim.z - p.z) - p.h; born.push({ d: Math.hypot(u.sim.x - p.x, u.sim.z - p.z), ahead: Math.cos(h) > 0.62, seen: law.sight(p.x, p.z, u.sim.x, u.sim.z) }); } }
       if (until()) return true; } return false; } };
 }

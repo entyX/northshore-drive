@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { CarSim, InputFilter } from '../src/physics.js';
 import { Sound } from '../src/audio.js';
 import { CARS } from '../src/vehicles.js';
+/** Milliseconds of processor time. A busy machine cannot slow this down, unlike a stopwatch. */
+const cpu = () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000; };
 
 const pad = { w: { bounds: [-1e6, -1e6, 1e6, 1e6] }, height: () => 0, onDeck: () => false, kind: () => 1, hit: () => null, decks: new Map() };
 const I = (o) => ({ throttle: 0, brake: 0, steer: 0, hand: false, ...o }), dt = 1 / 60, MPH = 2.23694;
@@ -96,7 +98,7 @@ test('sound follows engine speed and slip without bad values', () => {
   const a = new Sound(); a.start(); const s = car('heron'), inp = I({ throttle: 1 }); let drop = 0, last = 0, g = 1; for (let i = 0; i < 500; i++) { s.step(dt, inp); a.update(s, inp, false, true); const f = a.engine.parts[0].s.playbackRate.value * 100; if (s.gear !== g) { last = f; g = s.gear; } drop = Math.max(drop, last - f); } assert.ok(drop > 10, 'pitch falls on an upshift');
   const quiet = a.skid[1][0].gain.value; for (let i = 0; i < 25; i++) { s.step(dt, I({ hand: true })); a.update(s, I({ hand: true }), false, true); } assert.ok(a.skid[1][0].gain.value > quiet + 0.1, 'locked rear tyres squeal');
 });
-test('a step is cheap enough for nine cars', () => { const s = car('heron'); const t = performance.now(); for (let i = 0; i < 60000; i++) s.step(1 / 120, I({ throttle: 0.6, steer: 0.3 })); const us = ((performance.now() - t) / 60000) * 1000; console.log(`${us.toFixed(2)} us per physics step without map lookups`); assert.ok(us < 20); });
+test('a step is cheap enough for nine cars', () => { const s = car('heron'); const t = cpu(); for (let i = 0; i < 60000; i++) s.step(1 / 120, I({ throttle: 0.6, steer: 0.3 })); const us = ((cpu() - t) / 60000) * 1000; console.log(`${us.toFixed(2)} us per physics step without map lookups`); assert.ok(us < 20); });
 const at = (c, mph) => { const s = new CarSim(pad); s.spec = c; for (let i = 0; i < 1500; i++) s.step(dt, I({ throttle: s.vf < mph / MPH ? 1 : 0 })); return s; };
 const finite = (s) => [s.x, s.y, s.z, s.h, s.vf, s.vl, s.r, s.rpm, s.steer, s.sq, s.lean, s.heave, s.pitch, s.roll, s.spin].every(Number.isFinite);
 test('changing car while moving works between every pair', () => {
