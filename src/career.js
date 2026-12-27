@@ -3,6 +3,7 @@
  * The shops are real places on the map; the jobs, wages and prices are made up for the game.
  */
 import { ALL_CARS, tierOf } from './cars.js';
+import { TRADES } from './work/trades.js';
 /**
  * kind 'shift': the real work at one place, set up in work/kits.js. kind 'run': carry something to one or more addresses.
  * need: { shifts, car, home }. reach: how far a run goes, in metres. A better job is one that wants a home address.
@@ -27,7 +28,11 @@ export const JOBS = [
   { id: 'tech', kind: 'shift', place: 'Cascadia College', at: [-53, -63], role: 'Campus IT technician', pay: 158, need: { home: true, shifts: 6 } },
   { id: 'lead', kind: 'shift', place: 'Beardslee Public House', at: [-13, -678], role: 'Shift lead', pay: 172, need: { home: true, job: ['pub', 2] } },
 ];
-export const jobOf = (id) => JOBS.find((j) => j.id === id) || null, better = (j) => !!j.need?.home;
+/** Jobs with one place of their own, then those that many places offer. */
+export const ALL_JOBS = [...JOBS, ...TRADES];
+/** What hours are counted by: a trade has hours at every place that offers it. */
+export const seat = (j) => (j.trade ? `${j.id}@${j.place}`.slice(0, 80) : j.id);
+export const jobOf = (id) => ALL_JOBS.find((j) => j.id === id) || null, better = (j) => !!j.need?.home;
 /** Rent is due every `every` days. */
 export const HOME = { id: 'edition', name: 'The Edition', at: [-894, -158], movein: 900, rent: 300, every: 7 };
 export const LOT = { id: 'lot', name: 'Used car lot', at: [-1517, 247] };
@@ -44,17 +49,17 @@ export const newCareer = () => ({ cash: 0, earned: 0, jobs: {}, last: [], home: 
 const whole = (v, most) => (Number.isFinite(v) ? Math.min(most, Math.max(0, Math.round(v))) : 0), near = (v) => Number.isFinite(v) && Math.abs(v) < 1e5, own = (o, k) => (o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 /** Keep only what makes sense. Imported saves are not trusted. */
 export function cleanCareer(s) {
-  const o = newCareer(); if (!s || typeof s !== 'object' || Array.isArray(s)) return o; o.cash = whole(s.cash, 1e7); o.earned = whole(s.earned, 1e9); o.owed = whole(s.owed, 1e5); for (const j of JOBS) { const n = whole(own(s.jobs, j.id), 1e6); if (n) o.jobs[j.id] = n; const b = own(s.best, j.id); if (b > 0 && b <= 1) o.best[j.id] = b; }
-  o.last = (Array.isArray(s.last) ? s.last : []).filter((k) => typeof k === 'string' && jobOf(k)).slice(-2); if (s.home === HOME.id) { o.home = HOME.id; o.rentDay = whole(s.rentDay, 1e6) || HOME.every; } const r = s.run, j = r && typeof r === 'object' ? jobOf(r.job) : null;
+  const o = newCareer(); if (!s || typeof s !== 'object' || Array.isArray(s)) return o; o.cash = whole(s.cash, 1e7); o.earned = whole(s.earned, 1e9); o.owed = whole(s.owed, 1e5); for (const j of ALL_JOBS) { const n = whole(own(s.jobs, j.id), 1e6); if (n) o.jobs[j.id] = n; const b = own(s.best, j.id); if (b > 0 && b <= 1) o.best[j.id] = b; }
+  o.last = (Array.isArray(s.last) ? s.last : []).filter((k) => typeof k === 'string' && jobOf(k.split('@')[0])).map((k) => k.slice(0, 80)).slice(-2); if (s.home === HOME.id) { o.home = HOME.id; o.rentDay = whole(s.rentDay, 1e6) || HOME.every; } const r = s.run, j = r && typeof r === 'object' ? jobOf(r.job) : null;
   if (j?.kind === 'run' && Array.isArray(r.stops)) { const stops = r.stops.filter((p) => p && near(p.x) && near(p.z) && typeof p.name === 'string').slice(0, 6).map((p) => ({ x: p.x, z: p.z, name: p.name.slice(0, 60) })); if (stops.length) o.run = { job: j.id, stops, done: whole(r.done, stops.length - 1), pay: whole(r.pay, 5000), par: Math.max(20, whole(r.par, 7200)), t: whole(r.t, 1e5), bumps: whole(r.bumps, 99) }; }
   return o;
 }
-export const worked = (c, f = () => true) => JOBS.reduce((n, j) => n + (f(j) ? c.jobs[j.id] || 0 : 0), 0);
+export const worked = (c, f = () => true) => ALL_JOBS.reduce((n, j) => n + (f(j) ? c.jobs[j.id] || 0 : 0), 0);
 /** Why this job is not open right now, or ''. */
 export function closed(c, j, cars) {
   const n = j.need || {}; if (c.run) return 'Finish your delivery first'; if (n.car && !cars) return 'You need a car for this'; if (n.home && !c.home) return 'They want someone with a home address'; if (n.home && c.owed) return `Pay the ${dollars(c.owed)} you owe in rent first`;
   if (n.shifts && worked(c) < n.shifts) return `Do ${n.shifts - worked(c)} more ${n.shifts - worked(c) === 1 ? 'job' : 'jobs'} first`; if (n.job && (c.jobs[n.job[0]] || 0) < n.job[1]) return `Work ${n.job[1]} ${jobOf(n.job[0]).role.toLowerCase()} shifts here first`;
-  return j.kind === 'shift' && c.last.length === 2 && c.last.every((k) => k === j.id) ? 'No more hours here today. Try another place, or come back tomorrow' : '';
+  return j.kind === 'shift' && c.last.length === 2 && c.last.every((k) => k === seat(j)) ? 'No more hours here today. Try another place, or come back tomorrow' : '';
 }
 
 // ------------------------------------------------------------ pay
@@ -66,7 +71,7 @@ export function offer(j, metres, spec = null) { const km = metres / 1000, truck 
 export const tip = (r) => Math.round(r.pay * 0.4 * Math.min(1, Math.max(0, 2 - r.t / r.par)) * Math.max(0, 1 - r.bumps * 0.2));
 /** Pays for a finished job. What was owed in rent comes off first. */
 export function finish(c, j, amount) {
-  c.jobs[j.id] = (c.jobs[j.id] || 0) + 1; c.earned += amount; c.last = [...c.last, j.id].slice(-2); const back = Math.min(c.owed, amount); c.owed -= back; c.cash += amount - back; return { amount, back };
+  c.jobs[j.id] = (c.jobs[j.id] || 0) + 1; c.earned += amount; c.last = [...c.last, seat(j)].slice(-2); const back = Math.min(c.owed, amount); c.owed -= back; c.cash += amount - back; return { amount, back };
 }
 /** Takes the rent for every week that has come due by `day`. Returns { rent, short }. */
 export function payRent(c, day) {

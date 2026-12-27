@@ -55,13 +55,13 @@ Choose the mode in the menu.
 - **Driving:** speeding, red lights, stop signs, crashes and taking cars count when an officer sees them or someone reports them. Stars go from 0 to 5. At one star, pull over for a ticket. Lose the patrol cars and the stars fade. If you are caught, you lose any car that is not yours and start again on foot.
 
 - **Campaign:** start on foot at Cascadia College with no money, job, home or car.
-  - Walk into a ring marked **$** and press **E** to work a shift. Every shift is the real work of that job, done with the mouse: make drinks to order, cook burgers, build sandwiches, shelve books by call number, check dates and stock shelves, scan a basket and count out change, seat and serve a dining room, find out what is wrong with a laptop, or patch network cables. Good work pays more, and it gets busier as you gain experience. Without a mouse, a gamepad stick or the arrow keys move a pointer. The same place has no hours three times in a row.
+  - Walk into a ring marked **$** and press **E** to work a shift. Every shift is the real work of that job, done with the mouse: make drinks to order, cook burgers, build sandwiches, shelve books by call number, check dates and stock shelves, scan a basket and count out change, seat and serve a dining room, find out what is wrong with a laptop, or patch network cables. More than 400 real places offer work: cafés, restaurants, shops, garages, tire shops, car washes, pharmacies, clinics, vets, banks, labs and offices. At a restaurant, press **E** and choose **Work here**. Good work pays more, and it gets busier as you gain experience. Without a mouse, a gamepad stick or the arrow keys move a pointer. The same place has no hours three times in a row.
   - Carry bags on foot, then buy a car at the used car lot and deliver food, parcels and building supplies to real addresses. Being quick and careful earns a tip; a truck earns more on building supplies.
   - The clock runs, and the light follows it: a day takes 12 minutes, and a shift four hours of it. Food, energy and washing run down slowly. You can go days without a meal.
   - Every restaurant on the map takes orders. Stand in a ring with a knife and fork and press **E**, or stop a car beside a fast food place. Food is free for now.
   - Sleep on the library couch or at the inn, and shower at the ARC, until you have a home. If food or energy runs out completely you wake up in the clinic, with a bill.
   - Move into The Edition to open better jobs. Rent is due every week. A new day gives every place hours again.
-  - Money and the current goal are at the top right. **J** lists all work and shows the way. After the last goal you carry on freely, with better cars to save for.
+  - Money and the current goal are at the top right. **J** lists all work, with the closest place for each kind, and places to eat, sleep and wash. It also shows the way. After the last goal you carry on freely, with better cars to save for.
   - There are no free cars, no taking parked cars, and no jumping across the map. Shops are real places on the map; the jobs, wages and prices are made up.
 
 ## Winter

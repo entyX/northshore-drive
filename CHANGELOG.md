@@ -2,6 +2,12 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.3 – Jobs Everywhere (26 December 2026)
+
+- **Work all over town:** more than 400 real places now hire, in 29 trades. Make bubble tea, pizza, tacos and sushi, sort mail, wash cars, change tires, find out what is wrong with a car or a dog, fill prescriptions, count out cash, pipette in a lab, wire a panel, or fix code.
+- **Skills travel:** what you learn at one café counts at the next, and hours run out place by place.
+- **Job list:** J now has a tab for work and one for places.
+
 ## 2.2 – Real Work (26 December 2026)
 
 - **Jobs:** shifts are now the job itself, close up and in 3D, instead of pressing letters. Pull shots and pour milk to the line, flip patties before they burn, build sandwiches, shelve books, stock a shop, count change, run a dining room, fix laptops and patch cables.
