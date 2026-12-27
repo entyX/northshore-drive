@@ -2,6 +2,12 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.14 – Sign In (27 December 2026)
+
+- **Log in:** the button is at the top of the menu. Pick a username and a password, and your progress is saved online and opens on any computer. No email needed, which also means a lost password cannot be reset. Old backup codes still work.
+- **Playing without an account:** the game asks once whether that is what you want, and then keeps your progress in this browser only.
+- **A simpler menu:** each mode has its own road sign, all starting places fit on one screen, and typing an address sits with them.
+
 ## 2.13 – In It Together (27 December 2026)
 
 - **One chase, several players:** police after a friend can go after you too. They see what you do, and if you drive along with a wanted friend for a while they may take you for a team. Stay together and it is one chase; split up and each police car follows whoever is closer.

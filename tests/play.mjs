@@ -7,7 +7,7 @@ p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('pagee
 const num = async (s) => parseInt(await p.textContent(s)), text = (s) => p.textContent(s), shot = (n) => p.screenshot({ path: `${out}/${n}.png` }), wait = (ms) => p.waitForTimeout(ms), hold = async (k, ms) => { await p.keyboard.down(k); await wait(ms); await p.keyboard.up(k); }, ready = () => p.waitForFunction(() => /^(Start|Keep going)$/.test(document.querySelector('#go').textContent), null, { timeout: 30000 });
 // The save written every few seconds is the only thing read from outside the screen, so this also works on the built site.
 const where = async () => { await p.waitForTimeout(5300); return p.evaluate(() => { const s = JSON.parse(localStorage.getItem('northshore.save.3')); return s.slots[s.mode].last; }); };
-await p.goto(url); await ready();
+await p.addInitScript(() => localStorage.getItem('northshore') || localStorage.setItem('northshore', '{"local":true}')); await p.goto(url); await ready();
 
 // on foot
 await p.click('#mode button:nth-child(2)'); await p.click('[data-page=you]'); await p.click('#y-parts button:nth-child(2)'); await p.click('[data-page=play]'); await p.click('#starts button:nth-child(1)'); await p.click('#go'); ok(await p.isHidden('#dash') && /run/.test(await text('#hints')), 'starts on foot with walking keys shown');

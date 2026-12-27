@@ -28,14 +28,14 @@
 <div id="toast" role="status"></div>
 <main id="menu">
   <section id="home">
-    <header class="sign big"><h1>Northshore Drive</h1><p>Bothell, Washington</p></header>
-    <nav id="pages" role="tablist" aria-label="Menu"><button type="button" role="tab" data-page="play" aria-selected="true">Play</button><button type="button" role="tab" data-page="you">You</button><button type="button" role="tab" data-page="with">Friends</button><button type="button" role="tab" data-page="setup">Settings</button></nav>
+    <header class="sign big"><div><h1>Northshore Drive</h1><p>Bothell, Washington</p></div><button id="account" type="button"><b>Log in</b><small>Save online</small></button></header>
+    <nav id="pages" role="tablist" aria-label="Menu"><button type="button" role="tab" data-page="play" aria-selected="true">Play</button><button type="button" role="tab" data-page="you">Character</button><button type="button" role="tab" data-page="with">Friends</button><button type="button" role="tab" data-page="setup">Settings</button></nav>
     <div class="page" id="p-play">
-      <div class="seg three" id="mode" role="radiogroup" aria-label="Game mode"></div><p id="modenote"></p>
+      <div id="mode" role="radiogroup" aria-label="Game mode"></div><p id="modenote"></p>
       <div id="campfiles" hidden><h2>Save files</h2><div id="files" role="radiogroup" aria-label="Campaign save files"></div>
         <div id="fileacts"><button id="f-new" type="button">New save file</button><button id="f-rename" type="button">Rename</button><button id="f-erase" type="button">Erase</button></div>
         <form id="newfile" hidden><label>Name<input id="n-name" maxlength="24" autocomplete="off" placeholder="My campaign"></label><div class="seg" id="n-kind" role="radiogroup" aria-label="How to play"></div><p id="n-note"></p><label id="n-codebox" hidden>Code from a friend, or leave it empty for a new one<input id="n-code" maxlength="80" autocomplete="off" spellcheck="false" placeholder="6 letters and numbers"></label><div class="acts"><button class="main">Create</button><button id="n-cancel" class="side" type="button">Cancel</button></div></form></div>
-      <div id="startbox"><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div></div>
+      <div id="startbox"><h2>Start at</h2><div id="starts" role="radiogroup" aria-label="Starting place"></div><button id="toaddress" type="button" disabled>Or type any address in Bothell</button></div>
     </div>
     <div class="page" id="p-you" hidden><div class="tabs" id="y-tabs" role="tablist" aria-label="What to change"></div><div id="y-parts"></div><div class="acts"><button id="y-any" class="side" type="button">Surprise me</button></div><p class="note">Drag the picture to turn around. Friends see what you wear.</p></div>
     <div class="page" id="p-with" hidden><div id="friends" hidden>
@@ -45,15 +45,21 @@
     <div class="page" id="p-setup" hidden><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><h2>Style</h2><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
       <details><summary>Fine tuning</summary><div id="tune"></div></details>
       <details><summary>Driving help</summary><div id="aids"></div></details>
-      <details id="savebox"><summary>Back up your progress</summary><div id="online"><p id="o-text"></p><p id="o-code" hidden><b></b><button id="o-copy" type="button">Copy</button></p><div id="o-acts"><button id="o-on" class="main" type="button">Save online</button><button id="o-load" type="button">Load the online save</button><button id="o-keep" type="button">Keep this one</button><button id="o-off" type="button">Stop saving online</button></div><form id="o-form"><input id="o-key" placeholder="Code from another device" aria-label="Backup code" autocomplete="off" spellcheck="false"><button type="submit">Load</button></form></div><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden><div id="replace" role="alertdialog" aria-labelledby="replace-text" hidden><p id="replace-text"></p><button id="replace-yes" type="button">Replace my progress</button><button id="replace-no" type="button">Keep mine</button></div></div></details>
+      <details id="savebox"><summary>Save to a file</summary><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden><div id="replace" role="alertdialog" aria-labelledby="replace-text" hidden><p id="replace-text"></p><button id="replace-yes" type="button">Replace my progress</button><button id="replace-no" type="button">Keep mine</button></div></div></details>
       <p id="legal">Not affiliated with or endorsed by any vehicle maker or public agency.</p></div>
-    <footer><button id="go" disabled>Loading map</button><button id="togarage" class="side" disabled>Garage</button><button id="toaddress" class="side" disabled>Go to an address</button></footer>
+    <footer><button id="go" disabled>Loading map</button><button id="togarage" class="side" disabled>Garage</button></footer>
   </section>
   <section id="garage" hidden aria-label="Garage">
     <aside class="panel"><header class="sign"><h2>Garage</h2><p id="g-count"></p></header><div id="cars" role="radiogroup" aria-label="Vehicle"></div></aside>
     <aside class="panel" id="spec"><h2 id="s-name"></h2><p id="s-note"></p><dl id="s-stats"></dl><div class="dots" id="paints" role="radiogroup" aria-label="Paint"></div><button id="takecar" class="main">Test drive</button><button id="garageback" class="side">Back</button></aside>
   </section>
 </main>
+<dialog id="login" aria-labelledby="l-title"><header class="sign"><h2 id="l-title">Log in</h2></header>
+  <form id="l-form"><p id="l-lead">Your progress is saved online, and you can carry on from any computer.</p><label>Username<input id="l-user" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" required></label><label>Password<input id="l-pass" type="password" maxlength="100" autocomplete="current-password" required></label><p id="l-error" role="alert"></p><button id="l-go" class="main">Log in</button><button id="l-swap" class="side" type="button">Create an account</button></form>
+  <details id="l-old"><summary>I have a backup code</summary><form id="o-form"><input id="o-key" placeholder="24 letters and numbers" aria-label="Backup code" autocomplete="off" spellcheck="false"><button class="side">Load</button></form></details>
+  <div id="online"><p id="o-text" role="status"></p><p id="o-code" hidden><b></b><button id="o-copy" type="button">Copy</button></p><div id="o-acts"><button id="o-load" class="main" type="button">Use the online progress</button><button id="o-keep" class="side" type="button">Use the progress in this browser</button><button id="o-off" class="side" type="button">Log out</button></div></div>
+  <button id="l-close" class="plain" type="button">Close</button></dialog>
+<dialog id="nosave" aria-labelledby="v-title"><header class="sign"><h2 id="v-title">Play without saving online?</h2></header><p>Your progress will be kept in this browser only. You cannot open it on another computer, and it is lost if the browser data is cleared.</p><button id="v-login" class="main" type="button">Log in or sign up</button><button id="v-local" class="side" type="button">Play and save in this browser</button></dialog>
 <section id="goto" hidden role="dialog" aria-label="Go to an address"><div class="card"><header class="sign"><h2>Go to an address</h2></header>
   <input id="addr" type="search" placeholder="18115 Campus Way NE" aria-label="Address" autocomplete="off" spellcheck="false" aria-controls="addrs"><div id="addrs" role="listbox" aria-label="Matching addresses"></div><p id="addrnote" role="status"></p>
   <div class="acts"><button id="walkthere" class="main" disabled>Walk from there</button><button id="drivethere" class="side" disabled>Drive from there</button><button id="closegoto" class="side">Close</button></div></div></section>

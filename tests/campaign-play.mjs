@@ -6,7 +6,7 @@ let bad = 0;
 const ok = (v, t) => { console.log(v ? '  ok  ' : '  FAIL', t); if (!v) bad++; };
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => errs.push(String(e.stack).slice(0, 500))); p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 500)));
-const boot = async () => { await p.goto(url); await p.waitForFunction(() => window.__game?.state() === 'menu', null, { timeout: 60000 }); };
+const boot = async () => { await p.addInitScript(() => localStorage.getItem('northshore') || localStorage.setItem('northshore', '{"local":true}')); await p.goto(url); await p.waitForFunction(() => window.__game?.state() === 'menu', null, { timeout: 60000 }); };
 const pic = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${n}.png` }); }, wait = (n) => p.waitForTimeout(n), get = (f, a) => p.evaluate(f, a), text = (q) => p.textContent(q), key = (k) => p.keyboard.press(k);
 const goTo = (id) => get((k) => { const g = window.__game, c = g.career, q = k === 'drop' ? c.c.run.stops[c.c.run.done] : c.places.find((x) => x.id === k); g.placeWalker(q.x, q.z); }, id);
 /** Through the door with E, then to a spot of the room: work, order, bed, wash, desk or checkin. */
