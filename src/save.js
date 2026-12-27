@@ -3,6 +3,7 @@
  * Version 1 was the single settings blob of v1.0, which only knew the chosen car and its paint.
  */
 import { cleanCareer, newCareer } from './career.js';
+import { cleanLife, newLife } from './life-sim/needs.js';
 export const VERSION = 2, KEY = 'northshore.save', LEGACY = 'northshore';
 export const MODES = { freeplay: 'Freeplay', driving: 'Driving', campaign: 'Campaign' };
 
@@ -13,8 +14,8 @@ export const LOOK = { outfit: 4, skin: 5, hair: 3 };
 const FAR = 1e5, place = (o) => [o.x, o.y, o.z, o.h].every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 
 export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: { outfit: 0, skin: 1, hair: 0 }, last: null, walked: 0, driven: 0, drift: 0 });
-/** The campaign slot also keeps money, jobs and the home. */
-const slotFor = (mode) => (mode === 'campaign' ? { ...newSlot(), career: newCareer() } : newSlot());
+/** The campaign slot also keeps money, jobs, the home, the clock and the player's needs. */
+const slotFor = (mode) => (mode === 'campaign' ? { ...newSlot(), career: newCareer(), life: newLife() } : newSlot());
 
 /** Keep only fields we know, with the right types. Imported files are not trusted. */
 function cleanSlot(s) {
@@ -37,7 +38,7 @@ export function upgrade(data) {
   let d = data; if (d.version === undefined) { if (!('car' in d) && !('quality' in d)) throw new Error('This is not a Northshore Drive save'); d = { ...d, version: 1 }; }
   if (!Number.isInteger(d.version) || d.version < 1) throw new Error('This is not a Northshore Drive save'); if (d.version > VERSION) throw new Error('This save comes from a newer version of the game');
   while (d.version < VERSION) d = UPGRADE[d.version](d);
-  return { version: VERSION, mode: known(d.mode) ? d.mode : 'freeplay', slots: { freeplay: cleanSlot(d.slots?.freeplay), driving: cleanSlot(d.slots?.driving), campaign: { ...cleanSlot(d.slots?.campaign), career: cleanCareer(d.slots?.campaign?.career) } } };
+  return { version: VERSION, mode: known(d.mode) ? d.mode : 'freeplay', slots: { freeplay: cleanSlot(d.slots?.freeplay), driving: cleanSlot(d.slots?.driving), campaign: { ...cleanSlot(d.slots?.campaign), career: cleanCareer(d.slots?.campaign?.career), life: cleanLife(d.slots?.campaign?.life) } } };
 }
 
 /** Where the player is and the car they last used, `v`, as kept in a slot. */

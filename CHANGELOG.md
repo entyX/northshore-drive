@@ -2,6 +2,13 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.1 – Days and Needs (26 December 2026)
+
+- **Clock:** the campaign has a running clock and date, and the light moves from dawn to night with it.
+- **Food:** order at every restaurant on the map, on foot or from the car at fast food places. Food is free for now, and hunger takes days.
+- **Sleep and showers:** a couch in the library, showers at the ARC, a room at the inn, or your own home. Run out completely and you wake up in the clinic.
+- **Rent:** due every week instead of after every six jobs.
+
 ## 2.0 – Parks, Recreation and Physics (26 December 2026)
 
 - **Parks:** every named park with room for one has a name sign, and there are many more benches, notice boards, fences, shelters and woodland plants. Miner's Corner is laid out by hand, with a tower to climb and a slide. Woods in the north now stand where aerial photos show them.

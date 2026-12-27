@@ -57,7 +57,10 @@ Choose the mode in the menu.
 - **Campaign:** start on foot at Cascadia College with no money, job, home or car.
   - Walk into a ring marked **$** and press **E** to work a shift: stop the marker in the yellow, fill to the line, or press the letters in order. Good work pays more. The same place has no hours three times in a row.
   - Carry bags on foot, then buy a car at the used car lot and deliver food, parcels and building supplies to real addresses. Being quick and careful earns a tip; a truck earns more on building supplies.
-  - Move into The Edition to open better jobs. Rent is due after every six jobs. Resting at home moves the day on and gives every place hours again.
+  - The clock runs, and the light follows it: a day takes 12 minutes, and a shift four hours of it. Food, energy and washing run down slowly. You can go days without a meal.
+  - Every restaurant on the map takes orders. Stand in a ring with a knife and fork and press **E**, or stop a car beside a fast food place. Food is free for now.
+  - Sleep on the library couch or at the inn, and shower at the ARC, until you have a home. If food or energy runs out completely you wake up in the clinic, with a bill.
+  - Move into The Edition to open better jobs. Rent is due every week. A new day gives every place hours again.
   - Money and the current goal are at the top right. **J** lists all work and shows the way. After the last goal you carry on freely, with better cars to save for.
   - There are no free cars, no taking parked cars, and no jumping across the map. Shops are real places on the map; the jobs, wages and prices are made up.
 
@@ -125,12 +128,13 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `scripts/city-things.mjs` the city-wide layer: fences, shrubs, mailboxes, poles, playgrounds and sports fields, drawn by `src/site.js`
 - `src/weather.js`, `src/winter.js`, `src/lit.js` snow, blizzards, lights and decorations
 - `src/career.js`, `src/shift.js`, `src/campaign.js` campaign rules, shifts, and jobs in the world
+- `src/life-sim/` the campaign's clock and light, needs, and what restaurants serve
 - `src/punch.js` the punch
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
 
-`node tests/play.mjs <address>` plays Freeplay and Driving, and `node tests/campaign-play.mjs` plays the start of the campaign in Chrome while `npm run dev` is running.
+`node tests/play.mjs <address>` plays Freeplay and Driving, and `node tests/campaign-play.mjs` plays the campaign in Chrome while `npm run dev` is running.
 
 ## Credits
 

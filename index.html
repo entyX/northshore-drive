@@ -14,7 +14,7 @@
   <div id="street" class="blade"><span></span></div>
   <div id="dash"><strong id="mph">0</strong><div><span>MPH</span><span id="gear">P</span></div><div id="limit"><small>SPEED<br>LIMIT</small><b>25</b></div><div id="rev"><i></i></div></div>
   <div id="perf"></div>
-  <div id="career" hidden><p><b id="c-cash">$0</b><span id="c-gain" aria-hidden="true"></span></p><em id="c-goal"></em><i id="c-note"></i><div id="c-bar" hidden><u></u></div></div>
+  <div id="career" hidden><small id="c-time"></small><p><b id="c-cash">$0</b><span id="c-gain" aria-hidden="true"></span></p><em id="c-goal"></em><i id="c-note"></i><div id="c-bar" hidden><u></u></div><div id="c-needs" hidden></div></div>
   <div id="drift" hidden><small>Drift</small><b></b><i></i></div>
   <div id="stars" role="img" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="police-note" role="status" hidden><i></i><em></em></div>
@@ -53,7 +53,8 @@
 <section id="goto" hidden role="dialog" aria-label="Go to an address"><div class="card"><header class="sign"><h2>Go to an address</h2></header>
   <input id="addr" type="search" placeholder="18115 Campus Way NE" aria-label="Address" autocomplete="off" spellcheck="false" aria-controls="addrs"><div id="addrs" role="listbox" aria-label="Matching addresses"></div><p id="addrnote" role="status"></p>
   <div class="acts"><button id="walkthere" class="main" disabled>Walk from there</button><button id="drivethere" class="side" disabled>Drive from there</button><button id="closegoto" class="side">Close</button></div></div></section>
-<section id="jobs" hidden role="dialog" aria-label="Work and places"><div class="card"><header class="sign"><h2>Work and places</h2></header><p id="jobs-sum"></p><div id="jobs-run" hidden><span></span><button id="jobs-drop" type="button">Give it up</button></div><div id="jobs-list"></div><div class="acts"><button id="jobs-close" class="side" type="button">Close</button></div></div></section>
+<section id="jobs" hidden role="dialog" aria-label="Work and places"><div class="card"><header class="sign"><h2>Work and places</h2></header><p id="jobs-sum"></p><div id="jobs-needs"></div><div id="jobs-run" hidden><span></span><button id="jobs-drop" type="button">Give it up</button></div><div id="jobs-list"></div><div class="acts"><button id="jobs-close" class="side" type="button">Close</button></div></div></section>
+<section id="order" hidden role="dialog" aria-labelledby="order-name"><div class="card"><header class="sign"><h2 id="order-name"></h2><p id="order-kind"></p></header><div id="order-list" role="group" aria-label="Menu"></div><div class="acts"><button id="order-eat" class="main" type="button">Eat</button><button id="order-close" class="side" type="button">Leave</button></div></div></section>
 <section id="map" hidden>
   <canvas></canvas>
   <aside><div class="find"><input id="q" type="search" placeholder="Search addresses, streets, places" aria-label="Search addresses, streets and places" autocomplete="off"></div><div id="results"></div></aside>
