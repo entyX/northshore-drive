@@ -2,6 +2,13 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.13 – In It Together (27 December 2026)
+
+- **One chase, several players:** police after a friend can go after you too. They see what you do, and if you drive along with a wanted friend for a while they may take you for a team. Stay together and it is one chase; split up and each police car follows whoever is closer.
+- **A taken car is gone:** a free car that a friend drives away is gone for you as well. Before, only parked and stolen cars were.
+- **New worlds, new cars:** which parked cars stand where, and where the rare ones hide, is different in every campaign, and on every visit in Freeplay and Driving. Everybody in a shared game sees the same ones.
+- **Knocked off a bike:** a friend's car now also throws you off a bike or scooter, and running over a friend is a crime like any other. Everyone in a shared game needs this version.
+
 ## 2.12 – No Pause (27 December 2026)
 
 - **Menus do not stop a shared game:** with friends in your game, the town goes on while you have the menu, the map, the garage or a page open. Police keep coming, the clock and a delivery run on, and you can be hit. Your car brakes gently and waits. You do not get hungrier from reading a menu, and playing alone still pauses.

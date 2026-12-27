@@ -44,7 +44,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 
 - There are 23 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
-- Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
+- Rare cars are only found among the parked ones, mostly in big, busy lots, and in different places in every world. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
 - Garage figures are measured from the driving model. Each mode and each campaign has its own progress, saved in your browser. **Saved game** under Settings exports it to a file and imports it again. **Save online** in the same place keeps a backup and gives you a code that opens it on another computer. There is no account; anyone with the code can open that save, so keep it to yourself.
 
 ## Bikes and scooters

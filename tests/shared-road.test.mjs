@@ -17,6 +17,11 @@ test('one player runs the traffic and the others see it, patrol cars too', () =>
   W.run(4, [0]); assert.equal([b, c].filter((p) => p.traffic.on).length, 1, 'another takes over when the first is busy'); W.run(2); assert.equal(W.all.filter((p) => p.traffic.on).length, 1);
   c.x = 2000; W.run(2); assert.ok(c.traffic.on, 'far away players have their own'); b.players.clear(); b.road.tick(0.05); assert.equal(b.traffic.ghosts.length, 0); assert.ok(b.traffic.on);
 });
+test('one chase of two players: police stay with both, split when they do, and leave the caught one', () => {
+  const W = world(2), [a, b] = W.all, unit = (id, x) => ({ id, mode: 'pursue', lights: true, sim: { spec: FLEET[0], x, y: 0, z: 0, h: 0, pitch: 0, roll: 0, vf: 5 } }); for (const p of W.all) { p.law = { stars: 2 }; p.add = (x, z, h, mode, spec) => { const u = { ...unit(50 + p.units.length, x), mode }; p.units.push(u); return u; }; }
+  a.units = [unit(1, 5), unit(2, 12)]; W.run(1); assert.equal(a.units.length, 2, 'together'); b.x = 200; a.units[1].sim.x = 190; W.run(1); assert.equal(a.units.length, 1); assert.equal(b.units.length, 1, 'split'); assert.equal(a.traffic.ghosts.filter((q) => q.lights).length, 1, 'shown once');
+  W.run(5); a.law.stars = 0; a.units[0].sim.x = 100; W.run(1); assert.equal(a.units.length, 0); assert.equal(b.units.length, 2, 'the rest go on to the friend');
+});
 test('police are told first, so a street full of cars never hides them', () => {
   const W = world(2), [a, b] = W.all; W.run(1); for (let i = 0; i < 100; i++) a.traffic.list.push({ id: 100 + i, kind: 0, col: 1, x: i, y: 0, z: 30, h: 0, p: 0, v: 0, stun: 0 }); a.units.push({ id: 1, lights: true, sim: { spec: FLEET[0], x: 4, y: 0, z: 0, h: 0, pitch: 0, roll: 0, vf: 5 } }); W.run(0.5); assert.ok(b.traffic.ghosts.length > 50); assert.ok(b.traffic.ghosts.some((q) => q.lights)); assert.ok(b.traffic.ghosts.some((q) => q.police && !q.lights));
 });

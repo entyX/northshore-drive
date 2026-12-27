@@ -10,7 +10,7 @@ import { crowdOf, liveryOf, pickParked } from './crowd.js';
 import { paintFor } from './traffic.js';
 import { CarSim } from './physics.js';
 import { restyle } from './restyle.js';
-import { terrain, surface } from './data.js';
+import { terrain, surface, steep, snowStall } from './data.js';
 
 const base = (id) => CARS.find((c) => c.id === id) || CARS[0];
 // Rare cars are data only. Each starts from a stock spec for its body layout, then sets its own size, engine, gearbox and source.
@@ -34,12 +34,14 @@ export const isFree = (c) => tierOf(c) <= 2;
 export const LOCKS = { 1: { pins: 1, gap: 0.26, speed: 0.6 }, 2: { pins: 2, gap: 0.22, speed: 0.7 }, 3: { pins: 3, gap: 0.16, speed: 0.95 }, 4: { pins: 4, gap: 0.115, speed: 1.2 } };
 
 export const stallKey = (s) => `${s[0]},${s[1]}`;
+/** The part of a parking lot a stall is in. */
+const part = (s) => `${Math.floor(s[0] / 800)},${Math.floor(s[1] / 800)}`;
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
-/** Same rare cars in the same stalls on every visit: a fixed number, favouring big, busy lots. */
-export function rareStalls(w, counts = Object.fromEntries(ALL_CARS.filter((c) => tierOf(c) >= 3 && !c.bus).map((c) => [c.id, tierOf(c) >= 4 ? 3 : 13]))) {
+/** Same rare cars in the same stalls for everybody in a world: a fixed number, favouring big, busy lots. */
+export function rareStalls(w, counts = Object.fromEntries(ALL_CARS.filter((c) => tierOf(c) >= 3 && !c.bus).map((c) => [c.id, tierOf(c) >= 4 ? 3 : 13])), seed = '') {
   const busy = new Map(), cell = (s) => `${Math.floor(s[0] / 800)},${Math.floor(s[1] / 800)}`; for (const s of w.stalls) busy.set(cell(s), (busy.get(cell(s)) || 0) + 1);
-  const list = w.stalls.filter((s) => s[3] && busy.get(cell(s)) >= 12).map((s) => ({ s, k: stallKey(s), v: hash(stallKey(s)) ** (1 / Math.min(busy.get(cell(s)), 90)) })).sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1));
+  const list = w.stalls.filter((s) => s[3] && busy.get(cell(s)) >= 12).map((s) => ({ s, k: stallKey(s), v: hash(seed + stallKey(s)) ** (1 / Math.min(busy.get(cell(s)), 90)) })).sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1));
   const out = new Map(), used = []; const ids = Object.entries(counts).sort((a, b) => tierOf(specOf(b[0])) - tierOf(specOf(a[0]))).flatMap(([id, n]) => Array(n).fill(id)); let i = 0;
   for (const id of ids) for (; i < list.length; i++) { const { s, k } = list[i]; if (used.some((u) => Math.hypot(u[0] - s[0], u[1] - s[1]) < 2500)) continue; used.push(s); out.set(k, id); i++; break; }
   return out;
@@ -70,17 +72,32 @@ export class Vehicle {
 
 export class Fleet {
   constructor({ w, ground, world, scene, env }) {
-    Object.assign(this, { w, ground, world, scene, env }); this.list = []; this.hidden = new Set(); this.rare = rareStalls(w); this.byStall = new Map(w.stalls.map((s) => [stallKey(s), s])); this.bays = []; this.lot = new Map(); this.t = 0; this.stamp = 0; this.away = new Set(); this.lent = new Set(); this.others = () => []; this.options = {};
-    for (const s of w.stalls) if (s[3]) { const k = `${Math.floor(s[0] / 400)},${Math.floor(s[1] / 400)}`; (this.lot.get(k) || this.lot.set(k, []).get(k)).push(s); }
+    Object.assign(this, { w, ground, world, scene, env }); this.list = []; this.hidden = new Set(); this.seed = ''; this.rare = rareStalls(w); this.byStall = new Map(w.stalls.map((s) => [stallKey(s), s])); this.bays = []; this.lot = new Map(); this.t = 0; this.stamp = 0; this.away = new Set(); this.lent = new Set(); this.loaned = new Set(); this.others = () => []; this.options = {};
+    for (const s of w.stalls) if (s[3]) this.lots(s).push(s);
+    // where a car may stand in any world, and how full each part of a lot usually is
+    this.base = w.stalls.map((s) => s[3]); this.fit = w.stalls.map((s, i) => { if (s[3]) return true; if (snowStall(i) || steep(w, s)) return false; const x = s[0] / 10, z = s[1] / 10, a = s[2] / 100, y = terrain(w, x, z); return ![-1.35, 0, 1.35].some((d) => ground.hit(x + Math.sin(a) * d, z + Math.cos(a) * d, 0.8, y)); });
+    this.full = new Map(); for (const s of w.stalls) { const k = part(s), q = this.full.get(k) || this.full.set(k, [0, 0]).get(k); q[0]++; if (s[3]) q[1]++; }
     this.drawn = new Map(); this.lined = null; this.o = new THREE.Object3D();
   }
+  lots(s, L = this.lot) { const k = `${Math.floor(s[0] / 400)},${Math.floor(s[1] / 400)}`; return L.get(k) || L.set(k, []).get(k); }
+  /** Which stalls have a car, and which car. Every world has a seed of its own, and everybody with the same seed sees the same cars. '' is the layout of the map file. */
+  plant(seed) {
+    if (seed === this.seed) return; this.seed = seed; const { w, base, fit, full } = this, lot = new Map(); this.drawn.clear(); this.lined = null;
+    w.stalls.forEach((s, i) => { const k = stallKey(s); let p = base[i]; if (seed) { const [n, m] = full.get(part(s)); p = fit[i] && hash(`${seed}/${k}`) < (m / n) * (0.6 + 0.8 * hash(`${seed}/${part(s)}`)) && !this.lots(s, lot).some((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < 23) ? 1 + Math.floor(hash(`${seed}/${k}/p`) * 60) : 0; } if (s[3] && !p) this.block(k, false); if (p) this.lots(s, lot).push(s); s[3] = p; });
+    for (const l of lot.values()) for (const s of l) this.block(stallKey(s), true); this.lot = lot; this.rare = rareStalls(w, undefined, seed); for (const b of this.bays) for (const k of b.keys) this.rare.delete(k);
+  }
+  /** The cars of another world, while a game is going on: what is being used or was left somewhere stays, and nothing appears on top of (x, z). */
+  replant(seed, active, x, z) {
+    if (seed === this.seed) return; const keep = this.list.filter((v) => v === active || v.keepsake || !v.locked || v.alarm > 0); for (const v of keep) v.stall = null; this.reset([...this.gone || []], seed, keep);
+    for (const v of keep) this.clear(v); for (const l of [...this.lot.values()]) for (const s of l) if (Math.hypot(s[0] / 10 - x, s[1] / 10 - z) < 4) { this.hide(stallKey(s)); this.away.add(stallKey(s)); }
+  }
   /** Called when a game starts or the slot changes: `gone` are rare cars already kept. */
-  reset(gone = []) {
-    for (const v of [...this.list]) this.remove(v); for (const k of this.hidden) this.block(k, true); this.hidden.clear(); this.away.clear(); this.lent.clear(); this.at = null; this.gone = new Set(gone); for (const k of this.rare.keys()) this.hide(k, this.gone.has(k)); for (const b of this.bays) for (const k of b.keys) this.hide(k, true);
+  reset(gone = [], seed = this.seed, keep = []) {
+    for (const v of [...this.list]) if (!keep.includes(v)) this.remove(v); for (const k of this.hidden) this.block(k, true); this.hidden.clear(); this.away.clear(); this.lent.clear(); this.plant(seed); this.at = null; this.gone = new Set(gone); for (const k of this.rare.keys()) this.hide(k, this.gone.has(k)); for (const b of this.bays) for (const k of b.keys) this.hide(k, true);
     this.stamp++;
   }
-  setBays(b) { this.bays = b; for (const q of b) for (const k of q.keys) this.rare.delete(k); }
-  specAt(s) { const k = stallKey(s), id = this.rare.get(k); return id ? specOf(id) : pickParked(hash(`${k}c`)); }
+  setBays(b) { this.bays = b; b.forEach((q, i) => q.spots.forEach((p, j) => { p.key = `bay${i}/${j}`; })); for (const q of b) for (const k of q.keys) this.rare.delete(k); }
+  specAt(s) { const k = stallKey(s), id = this.rare.get(k); return id ? specOf(id) : pickParked(hash(`${this.seed}${k}c`)); }
   colorAt(s) { const id = this.rare.get(stallKey(s)); return id ? specOf(id).color : liveryOf(this.specAt(s)) || `#${paintFor(s[3]).getHexString()}`; }
 
   // ---- parked instances
@@ -149,7 +166,7 @@ export class Fleet {
   /** Free cars waiting at the bays near (x, z); they return once you have driven off. */
   stock(x, z, active) {
     if (this.bare) { for (const b of this.bays) b.filled = false; for (const v of [...this.list]) if (v.bay && v !== active) this.remove(v); return; } // the campaign lends no cars
-    for (const b of this.bays) { const near = Math.hypot(b.x - x, b.z - z) < 260, ids = ['wren', 'alder', 'cascade', 'hauler'].filter((id) => isFree(specOf(id))); b.spots.forEach((p, i) => { const here = this.list.find((v) => Math.hypot(v.sim.x - p.x, v.sim.z - p.z) < 4), mine = this.list.find((v) => v.bay === p); if (near && !here && Math.hypot(p.x - x, p.z - z) > (b.filled ? 45 : 0)) { const c = specOf(ids[(i + this.bays.indexOf(b)) % ids.length]); if (!ready(c)) return; if (mine) mine.bay = null; this.add(c, c.color, p.x, p.z, p.h, { free: true, bay: p }); } else if (!near && mine && mine !== active) this.remove(mine); }); b.filled = near; }
+    for (const b of this.bays) { const near = Math.hypot(b.x - x, b.z - z) < 260, ids = ['wren', 'alder', 'cascade', 'hauler'].filter((id) => isFree(specOf(id))); b.spots.forEach((p, i) => { const here = this.list.find((v) => Math.hypot(v.sim.x - p.x, v.sim.z - p.z) < 4), mine = this.list.find((v) => v.bay === p); if (this.loaned.has(p.key)) { if (mine && mine !== active && here === mine) this.remove(mine); return; } if (near && !here && Math.hypot(p.x - x, p.z - z) > (b.filled ? 45 : 0)) { const c = specOf(ids[(i + this.bays.indexOf(b)) % ids.length]); if (!ready(c)) return; if (mine) mine.bay = null; this.add(c, c.color, p.x, p.z, p.h, { free: true, bay: p }); } else if (!near && mine && mine !== active) this.remove(mine); }); b.filled = near; }
   }
   update(dt, x, z, active, busy) {
     this.sweep(); if ((this.t -= dt) > 0) return; this.t = 0.5; this.at = [x, z]; for (const k of [...this.away]) this.giveBack(k); this.stock(x, z, active);

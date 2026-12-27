@@ -1,6 +1,6 @@
 /** Falling snow and blizzards, lights along the eaves, wreaths on street lamps, big lit trees, and what people put in their yards. */
 import * as THREE from 'three';
-import { terrain } from './data.js';
+import { terrain, snowStall } from './data.js';
 import { project } from './geo.js';
 import { siteMaterial, U } from './materials.js';
 import { Kit } from './kit.js';
@@ -61,7 +61,7 @@ export class Winter {
     this.town = this.trees.map((t) => [t.x, t.z, t.name === 'Main Street' ? 420 : 260]);
     const key = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, cell = (x, z) => { const k = key(x, z); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, homes: [], lamps: [], piles: [], trees: [], g: null, men: [] })); return c; };
     w.buildings.forEach((b, i) => { if (b[0] > 1 || b[2] > 0) return; if (hash(i, 31) < 0.2) cell(b[6][0] / 10, b[6][1] / 10).homes.push(i); }); w.lamps.forEach((l, i) => { const x = l[0] / 10, z = l[1] / 10; if (hash(i, 17) < (this.town.some((t) => Math.hypot(t[0] - x, t[1] - z) < t[2]) ? 0.7 : 0.06)) cell(x, z).lamps.push(i); });
-    w.stalls.forEach((s, i) => { if (!s[3] && hash(i, 3) < 0.018) cell(s[0] / 10, s[1] / 10).piles.push(s); }); for (const t of this.trees) cell(t.x, t.z).trees.push(t); this.furniture = furniture; furniture?.on((o) => { if (o.kind === 'snowman') this.burst(o); });
+    w.stalls.forEach((s, i) => { if (!s[3] && snowStall(i)) cell(s[0] / 10, s[1] / 10).piles.push(s); }); for (const t of this.trees) cell(t.x, t.z).trees.push(t); this.furniture = furniture; furniture?.on((o) => { if (o.kind === 'snowman') this.burst(o); });
   }
   block(x, z, r, h) { const S = this.ground.solid, k = `${Math.floor(x / 20)},${Math.floor(z / 20)}`; (S.get(k) || S.set(k, []).get(k)).push([x, z, r, h]); }
   /** The nearest place to (x, z) where something of radius r can stand clear of walls, paths and lanes. */

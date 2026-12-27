@@ -5,7 +5,7 @@ import { CARS } from './vehicles.js';
 import { ALL_CARS } from './cars.js';
 import { packLook, readLook } from './looks.js';
 
-export const VERSION = 7, MAX_PLAYERS = 8;
+export const VERSION = 8, MAX_PLAYERS = 8;
 const PREFIX = 'northshore-drive-v1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 6;
 const SEND_MS = 50, DELAY_MS = 110, SILENCE_MS = 12000, CONNECT_MS = 20000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -70,7 +70,7 @@ export class Room {
     peer.on('open', () => { if (!live() || this.active) return; if (this.isHost) { this.id = 0; this.nextId = 1; this.go(); } else this.toHost(peer.connect(PREFIX + this.code, { serialization: 'json', reliable: false }), live); });
     if (this.isHost) peer.on('connection', (c) => live() ? this.fromGuest(c, live) : c.close());
   }
-  go() { clearTimeout(this.timer); this.sent = JSON.stringify(cleanPlayer(this.api.me())); this.sentTime = this.api.world().time; this.beat = setInterval(() => this.tick(), SEND_MS); this.set('on'); }
+  go() { clearTimeout(this.timer); this.sent = JSON.stringify(cleanPlayer(this.api.me())); this.sentWorld = this.worldKey(); this.beat = setInterval(() => this.tick(), SEND_MS); this.set('on'); }
 
   // ---- host side
   fromGuest(c, live) {
@@ -103,12 +103,13 @@ export class Room {
   }
 
   // ---- both
+  worldKey() { const w = this.api.world(); return `${w.time}/${w.seed}`; }
   add(id, m, quiet) { const p = this.players.get(id); if (p) p.info(m); else { if (this.players.size >= MAX_PLAYERS) return; const q = new Remote(id, m); this.players.set(id, q); if (!quiet) this.api.message(`${q.name} joined`); } this.api.change(); }
   remove(id) { const p = this.players.get(id); if (!p) return; this.players.delete(id); this.api.message(`${p.name} left`); this.api.change(); }
   tick() {
     const now = performance.now(); for (const [id, l] of this.links) if (now - l.heard > SILENCE_MS) { if (this.isHost) this.drop(id); else { this.fail('Lost the connection to the host'); return; } }
     const me = cleanPlayer(this.api.me()), s = JSON.stringify(me); if (s !== this.sent) { this.sent = s; this.relay({ k: 'me', id: this.id, ...me }); this.api.change(); }
-    if (this.isHost && this.api.world().time !== this.sentTime) { const world = this.api.world(); this.sentTime = world.time; this.relay({ k: 'world', world }); }
+    if (this.isHost && this.worldKey() !== this.sentWorld) { this.sentWorld = this.worldKey(); this.relay({ k: 'world', world: this.api.world() }); }
     this.relay({ k: 's', id: this.id, d: this.api.state() }, undefined, true);
   }
   /** Something for one other player, or for all of them: what together.js says. */

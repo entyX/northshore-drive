@@ -21,7 +21,10 @@ export async function loadWorld(base, onProgress = () => {}, files = {}) {
   return addParks(levelStalls(Object.assign(w, { raw, buildings, measured, sites: [...site.sites, { name: 'Bothell', box: [0, 0, 0, 0], areas: [], things: city }], H: new Uint16Array(height), S: new Uint8Array(surface), treeBytes: new Uint8Array(trees) })), parks);
 }
 /** Nobody parks across a bank: a mapped stall on ground steeper than about 11 degrees stays empty. */
-export function levelStalls(w) { for (const s of w.stalls) if (s[3]) { const x = s[0] / 10, z = s[1] / 10; if (Math.hypot(terrain(w, x + 1.2, z) - terrain(w, x - 1.2, z), terrain(w, x, z + 1.2) - terrain(w, x, z - 1.2)) > 0.48) s[3] = 0; } return w; }
+export function levelStalls(w) { for (const s of w.stalls) if (s[3] && steep(w, s)) s[3] = 0; return w; }
+export function steep(w, s) { const x = s[0] / 10, z = s[1] / 10; return Math.hypot(terrain(w, x + 1.2, z) - terrain(w, x - 1.2, z), terrain(w, x, z + 1.2) - terrain(w, x, z - 1.2)) > 0.48; }
+/** Empty stalls (by number) where shovelled snow lies in winter. */
+export const snowStall = (i) => { const s = Math.sin(i * 12.9898 + 3 * 78.233) * 43758.5453; return s - Math.floor(s) < 0.018; };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
