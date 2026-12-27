@@ -2,6 +2,13 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.8 – Town Map (26 December 2026)
+
+- **All the work in town on one map:** press **M** in a campaign. Every place that hires wears its pay, in the colour of its kind of work, and close neighbours join into one number. Click it to move closer. There are more than 400 places, from Kenmore to Mill Creek.
+- **Find things:** the list beside the map shows what is in view, with work you can get now first. Pick a kind of work, or only what you can start today. Search by job, dish or name: "sushi" finds both the dinner and the job.
+- **A page for every place:** opening hours, how far it is on foot, what it pays, what it asks for, the full menu with prices, and a button that shows you the way. Beds, showers, the car lot and your resume are on the same map.
+- **A cleaner screen:** the list of keys folds away after a moment, and **Tab** brings it back. Time, money and your goal share one tidy card, prompts show the key to press, and the frame counter is off unless you switch it on.
+
 ## 2.7 – New You (26 December 2026)
 
 - **A new body:** you are one smooth figure now, with a face, hands, hair and cloth that folds, in place of stiff blocks.

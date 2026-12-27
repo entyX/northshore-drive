@@ -32,8 +32,8 @@ You start on foot on campus. Walk up to a car and get in, or take one from the *
 | Key | Anywhere |
 | --- | --- |
 | N | Go to an address (not in the campaign) |
-| J | Work and places, in the campaign |
-| M | Map, search, routes |
+| M | Map, search, routes. In the campaign also work, food, beds and your resume |
+| Tab | Show or hide the list of keys |
 | C | Camera |
 | G / V / T | Graphics quality / visual style / time and weather |
 | Esc | Menu |
@@ -74,7 +74,7 @@ Choose the mode in the menu.
   - Every restaurant on the map takes orders. Stand in a ring with a knife and fork and press **E**, or stop a car beside a fast food place. Every dish has a price. A food shift comes with a free staff meal, and the student pantry is free.
   - Sleep on a campus couch, in a nap pod, in one of nine hotels or in your own car, and shower at the ARC, until you have a home. Choose a nap, four hours or the whole night. If food or energy runs out completely you wake up in the clinic, with a bill.
   - Move into The Edition to open better jobs. Rent is due every week. A new day gives every place hours again.
-  - Money and the current goal are at the top right. **J** lists all work, with the closest place for each kind, and places to eat, sleep and wash. It also shows the way. After the last goal you carry on freely, with better cars to save for.
+  - Money and the current goal are at the top right. **M** opens the town map: every place that hires with its pay, places to eat with their menus, beds and showers. Filter by kind of work, search by job or dish, and it shows the way. After the last goal you carry on freely, with better cars to save for.
   - There are no free cars and no jumping across the map. You can steal a parked car, but police come at once with four stars, and take all your money if they catch you. Shops are real places on the map; the jobs, wages and prices are made up.
 
 ## Winter
@@ -158,6 +158,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/parks.js`, `scripts/build-parks.mjs`, `scripts/miners-corner.mjs`, `scripts/build-canopy.mjs` parks and real woods
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
+- `src/townmap.js` the campaign's pins, lists and place pages on the map
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
 
 `node tests/play.mjs <address>` plays Freeplay and Driving, `node tests/campaign-play.mjs` plays the campaign `node tests/inside-play.mjs <address> <folder>` the inside of buildings, and `node tests/work-play.mjs` every kind of job in Chrome while `npm run dev` is running.
