@@ -2,6 +2,20 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.5 – Adventure and More (27 December 2026)
+
+- **On the water:** three yachts at the new Kenmore Shores dock, and over 1,100 kayaks, canoes, paddleboards, rowing boats, pedal boats, jet skis, motor boats and sail boats on shores all over the map. Each handles in its own way: paddling turns the boat, canoes tip over, and a jet ski only steers under power.
+- **White water:** two rapids to raft, on Juanita Creek and in Saint Edward State Park.
+- **In the air:** a helicopter on a roof in downtown Bothell, Kenmore and Woodinville. Jump out and land by parachute.
+- **Mountain biking:** nine signed trails with jumps in the hills near the edges of the map. Any car carries up to three bikes on a rack at the back.
+- **Fights:** health, blocking, dodging, and strangers who fight back or fall out with each other. Enough blows, or one fast car, can kill.
+- **Cars:** damage depends on speed and weight. A bad crash costs engine power, bends the steering and can start a fire. Turn signals on Z and C, brakes that fade, and wet roads that float the tyres.
+- **Radio:** five stations of original music in every car, and a Spotify player for real playlists.
+- **Police:** detailed uniforms, SWAT with armoured trucks and a helicopter at five stars, and the National Guard after ten minutes of it.
+- **Around town:** many Teslas of five models around North Creek, and twelve times as many share scooters.
+- **Screenshots:** press Shift + C.
+- **Menus:** start at Bicycle Centers of Bothell or Kenmore Shores, and go to the dock, rapids and trails from the map.
+
 ## 2.2 – Pop Keeney Stadium and Andy (27 December 2026)
 
 - **Pop Keeney Stadium:** two roofed grandstands, the entrance arch, turf, scoreboard, floodlights and crowd. Walk in, climb the stands, take a seat, or buy food at the snack stand.

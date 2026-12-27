@@ -9,13 +9,13 @@ export const touch = (g, x, z, r, y) => g.hit(x, z, r, y) || g.furniture?.hit(x,
 
 export class Walker {
   constructor(ground) { this.g = ground; this.spec = { L: 0.6, W: 0.6, mass: 80 }; this.x = this.y = this.z = this.h = 0; this.stop(); }
-  stop() { this.vx = this.vz = this.vy = 0; this.air = false; this.wade = 0; this.landed = 0; this.off = 9; this.want = 9; this.held = false; this.jolt = 0; this.grade = 0; }
+  stop() { this.vx = this.vz = this.vy = 0; this.air = false; this.wade = 0; this.swim = 0; this.landed = 0; this.off = 9; this.want = 9; this.held = false; this.jolt = 0; this.grade = 0; }
   /** Always inside the map, because outside it no step is allowed. */
   place(x, z, h = this.h, y) { this.stop(); const b = this.g.w.bounds; this.x = x = clamp(x, b[0] + 5.5, b[2] - 5.5); this.z = z = clamp(z, b[1] + 5.5, b[3] - 5.5); this.h = h; this.y = this.g.height(x, z, y ?? terrain(this.g.w, x, z)); }
   get speed() { return Math.hypot(this.vx, this.vz); }
   /** mx, mz: wanted direction in the world, length 0 to 1. */
   step(dt, { mx = 0, mz = 0, run = false, jump = false }) {
-    const wet = !this.air && this.g.kind(this.x, this.z, this.y) === 3; this.wade += ((wet ? 1 : 0) - this.wade) * Math.min(1, dt * 5);
+    const wet = !this.air && this.g.kind(this.x, this.z, this.y) === 3, deep = wet ? this.g.waters?.depth(this.x, this.z) ?? 0.9 : 0; this.wade += ((wet ? clamp(deep / 0.9, 0.2, 1) : 0) - this.wade) * Math.min(1, dt * 5); this.swim += ((deep > 1.25 ? 1 : 0) - this.swim) * Math.min(1, dt * 4); if (this.swim > 0.5) { jump = false; const q = this.g.waters.flow(this.x, this.z); if (this.open(this.x + q[0] * dt, this.z + q[1] * dt)) { this.x += q[0] * dt; this.z += q[1] * dt; } }
     const l = Math.hypot(mx, mz), k = l > 1 ? 1 / l : 1, grip = this.g.grip ?? 1, soft = !this.air && this.g.kind(this.x, this.z, this.y) === 0, hill = this.slope(dt, mx, mz, l); this.jolt = Math.max(0, this.jolt - dt * 2.4);
     // Legs push with a limited force: walking starts at once, a run builds up, and snow gives less to push against.
     if (this.pep > 0) this.pep -= dt; const top = (run ? RUN : WALK) * (this.pep > 0 ? 1.12 : 1) * (1 - this.wade * 0.6) * hill * (1 - this.jolt * 0.6) * (soft ? 0.96 : 1), tx = mx * k * top - this.vx, tz = mz * k * top - this.vz, off = Math.hypot(tx, tz), fast = this.speed, hold = this.air ? 3.2 : (l < 0.05 ? 17 : 21 - Math.min(9, fast * 1.7)) * grip * grip * (1 - this.wade * 0.5), step = Math.min(off, Math.max(hold * dt, off * (1 - Math.exp(-dt * (this.air ? 0.4 : 5 * grip * grip))))); if (off > 1e-6) { this.vx += (tx / off) * step; this.vz += (tz / off) * step; }
@@ -28,7 +28,7 @@ export class Walker {
   /** Railings, cliffs and the edge of the map stop a walker; a normal step or slope does not. */
   open(x, z) {
     const g = this.g, b = g.w.bounds; if (x < b[0] + 5 || x > b[2] - 5 || z < b[1] + 5 || z > b[3] - 5) return false;
-    if (g.onDeck(this.x, this.z, this.y, 0) && !g.onDeck(x, z, this.y, 0) && terrain(g.w, x, z) < this.y - 1) return false;
+    if (deckHeight(g.decks, this.x, this.z, this.y + 1.1) > this.y - 1.1 && !g.onDeck(x, z, this.y, 0) && terrain(g.w, x, z) < this.y - 1) return false; // roofs have no railing
     // Judge steepness over half a metre, so a kerb or a short ledge is a step and only a real bank is a wall.
     const d = Math.hypot(x - this.x, z - this.z); if (this.air || d < 1e-5 || g.onDeck(x, z, this.y, 0)) return true;
     const k = 0.5 / d; if (g.height(this.x + (x - this.x) * k, this.z + (z - this.z) * k, this.y) - this.y < 0.65) return true;

@@ -1,0 +1,28 @@
+/** Short-lived things in the air: smoke, sparks, flashes of light and the streaks of shots. */
+import * as THREE from 'three';
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), A = new THREE.Vector3(), B = new THREE.Vector3(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), col = new THREE.Color();
+/** A square with an opacity of its own for each copy. */
+const soft = (n) => { const g = new THREE.PlaneGeometry(2.4, 2.4); g.setAttribute('iO', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage)); return g; };
+const faded = (o) => { const m = new THREE.MeshBasicMaterial(o); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float iO; varying float vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=iO;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vO;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a*=vO;'); }; return m; };
+/** Soft at the edge and lumpy inside, so a few of them together look like smoke or flame. */
+function cloud(hot) {
+  if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 30, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, q = 16 + r() * 18, k = g.createRadialGradient(x, y, 0, x, y, q), l = hot ? 255 : 175 + Math.round(r() * 80); k.addColorStop(0, `rgba(${l},${l},${l},${hot ? 0.2 : 0.17})`); k.addColorStop(1, `rgba(${l},${l},${l},0)`); g.fillStyle = k; g.fillRect(0, 0, 128, 128); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const face = new THREE.Quaternion(), spinQ = new THREE.Quaternion();
+export class Effects {
+  constructor(scene) {
+    const mk = (g, m, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.count = 0; q.visible = false; q.setColorAt(0, col.set('#fff')); scene.add(q); return q; }; this.puffs = []; this.lines = []; this.sm = mk(soft(200), faded({ map: cloud(false), transparent: true, depthWrite: false }), 200); this.fl = mk(soft(120), faded({ map: cloud(true), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), 120); this.tr = mk(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 60);
+  }
+  puff(x, y, z, o = {}) { if (this.puffs.length < 200) this.puffs.push({ x, y, z, vx: 0, vy: 1.2, vz: 0, r: 0.4, grow: 1.4, life: 1.6, t: 0, c: '#5a5a5a', glow: false, ...o }); }
+  smoke(x, y, z, n = 6, r = 0.8, c = '#4c4c4c') { for (let i = 0; i < n; i++) this.puff(x + (Math.random() - 0.5) * r * 2, y + Math.random() * r, z + (Math.random() - 0.5) * r * 2, { vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2.4, r: r * (0.4 + Math.random() * 0.6), grow: r * 1.6, life: 1.6 + Math.random() * 2, c }); }
+  blast(x, y, z, k = 1) { for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, v = (2 + Math.random() * 7) * k; this.puff(x, y + 0.6, z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2 + Math.random() * 6, r: (0.5 + Math.random()) * k, grow: 3 * k, life: 0.45 + Math.random() * 0.5, c: ['#ffd37a', '#ff9a3c', '#ff6a1f'][i % 3], glow: true }); } this.smoke(x, y + 0.8, z, 18, 1.8 * k, '#3a3836'); }
+  flash(x, y, z, r = 0.25) { this.puff(x, y, z, { vy: 0, r, grow: 1, life: 0.06, c: '#ffe2a0', glow: true }); }
+  /** A shot: a streak that is there for an instant. */
+  shot(a, b, c = '#ffd98a', w = 0.012) { this.lines.push({ a, b, t: 0, c, w }); this.flash(a[0], a[1], a[2], 0.22); }
+  update(dt, cam = null) {
+    if (cam) cam.getWorldQuaternion(face);
+    let i = 0, j = 0, k = 0; for (const p of this.puffs) { p.t += dt; const q = p.t / p.life; if (q >= 1) continue; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const d = Math.exp(-dt * 1.6); p.vx *= d; p.vz *= d; const r = p.r + p.grow * q, o = (p.glow ? (1 - q) ** 1.4 : Math.min(1, q * 6) * (1 - q) ** 1.2 * 0.9) * (p.a ?? 1); p.rot ??= Math.random() * 6.28; const T = p.glow ? this.fl : this.sm, n = p.glow ? j : i; if (n >= T.instanceMatrix.count) continue; T.setMatrixAt(n, M.compose(A.set(p.x, p.y, p.z), Q.copy(face).multiply(spinQ.setFromAxisAngle(Z, p.rot + q * 0.7)), S.set(r, r, r))); T.geometry.attributes.iO.array[n] = o; T.setColorAt(n, col.set(p.c)); if (p.glow) j++; else i++; } this.puffs = this.puffs.filter((p) => p.t < p.life);
+    for (const l of this.lines) { l.t += dt; A.set(...l.a); B.set(...l.b); const far = A.distanceTo(B), head = Math.min(far, l.t * 420 + 3), tail = Math.max(0, head - 5); l.over = tail >= far; if (l.over || k >= 60) continue; S.copy(B).sub(A).divideScalar(far || 1); B.copy(A).addScaledVector(S, head); A.addScaledVector(S, tail); const L = head - tail; S.copy(B).sub(A).normalize(); Q.setFromUnitVectors(Z, S); A.add(B).multiplyScalar(0.5); this.tr.setMatrixAt(k, M.compose(A, Q, S.set(l.w, l.w, L))); this.tr.setColorAt(k++, col.set(l.c).multiplyScalar(0.8)); } this.lines = this.lines.filter((l) => !l.over && l.t < 1);
+    for (const [m, n] of [[this.sm, i], [this.fl, j], [this.tr, k]]) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; if (m.geometry.attributes.iO) m.geometry.attributes.iO.needsUpdate = true; } }
+  }
+}

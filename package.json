@@ -19,6 +19,7 @@
     "parks:build": "node scripts/build-parks.mjs",
     "rides:build": "node scripts/build-rides.mjs",
     "streets:build": "node scripts/build-streets.mjs",
+    "adventure:build": "node scripts/build-adventure.mjs",
     "site:build": "node scripts/build-site.mjs",
     "addresses:build": "node scripts/build-addresses.mjs",
     "test": "node --max-old-space-size=4096 --test \"tests/*.test.mjs\""

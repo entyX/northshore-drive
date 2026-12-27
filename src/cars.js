@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MORE_CARS } from './fleet.js';
 import { CARS, buildCar, ready } from './vehicles.js';
-import { crowdOf, liveryOf, pickParked } from './crowd.js';
+import { crowdOf, liveryOf, pickParked, pickVolt } from './crowd.js';
 import { paintFor } from './traffic.js';
 import { CarSim } from './physics.js';
 import { restyle } from './restyle.js';
@@ -80,7 +80,7 @@ export class Fleet {
     this.stamp++;
   }
   setBays(b) { this.bays = b; for (const q of b) for (const k of q.keys) this.rare.delete(k); }
-  specAt(s) { const k = stallKey(s), id = this.rare.get(k); return id ? specOf(id) : pickParked(hash(`${k}c`)); }
+  specAt(s) { const k = stallKey(s), id = this.rare.get(k); return id ? specOf(id) : pickVolt(hash(`${k}t`), s[0] / 10, s[1] / 10) || pickParked(hash(`${k}c`)); }
   colorAt(s) { const id = this.rare.get(stallKey(s)); return id ? specOf(id).color : liveryOf(this.specAt(s)) || `#${paintFor(s[3]).getHexString()}`; }
 
   // ---- parked instances

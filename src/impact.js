@@ -12,6 +12,7 @@ import { Falls } from './falls.js';
 import { Bits } from './bits.js';
 import { Crumple } from './crumple.js';
 import { ready } from './vehicles.js';
+import { harmOf } from './vitals.js';
 import { stallKey } from './cars.js';
 import { terrain } from './data.js';
 import { overlap, shove } from './net.js';
@@ -104,6 +105,7 @@ export class Impact {
   /** Contacts of the last step, hardest first. */
   damage() {
     const l = this.jobs.sort((a, b) => b.rel - a.rel); this.jobs = []; let n = 0; const you = this.player.driving ? this.player.car.sim : null;
+    for (const h of l) { if (h.rel < 7) break; for (const [t, o] of [[h.a, h.b], [h.b, h.a]]) if (t.kind === 'body' && t.who && t.part < 3 && o.kind !== 'body' && o.kind !== 'bit' && !h.pass) { if (t.who.slam > this.t) break; t.who.slam = this.t + 0.5; const n = harmOf(h.rel, 6.5) * (t.part === 2 ? 0.8 : 0.5); if (t.who.isPlayer) this.on.slam?.(n); else if (t.who.tag !== undefined && !t.who.dead) this.people.wound(t.who, n, t.who.lastBy || null); break; } } // a body thrown against a wall or the road
     for (const h of l) {
       const A = h.a, B = h.b; if (A.kind !== 'car' && B.kind !== 'car' || h.rel < 2 || h.pass) continue; if (n++ > 10) break; let deep = 0; const ma = A.still ? 1e5 : A.mass || 1e5, mb = B.still ? 1e5 : B.mass || 1e5;
       for (const [t, o, s, me, other] of [[A, B, -1, ma, mb], [B, A, 1, mb, ma]]) { if (t.kind !== 'car') continue; if (o.kind === 'bit' || o.kind === 'body') continue; const dv = (h.rel * other) / (me + other); deep = Math.max(deep, this.bend(t, h, [h.nx * s, h.ny * s, h.nz * s], dv, o.kind === 'car' ? 0.8 : o.wide || (o.kind === 'tree' ? 0.35 : 1), o.kind)); }
@@ -116,18 +118,18 @@ export class Impact {
   /** Bends a car whose crash was worked out elsewhere, as between two players. n points into the car; arm: metres ahead of its middle. */
   dent(v, s, spec, nx, nz, dv, arm = 0) { if (dv < 1.6) return; const f = Math.sin(s.h), g = Math.cos(s.h), a = -(nx * f + nz * g), l = -(nx * g - nz * f), k = Math.min(spec.L / 2 / Math.max(Math.abs(a), 1e-3), spec.W / 2 / Math.max(Math.abs(l), 1e-3)), along = Math.abs(a) > 0.75 ? a * k : Math.max(-spec.L / 2, Math.min(spec.L / 2, arm)), x = s.x + f * along + g * l * k, z = s.z + g * along - f * l * k; this.bend({ v, o: s, spec, x: s.x, y: s.y, z: s.z, q: carTurn(s.h, s.pitch || 0, s.roll || 0) }, { x, y: s.y + 0.55, z }, [nx, 0, nz], dv, 0.8, 'car'); }
   /** A patrol car that gets bent needs a body of its own: undamaged ones share one (patrol.js). */
-  dress(u) { u.spec = u.sim.spec; u.vis = this.fleet.model(u.spec, '#f4f5f3'); (this.dressed ||= new Set()).add(u); this.fleet.pose(u); }
+  dress(u) { u.spec = u.sim.spec; u.vis = this.fleet.model(u.spec, u.spec.coat || '#f4f5f3'); (this.dressed ||= new Set()).add(u); this.fleet.pose(u); }
   /** Folds a car's body at a contact. n points into the car. */
   bend(t, h, n, dv, wide, by) {
     const v = t.v || t.u; if (t.u && !t.u.vis && dv > 2.4 && this.bits) this.dress(t.u); const vis = v?.vis || t.u?.vis; if (!vis || dv < 1.6) return 0; qa.fromArray(t.q).invert(); const p = va.set(h.x - t.x, h.y - t.y, h.z - t.z).applyQuaternion(qa).toArray(), d = vb.set(...n).applyQuaternion(qa).toArray(), c = t.spec; if (by === 'ground' && (p[1] < c.sill + 0.12 && Math.abs(d[1]) > 0.5 || dv < 3)) return 0; if (Math.abs(d[1]) < 0.75 && by !== 'ground') { d[1] *= 0.25; p[1] = clamp(p[1], 0.35, c.belt); }
-    const C = (v.crumple ||= new Crumple(c)), deep = C.hit(p, d, dv, wide); v.shook = Math.max(v.shook || 0, dv); (this.torn ||= new Set()).add(v); v.last = { vis, v: h.va && (t === h.a ? h.va : h.vb), d }; return deep;
+    const C = (v.crumple ||= new Crumple(c)), deep = C.hit(p, d, dv, wide); v.shook = Math.max(v.shook || 0, dv); this.on.jolt?.(v, dv, d, p); (this.torn ||= new Set()).add(v); v.last = { vis, v: h.va && (t === h.a ? h.va : h.vb), d }; return deep;
   }
   /** Once a frame: redraw bent cars and throw what broke off them. */
   mend() {
     if (!this.torn?.size) return; for (const v of this.torn) {
       const { vis, v: sp = [0, 0, 0], d } = v.last, root = vis.root; root.updateMatrixWorld(true); const M4 = vis.body.matrixWorld, broke = v.crumple.apply(vis), go = [sp[0] * 0.7, 0.6, sp[2] * 0.7];
       if (this.bits) { let n = 0; for (const b of broke) { if (n++ > 9) break; va.set(...b.mid).applyMatrix4(M4); const area = Math.max(...b.size) * [...b.size].sort((a, c) => c - a)[1], glass = b.name === 'glass' || b.name === 'head'; this.bits.burst(glass ? 'glass' : 'hard', va.x, va.y, va.z, clamp(Math.round(area * 16), 2, 9), { size: 0.09 + Math.min(0.12, area * 0.1), color: { glass: '#dfeeea', head: '#f4f6f4', tail: '#b0161a', amber: '#d07a1c' }[b.name], v: go, spread: Math.min(0.6, Math.sqrt(area)), fling: 2 }); }
-        for (const [name, need, region] of TEAR) { v.off ||= new Set(); if (v.off.has(name) || v.shook < need || v.spec?.bus) continue; const front = name !== 'rear'; if (front ? d[2] > -0.5 : d[2] < 0.5) continue; if (name === 'bonnet' && Math.random() > 0.55) continue; v.off.add(name); const skin = v.crumple.peel(vis, region(v.spec || v.sim.spec)); if (skin) this.shed(skin, vis, M4, go, name); } }
+        for (const [name, need, region] of TEAR) { v.lost ||= new Set(); if (v.lost.has(name) || v.shook < need || v.spec?.bus) continue; const front = name !== 'rear'; if (front ? d[2] > -0.5 : d[2] < 0.5) continue; if (name === 'bonnet' && Math.random() > 0.55) continue; v.lost.add(name); const skin = v.crumple.peel(vis, region(v.spec || v.sim.spec)); if (skin) this.shed(skin, vis, M4, go, name); } }
       if (broke.length) this.on.glass?.(M4.elements[12], M4.elements[14], broke.length); v.shook = 0;
     } this.torn.clear();
   }
@@ -167,7 +169,7 @@ export class Impact {
   /** The driver has jumped out: it rolls on by itself. */
   abandon(v) { const t = this.cars.get(v.sim); if (!t || t.how !== 'drive') return false; const s = v.sim, f = Math.sin(s.h), g = Math.cos(s.h); this.free(t, [f * s.vf + g * s.vl, 0, g * s.vf - f * s.vl, 0, s.r, 0]); this.R.grip(t, 0.12); return true; }
   /** Good as new. */
-  repair(v) { v.crumple?.reset(v.vis); v.off = null; }
+  repair(v) { v.crumple?.reset(v.vis); v.lost = null; }
   /** The game jumped somewhere else, or started again. */
   clear() { this.falls.clear(); this.bits?.clear(); for (const o of [...this.cars.keys()]) this.drop(o); this.jobs = []; this.torn?.clear(); this.wrecks = this.wrecks.filter((v) => this.fleet.list.includes(v)); }
 }

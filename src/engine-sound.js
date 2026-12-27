@@ -16,7 +16,7 @@ export const ENGINES = {
   diesel6: { fire: [1, 0.95, 0.98, 0.94, 0.99, 0.96], pipe: 74, rasp: 0.5, clatter: 0.65, vol: 1 },
   electric: { fire: [], pipe: 0, rasp: 0, vol: 0.35 },
 };
-const LAYOUT = { impreza12: 'flat4', outback18: 'flat4', wrx18: 'flat4', heron: 'v8', camaro16: 'v8', corvette20: 'v8', marlow: 'bigv8', charger69: 'bigv8', hauler: 'truck8', crestline: 'truck8', cascade: 'v6', ranger10: 'v6', rx350: 'v6', transit15: 'v6', m3: 'six', osprey: 'flat6', npr: 'diesel4', shuttle: 'diesel6', schoolbus: 'diesel6', model3: 'electric' };
+const LAYOUT = { impreza12: 'flat4', outback18: 'flat4', wrx18: 'flat4', heron: 'v8', camaro16: 'v8', corvette20: 'v8', marlow: 'bigv8', charger69: 'bigv8', hauler: 'truck8', crestline: 'truck8', cascade: 'v6', ranger10: 'v6', rx350: 'v6', transit15: 'v6', m3: 'six', osprey: 'flat6', npr: 'diesel4', shuttle: 'diesel6', schoolbus: 'diesel6', model3: 'electric', modely: 'electric', models: 'electric', modelx: 'electric', cybertruck: 'electric' };
 /** The kind of engine in a vehicle; most ordinary cars have four cylinders in a row. */
 export const engineOf = (c) => LAYOUT[c.id] || (c.electric ? 'electric' : 'four');
 /** The three engine speeds the loops are made at. */

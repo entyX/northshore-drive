@@ -16,8 +16,8 @@ export class Ground {
   }
   near(x, z) { return this.cells.get(`${Math.floor(x / 40)},${Math.floor(z / 40)}`) || []; }
   inside(r, x, z) { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; }
-  height(x, z, y) { return Math.max(terrain(this.w, x, z), deckHeight(this.decks, x, z, y + 1.1)) + 0.07; }
-  onDeck(x, z, y, inset) { return deckHeight(this.decks, x, z, y + 1.1, inset) > y - 1.1; }
+  height(x, z, y) { const h = Math.max(terrain(this.w, x, z), deckHeight(this.decks, x, z, y + 1.1)); return (this.floor ? Math.max(h + this.ramp(x, z), this.floor(x, z, y)) : h) + 0.07; }
+  onDeck(x, z, y, inset) { return deckHeight(this.decks, x, z, y + 1.1, inset) > y - 1.1 || !!this.floor && this.floor(x, z, y) > y - 1.1; }
   kind(x, z, y) { return this.onDeck(x, z, y, 0) ? 1 : surface(this.w, x, z); }
   /** Push a circle out of walls, trees and parked cars. Returns [nx, nz, depth] or null. */
   hit(x, z, r, y) {
@@ -117,19 +117,20 @@ export class CarSim {
     const c = this.spec, o = this.opts, ctl = this.ctl, sp = this.speed; if (this.vf !== this.lastVf) { this.wf += this.vf - this.lastVf; this.wr += this.vf - this.lastVf; } // something outside set the speed: bring the wheels along
     if (o.smooth) ctl.update(dt, inp, sp); else { ctl.throttle = inp.throttle; ctl.brake = inp.brake; ctl.steer = inp.steer; ctl.hand = inp.hand ? 1 : 0; }
     this.kind = this.g.kind(this.x, this.z, this.y); const surf = SURFACES[this.kind] || SURFACES[1], off = c.offroad || 0, air = this.air;
-    const mu = (this.g.grip ?? 1) * c.mu * (surf.soft ? surf.mu + 0.25 * off : surf.mu) * (wet ? surf.wet : 1), arm = c.wb * (1 - c.cgf), brm = c.wb * c.cgf, mg = c.mass * G;
+    const mu = (this.g.grip ?? 1) * c.mu * (surf.soft ? surf.mu + 0.25 * off : surf.mu) * (wet ? surf.wet * (surf.soft ? 1 : 1 - clamp((sp - 25) * 0.02, 0, 0.35)) : 1), arm = c.wb * (1 - c.cgf), brm = c.wb * c.cgf, mg = c.mass * G;
 
     this.onIce = this.ice && !air && !surf.soft && sp > 4 ? this.ice * icy(this.x, this.z) * Math.min(1, (sp - 4) / 6) : 0; // a hint of a skid in bends and under power, gone again in a car length
     // Direction: S brakes to a stop, waits, then selects reverse. W does the same the other way.
     let thr = ctl.throttle, brk = ctl.brake; const wantR = inp.brake > 0 && !inp.throttle, wantF = inp.throttle > 0;
     if (this.dir > 0) { if (wantR && (sp < 0.4 || (this.vf < 0 && sp < REV_LIMIT * 0.5))) { this.pause += dt; if (this.pause > 0.25) { this.dir = -1; this.pause = 0; } } else this.pause = 0; }
     else if (sp < 0.4 && !wantR) { this.pause += dt; if (this.pause > 0.2) { this.dir = 1; this.pause = 0; } } else this.pause = 0;
+    this.hot = Math.max(0, (this.hot || 0) + (brk * sp * c.mass * 2.2e-5 - this.hot * (0.03 + sp * 0.0012)) * dt); if (this.hot > 1) brk *= 1 - Math.min(0.45, (this.hot - 1) * 0.6); // brakes that were used hard for long fade until they have cooled
     if (this.dir < 0) { const t = thr; thr = wantF ? 0 : brk; brk = t; } this.rev = this.dir < 0; this.braking = brk > 0.05; this.autoShift(dt, thr);
 
     // Steering: full input asks for about peak grip at any speed; in a slide the wheels can follow the car's path.
     const slideR = sp > 3 && this.vf > 1 ? Math.atan2(this.vl - brm * this.r, this.vf) : 0, dead = 0.02 + 0.055 * Math.min(1, Math.abs(ctl.steer) * 2), slide = Math.sign(slideR) * Math.max(0, Math.abs(slideR) - dead) * Math.min(1, (sp - 3) / 4), lock = c.bus ? 0.72 : 0.6;
     const lim = Math.min(lock, Math.atan((c.wb * mu * G) / (this.vf * this.vf + 4)) + PEAK_F * surf.peak), counter = ctl.steer * slide > 0 ? Math.min(Math.abs(slide), lock) : 0;
-    const want = clamp(ctl.steer * (lim + counter * (1 - HELP[o.help])) + slide * HELP[o.help], -lock, lock); this.steer = toward(this.steer, want, 4.5 * dt);
+    const want = clamp(ctl.steer * (lim + counter * (1 - HELP[o.help])) + slide * HELP[o.help] + (this.ail && sp > 1 ? this.ail.pull : 0), -lock, lock); this.steer = toward(this.steer, want, 4.5 * dt);
     if (ctl.hand > 0.3 && sp > 5) { this.drift = 0.6; if (Math.abs(slideR) > 0.05) this.side = -Math.sign(slideR); } else if (slideR * this.side > 0.03) this.drift = 0; else if (Math.abs(slideR) < 0.12 || sp < 4) this.drift = Math.max(0, this.drift - dt); const tc = o.tc && !this.drift, esc = o.esc && !this.drift;
 
     // Loads on each axle, then the engine.
@@ -137,7 +138,7 @@ export class CarSim {
     const ratio = (this.dir < 0 ? c.rratio : c.ratios[this.gear - 1]) * c.final, wd = c.bias * this.wf + (1 - c.bias) * this.wr, wheelRpm = Math.max(0, (this.dir * wd) / c.r) * ratio * 9.549, stall = c.idling + (c.stall - c.idling) * thr;
     const er = Math.max(stall, wheelRpm), slipping = clamp(1 - wheelRpm / stall, 0, 1); this.engineRpm += ((this.cut ? er * 0.85 : er) - this.engineRpm) * Math.min(1, dt * 18); this.shifting = this.cut > 0;
     let Fd = 0, Fe = 0, me = 0; const taper = clamp((c.redline * 1.02 - er) / (c.redline * 0.03), 0, 1);
-    if (thr > 0.01 && !this.cut) { Fd = ((this.torque(er) * (1 + 0.7 * slipping) * ratio * (c.bias % 1 ? 0.86 : 0.92)) / c.r) * thr * taper; Fd *= this.dir < 0 ? clamp((REV_LIMIT - 0.3 - Math.max(sp, -wd)) / 0.8, 0, 1) : clamp((c.top - this.vf) / 2, 0, 1); me = (c.ei * ratio * ratio) / (c.r * c.r); }
+    if (thr > 0.01 && !this.cut) { Fd = ((this.torque(er) * (1 + 0.7 * slipping) * ratio * (c.bias % 1 ? 0.86 : 0.92)) / c.r) * thr * taper * (this.ail ? this.ail.power : 1); Fd *= this.dir < 0 ? clamp((REV_LIMIT - 0.3 - Math.max(sp, -wd)) / 0.8, 0, 1) : clamp((c.top - this.vf) / 2, 0, 1); me = (c.ei * ratio * ratio) / (c.r * c.r); }
     else if (thr <= 0.01) Fe = ((c.tq[1][1] * 0.16 * (0.3 + wheelRpm / c.redline) * ratio) / c.r) * Math.min(1, Math.abs(wd) / 2);
     this.load = this.cut ? 0 : thr;
     let Df = Fd * c.bias, Dr = Fd * (1 - c.bias);

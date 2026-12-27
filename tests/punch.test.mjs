@@ -8,6 +8,7 @@ import { CLIPS } from '../src/rig.js';
 import { Rigid, loadJolt } from '../src/rigid.js';
 import { Falls } from '../src/falls.js';
 import { carTurn } from '../src/impact.js';
+import { harmOf } from '../src/vitals.js';
 import { People } from '../src/people.js';
 import { w, roads, game, random } from './city.mjs';
 const G = game(), g = G.ground, dt = 1 / 60, flat = Object.assign(Object.create(g), { grip: 1, height: () => 0, onDeck: () => false, kind: () => 1, hit: () => null, furniture: null, decks: new Map(), solid: new Map() });
@@ -52,3 +53,5 @@ test('a car knocks down whoever does not get out of the way', () => {
 });
 test('the turn given to the physics is the turn that is drawn', () => { const o = new THREE.Object3D(); o.rotation.order = 'YXZ'; o.rotation.set(-0.2, 1.1, -0.3); const q = carTurn(1.1, 0.2, 0.3); o.quaternion.toArray().forEach((v, i) => assert.ok(Math.abs(v - q[i]) < 1e-6)); });
 test('snowmen burst, other street furniture only thuds', () => { for (const [kind, burst] of [['snowman', 1], ['lamp', 0]]) { let n = 0; const o = { kind }, heard = [], player = fighter({ over: { furniture: { hit: (x, z) => (z > 0.6 ? [0, 0, 1, o] : null), strike: (q) => { assert.equal(q, o); n++; } } } }), P = new Punch({ player, ground: player.walker.g, on: { thing: (q) => heard.push(q.kind) } }); assert.equal(P.hit(), kind); assert.equal(n, burst); assert.deepEqual(heard, [kind]); } });
+test('enough blows kill anyone except the story people, and a dead person stays down', () => { const people = new People({ w, ground: g, roads, life: { benches: [], tables: [], racks: [] }, random: random(3) }), one = (over) => people.add({ x: 3, z: 3, y: 0, h: 0, kind: 'stand', rest: 1e9, pace: 1, ...over }); let died = 0; people.on = { die: () => died++ }; const p = one(); let n = 0; while (!people.wound(p, 15, null)) assert.ok(++n < 20, 'never dies'); assert.ok(n >= 3, `only ${n + 1} punches`); assert.ok(p.dead); assert.equal(died, 1); assert.ok(people.wound(p, 15, null)); assert.equal(died, 1); const s = one({ post: {} }); for (let i = 0; i < 40; i++) people.wound(s, 15, null); assert.ok(!s.dead); });
+test('being run over: a slow car bruises, a fast one kills', () => { const share = (v) => harmOf(v * (1500 / 1575), 3.2); assert.ok(share(4) < 10); assert.ok(share(8) < 40); assert.ok(share(20) > 100); });

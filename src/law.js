@@ -12,12 +12,12 @@ export const MPH = 2.23694, FULL = 4 / MPH; // slower than this counts as stoppe
 /** Offences: what the player reads, how much heat it adds, seconds before the same one counts again. */
 export const OFFENCES = {
   speeding: ['Speeding', 1, 15], reckless: ['Speeding by 20 or more', 2, 15], red: ['Red light', 2, 4], stop: ['Ran a stop sign', 1, 4], yield: ['Failed to yield', 1, 12], wrongWay: ['Wrong way', 2, 12], offRoad: ['Driving off the road', 1, 15],
-  assault: ['Assault', 2, 6], officer: ['Attacked an officer', 5, 5], runDown: ['Hit someone with a car', 4, 5], hitRun: ['Left the scene of a crash', 2, 10], theft: ['Car theft', 4, 0], alarm: ['Attempted car theft', 4, 0], ram: ['Rammed a patrol car', 4, 6], flee: ['Failed to stop for police', 4, 1e9],
+  assault: ['Assault', 2, 6], killed: ['Killed someone', 5, 1], copDown: ['Killed an officer', 8, 1], officer: ['Attacked an officer', 5, 5], runDown: ['Hit someone with a car', 4, 5], hitRun: ['Left the scene of a crash', 2, 10], theft: ['Car theft', 4, 0], alarm: ['Attempted car theft', 4, 0], ram: ['Rammed a patrol car', 4, 6], flee: ['Failed to stop for police', 4, 1e9],
 };
 const LEVEL = [0, 1, 4, 9, 15, 23], HIDE = [0, 14, 22, 32, 45, 60], SIGHT = 150, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Law {
-  constructor({ world, roads, ground, events }) { this.w = world; this.roads = roads; this.ground = ground; this.events = events; this.on = false; this.clear(); for (const [n, f] of Object.entries({ theft: (e) => this.theft(e, 'theft'), alarm: (e) => this.theft(e, 'alarm'), collision: (e) => this.crash(e), enterCar: (e) => this.swap(e), punch: (e) => { if (e.hit === 'person') this.harm(e.cop ? 'officer' : 'assault', e); }, struck: (e) => this.harm(e.cop ? 'officer' : 'runDown', e), keepCar: () => { this.calls = []; } })) events?.on(n, f); }
+  constructor({ world, roads, ground, events }) { this.w = world; this.roads = roads; this.ground = ground; this.events = events; this.on = false; this.clear(); for (const [n, f] of Object.entries({ theft: (e) => this.theft(e, 'theft'), alarm: (e) => this.theft(e, 'alarm'), collision: (e) => this.crash(e), enterCar: (e) => this.swap(e), punch: (e) => { if (e.hit === 'person') this.harm(e.cop ? 'officer' : 'assault', e); }, killed: (e) => this.harm(e.cop ? 'copDown' : 'killed', e), struck: (e) => this.harm(e.cop ? 'officer' : 'runDown', e), keepCar: () => { this.calls = []; } })) events?.on(n, f); }
   clear() { const from = this.stars || 0; this.heat = 0; this.stars = 0; this.seen = false; this.unseen = 0; this.last = null; this.search = 0; this.list = []; this.cool = {}; this.timer = {}; this.track = this.turning = this.stood = this.junction = null; this.crashed = null; this.calls = []; this.pushed = 0; this.still = 0; this.told = 0; this.boxed = 0; this.limit = null; if (from) this.events?.emit('stars', { from, to: 0 }); }
 
   // ---------------------------------------------------------- who can see the player
@@ -26,7 +26,7 @@ export class Law {
     const g = this.ground, d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 18), done = new Set(); for (let k = 0; k <= n; k++) for (const i of g.near(ax + ((bx - ax) * k) / (n || 1), az + ((bz - az) * k) / (n || 1))) { if (done.has(i)) continue; done.add(i); const r = this.w.buildings[i][6]; for (let p = 0, q = r.length - 2; p < r.length; q = p, p += 2) { const x1 = r[q] / 10, z1 = r[q + 1] / 10, x2 = r[p] / 10, z2 = r[p + 1] / 10, D = (bx - ax) * (z2 - z1) - (bz - az) * (x2 - x1); if (!D) continue; const s = ((x1 - ax) * (z2 - z1) - (z1 - az) * (x2 - x1)) / D, t = ((x1 - ax) * (bz - az) - (z1 - az) * (bx - ax)) / D; if (s > 0 && s < 1 && t >= 0 && t <= 1) return false; } } return true;
   }
   /** The nearest officer who can see the point, or null. */
-  watcher(x, z, officers, range = SIGHT) { let best = null, bd = range; for (const o of officers) { const d = Math.hypot(o.x - x, o.z - z); if (d < bd && (d < 12 || this.sight(o.x, o.z, x, z))) { bd = d; best = o; } } return best; }
+  watcher(x, z, officers, range = SIGHT) { let best = null, bd = range; for (const o of officers) { const d = Math.hypot(o.x - x, o.z - z); if (d < bd && (d < 12 || o.sky || this.sight(o.x, o.z, x, z))) { bd = d; best = o; } } return best; }
 
   // ---------------------------------------------------------- heat and stars
   commit(type, place = this.place, sure = false) {
@@ -37,7 +37,7 @@ export class Law {
   spot() { this.unseen = 0; if (this.p) this.last = { x: this.p.x, z: this.p.z }; }
   drop() { const from = this.stars; this.unseen = 0; if (from <= 1) { this.clear(); this.events?.emit('escaped', {}); return; } this.stars = from - 1; this.heat = LEVEL[this.stars]; this.events?.emit('stars', { from, to: this.stars }); }
   /** Hurting people. Someone always phones it in, only later when no officer saw it. */
-  harm(type, e) { if (!this.on) return; if (this.eye || type === 'officer') this.commit(type, this.place, true); else if (!this.calls.some((c) => c.type === type)) this.calls.push({ t: type === 'runDown' ? 7 : 11, type, x: e?.x, z: e?.z }); }
+  harm(type, e) { if (!this.on) return; if (this.eye || type === 'officer' || type === 'copDown') this.commit(type, this.place, true); else if (!this.calls.some((c) => c.type === type)) this.calls.push({ t: type === 'runDown' ? 7 : 11, type, x: e?.x, z: e?.z }); }
   theft(e, type) { if (!this.on) return; const seen = this.eye || type === 'alarm'; if (seen) { this.cool[type] = 0; this.commit(type, this.place, true); } else this.calls.push({ t: 25, type, x: e?.x ?? this.p?.x, z: e?.z ?? this.p?.z }); } // someone notices the empty space a little later
   crash({ speed, police, own = speed }) { if (!this.on || !this.p) return; if (police) { if (speed > 3) this.commit('ram', this.place, true); return; } if (own < speed * 0.8) this.pushed = 1.5; // hit by someone else, or a hard landing: not the player's crash, nor what they are pushed into
     if (own > 3 && !(this.pushed > 0) && !this.crashed) this.crashed = { x: this.p.x, z: this.p.z, t: 25, stood: 0, seen: !!this.eye }; }
