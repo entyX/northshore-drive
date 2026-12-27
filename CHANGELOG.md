@@ -2,6 +2,10 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.12 – No Pause (27 December 2026)
+
+- **Menus do not stop a shared game:** with friends in your game, the town goes on while you have the menu, the map, the garage or a page open. Police keep coming, the clock and a delivery run on, and you can be hit. Your car brakes gently and waits. You do not get hungrier from reading a menu, and playing alone still pauses.
+
 ## 2.11 – One World (27 December 2026)
 
 - **The same people for everybody:** everyone on foot, on a bike or on a bench is the same person in the same place for you and your friends, and so are officers who leave their cars.
