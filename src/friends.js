@@ -15,7 +15,7 @@ export class Friends {
   /** g: shared objects, plus carNow() -> {id, color}, moved(spot), setTime(id), play(), playing(), lights(), view(), env() */
   constructor(g) {
     this.g = g; this.seen = new Map(); this.home = null; this.clock = 0; this.t = 0;
-    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (!host || this.near(host)) g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); else $('#f-msg').textContent = `Joined ${host.name}'s game. You stayed where you were.`; }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm, p) => { if (!g.playing() || !g.player.driving) return; const s = g.player.car.sim, l = Math.hypot(dx, dz) || 1; shove(s, dx, dz, arm); this.dent(p, dx / l, dz / l, l, arm, 0); }, crash: (p, nx, nz, rel, arm, arm2) => this.dent(p, nx, nz, rel * 0.6, arm, arm2), blow: (b) => { const P = g.player, l = Math.hypot(b.v[0], b.v[2]) || 1; if (!g.playing() || !P.walking) return; g.struck?.(b); if (!b.down || !P.fall({ v: b.v, hits: [b.hit], wait: 0.3 })) P.flinch(b.hit[1] * Math.cos(P.walker.h) - b.hit[3] * Math.sin(P.walker.h) > 0 ? 1 : -1, (b.v[0] / l) * 2.4, (b.v[2] / l) * 2.4); }, ran: (p, v) => g.ran?.(p, v), change: () => this.show() });
+    this.room = new Room({ me: () => { const c = g.carNow(); return { name: g.S.name, car: c.id, paint: c.color }; }, state: () => this.state(), world: () => ({ time: g.S.time, t: g.traffic.t }), setWorld: (m) => this.setWorld(m), joined: (host) => { if (!host || this.near(host)) g.toast(host ? `Joined ${host.name}'s game` : 'Joined'); else $('#f-msg').textContent = `Joined ${host.name}'s game. You stayed where you were.`; }, message: (t) => { g.toast(t); $('#f-msg').textContent = t; }, hit: (dx, dz, arm, p) => { if (!g.playing() || !g.player.driving) return; const s = g.player.car.sim, l = Math.hypot(dx, dz) || 1; shove(s, dx, dz, arm); this.dent(p, dx / l, dz / l, l, arm, 0); }, crash: (p, nx, nz, rel, arm, arm2) => this.dent(p, nx, nz, rel * 0.6, arm, arm2), blow: (b) => { const P = g.player, l = Math.hypot(b.v[0], b.v[2]) || 1; if (!g.playing() || !P.walking && !P.riding) return; g.struck?.(b); if (P.riding) { if (b.down || l > 2.5) P.thrown(b.v, { hits: [b.hit], wait: 0.5, bike: [b.v[0] * 0.9, 1.2, b.v[2] * 0.9] }); return; } if (!b.down || !P.fall({ v: b.v, hits: [b.hit], wait: 0.3, under: b.hit[0] === 8 && l > 4 })) P.flinch(b.hit[1] * Math.cos(P.walker.h) - b.hit[3] * Math.sin(P.walker.h) > 0 ? 1 : -1, (b.v[0] / l) * 2.4, (b.v[2] / l) * 2.4); }, ran: (p, v, b, car) => { this.topple(p, b, car); g.ran?.(p, v); }, change: () => this.show() });
     this.build();
   }
   /** What the others see. On foot the speed is the walking speed and the flags say how the player looks. */
@@ -31,6 +31,7 @@ export class Friends {
   poses() { return [...this.room.players.values()].filter((p) => p.pose).map((p) => ({ ...p.pose, name: p.name })); }
   cars() { return [...this.room.players.values()].filter((p) => p.pose && !(p.pose.flags & WALK)).map((p) => ({ x: p.pose.x, z: p.pose.z, h: p.pose.h, spec: p.spec })); }
   collide(sim) { if (this.room.active) this.room.collide(sim); }
+  brush(sim) { return this.room.active ? this.room.brush(sim) : null; }
 
   /** Move next to another player: in the lane behind them by car, or a clear spot close by on foot. False when that is not allowed. */
   near(p) {
@@ -76,10 +77,14 @@ export class Friends {
     F.P.set(P); F.chest.scale.set(1, 1, 1); F.set(turns(P, F.q), P); r.position.set(q.x, q.y - 0.02, q.z); r.rotation.order = 'YXZ'; r.rotation.set(-q.pitch, q.h, -q.roll); const b = f.bike.root; b.position.set(q.x, q.y - 0.02, q.z); b.rotation.set(-q.pitch, q.h, -q.roll); f.bike.pose({ spin: f.spin, turn: f.turn || 0, steer: q.steer, up: true }); f.at = [q.x, q.z]; f.was = false; f.rode = { x: q.x, y: q.y, z: q.z, h: q.h, v };
   }
   unbike(f, thrown) { if (thrown && f.bike && f.rode) { const a = f.rode; this.g.dropBike?.(f.bike.kind, f.bike.paint, a, [Math.sin(a.h) * a.v * 0.8, 0.8, Math.cos(a.h) * a.v * 0.8]); } if (f.bike) { this.g.scene.remove(f.bike.root); f.bike.dispose(); f.bike = null; } if (f.who) f.who.root.rotation.set(0, 0, 0); }
+  /** Struck by this player: they go down on this screen at once, without waiting for word from theirs. */
+  topple(p, b, car) {
+    const f = this.seen.get(p.id), q = p.pose, F = this.g.falls?.(); if (!f?.who || f.fall || !q || !F) return; const root = f.who.root, at = { x: q.x, y: q.y - (f.bike ? 0.02 : 0.07), z: q.z, h: q.h }; if (f.bike) this.unbike(f, true); root.position.set(at.x, at.y, at.z); root.rotation.y = at.h; f.fall = F.start({ world: f.who.spread(at), v: b.v, hits: [b.hit], owner: f, wait: 0.6, under: car, up: () => { f.fall = null; } }); if (f.fall) { f.guess = performance.now() + 1100; f.was = true; }
+  }
   /** A friend on foot: walking, in the middle of a move, or lying where they were knocked down. */
   move(f, q, dt) {
     const F = this.g.falls?.(), root = f.who.root; if (q.flags & DOWN && !f.fall && !f.was && F) { const s = Math.sin(q.h), c = Math.cos(q.h), v = f.at && dt > 0 ? [clamp((q.x - f.at[0]) / dt, 8), 0.8, clamp((q.z - f.at[1]) / dt, 8)] : [0, 0, 0]; if (Math.hypot(v[0], v[2]) < 1) { v[0] = -s * 1.8; v[2] = -c * 1.8; } root.position.set(q.x, q.y - 0.07, q.z); root.rotation.y = q.h; f.fall = F.start({ world: f.who.spread({ x: q.x, y: q.y - 0.07, z: q.z, h: q.h }), v, hits: [[2, v[0] * 8, 4, v[2] * 8]], owner: f, wait: 0.4, up: () => { f.fall = null; } }); }
-    f.was = !!(q.flags & DOWN); f.at = [q.x, q.z]; if (f.fall) { if (!f.was && f.fall.doll) F.rise(f.fall); f.who.show(f.fall.joints()); return; }
+    const down = !!(q.flags & DOWN), sure = down || performance.now() > (f.guess || 0); if (down) f.guess = 0; f.was = down || !sure; f.at = [q.x, q.z]; if (f.fall) { if (!f.was && f.fall.doll) F.rise(f.fall); f.who.show(f.fall.joints()); return; }
     f.who.pose(dt, { speed: q.vf, air: !!(q.flags & JUMP), act: readAct(q.flags, q.pitch) }); root.position.set(q.x, q.y - 0.07, q.z); root.rotation.y = q.h;
   }
   /** While the full map is open, keep friends' arrows moving. */

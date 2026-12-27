@@ -7,6 +7,7 @@
 export const SPEC = {
   bench: [45, 3, 5, '#8a6746', 7], table: [75, 4, 6, '#8a6746', 9], seat: [45, 3, 5, '#8f6c49', 7], bins: [30, 1.6, 2, '#3a4043', 0], wheelie: [16, 1.1, 1, '#4c5154', 0], mailbox: [12, 1.6, 2, '#7c6650', 3], cafe: [22, 1.4, 4, '#3c4447', 0], stack: [120, 2.6, 9, '#8a6a48', 5],
   kiosk: [80, 4, 6, '#6f4f36', 7], parksign: [120, 5, 6, '#35543f', 9], dogpost: [14, 1.8, 2, '#2f6b45', 0], guidepost: [22, 2.6, 2, '#6f4f36', 4], bbq: [28, 3.2, 2, '#2b2e2f', 0], rail: [40, 2.6, 4, '#7b6350', 6], cedar: [38, 2.8, 5, '#a0744c', 8], hut: [260, 6.5, 9, '#8a5a44', 12],
+  lantern: [90, 4.5, 4, '#2c3436', 0], pennant: [18, 2, 3, '#8d9597', 0], tub: [110, 3.6, 5, '#8f6c49', 6], aboard: [9, 1.2, 2, '#8f6c49', 2], parasol: [30, 1.6, 6, '#8f6c49', 4], fitness: [70, 4, 4, '#8f6c49', 5], bikefix: [35, 3.2, 3, '#c8551f', 0], carving: [160, 6, 5, '#9a6b43', 8], clock: [220, 7, 5, '#2f5136', 0],
 };
 export const PANEL = 2.4;
 /** Records which circles belong to which thing. addSite calls `of` before it adds the circles of a thing. */

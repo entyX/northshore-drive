@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { load } from './world.mjs';
 import { terrain, surface } from '../src/data.js';
-const { w, g, roads, life, solids } = load(), [X0, Z0, X1, Z1] = w.bounds;
+const { w, g, roads, life, solids } = load(true, false), [X0, Z0, X1, Z1] = w.bounds;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); }, r1 = (v) => Math.round(v * 10), r2 = (v) => Math.round(wrap(v) * 100);
 
 // paths by 50 m cell
@@ -25,5 +25,8 @@ const stands = [], many = { rack: 0, scooters: 0, dock: 0 }; {
     else if (kind === 'campus') { by(x, z, 6 + Math.floor(h * 5), h < 0.3 ? 1 : h < 0.45 ? 2 : 0, 34, 19); }
     else if (kind === 'park') { by(x, z, 4, 0, 60, 40); if (h < 0.45) by(x, z, 4, 1, 80, 40); } else if (kind === 'civic') by(x, z, 4, h < 0.5 ? 0 : 2, 40, 50);
     else if (kind === 'food' || kind === 'shop') { const d = near(x, z, 130); if (h < Math.min(0.5, 0.05 + d * 0.03)) by(x, z, 3 + Math.floor(h * 7), h < 0.12 ? 1 : h < 0.18 ? 2 : 0, 30, 48); } }
+  // e-scooters wait nearly everywhere bikes do: a row close to most racks and docks, then more along the shopping streets and at the parks
+  for (const [x, z, , , type] of [...stands]) if (type !== 1) { const h = hash(x, z); if (h < 0.62) by(x / 10 + 9 * Math.cos(h * 40), z / 10 + 9 * Math.sin(h * 40), 3 + Math.floor(h * 5), 1, 21, 6.5); }
+  for (const [, kind, x, z] of w.pois) { const h = hash(z, x); if (x < X0 + 20 || x > X1 - 20 || z < Z0 + 20 || z > Z1 - 20) continue; if ((kind === 'food' || kind === 'shop') && near(x, z, 130) > 4 && h < 0.25 || kind === 'park' || kind === 'civic') by(x, z, 3 + Math.floor(h * 4), 1, 36, 32); }
 }
 const out = gzipSync(JSON.stringify({ stands }), { level: 9 }); writeFileSync(new URL('../public/data/rides.json.gz', import.meta.url), out); console.log({ stands: stands.length, ...many }, (out.length / 1e3).toFixed(1), 'kB');

@@ -33,7 +33,7 @@ You start on foot on campus. Walk up to a car and get in, or take one from the *
 | --- | --- |
 | N | Go to an address (not in the campaign) |
 | J | Work and places, in the campaign |
-| M | Map, search, routes |
+| M | Map, teleport, search, routes |
 | C | Camera |
 | G / V / T | Graphics quality / visual style / time and weather |
 | Esc | Menu |
@@ -45,7 +45,12 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 - There are 23 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
 - Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
+- Garages have a tall green **G** sign. The nearest one is always on the small map with its distance, and a car you have just taken gets a route to it.
 - Garage figures are measured from the driving model. Each mode has its own progress, saved in your browser. **Saved game** in the menu exports it to a file and imports it again.
+
+## Getting about quickly
+
+Press **M** and choose **Go** beside a key place, or click its badge on the map, to be there at once, on foot or in your car. The key places are the campus, Bicycle Centers of Bothell, Main Street, the high schools, the larger parks and the town centres. The nearest garages are in the same list. The campaign has no shortcuts.
 
 ## Bikes and scooters
 
@@ -87,6 +92,7 @@ In the menu, choose **Host a game** and send the invite link or the 6-character 
 
 - There is no game server. Browsers connect directly to the host's browser, so the game ends when the host leaves. Players' browsers can see each other's IP address, as with any direct connection.
 - The free PeerJS service introduces the players, and may relay the connection if a network blocks direct ones. It is only contacted when you host or join.
+- You can knock friends down with a car, bike or scooter, whether they are walking or riding. They get up again.
 - AI traffic is off during shared games. The host sets the time and weather.
 
 ## What is real and what is estimated
@@ -97,6 +103,7 @@ In the menu, choose **Host a game** and send the invite link or the 6-character 
 - Real, from OpenStreetMap, aerial photos and published descriptions: benches, courts, fences, planters, canopies and planting at Cascadia College / UW Bothell and North Creek High School. The kind of each object and where the large ones stand are real; small ones such as shrubs, bins and some benches are placed by eye.
 - Real, measured from the near-infrared aerial photo, north of the laser scans: where trees stand. Their heights and kinds are estimated.
 - Parks: outlines, paths, shelters, mapped fountains, boards and grills are real. The signs' look, most benches, fences, plants and fallen logs are placed by rule. At Miner's Corner the layout follows the photo; the sizes and details of the equipment are our own.
+- Lanterns, banners, planters, sandwich boards, café tables, park gateways, wash houses, carvings and many of the picnic shelters are placed by rule beside the real shops, streets and parks. They are not copies of what stands there.
 - Bicycle Centers of Bothell is a real shop at its real address, but its interior, stock, staff and prices are made up. Most bike racks and all share docks are placed by rule.
 - Real, from OpenStreetMap, across the rest of the city: about 370 fences, 75 walls, the hedges, flagpoles, post boxes, litter bins and charging points, and where playgrounds, courts and sports fields are. Only about 90 fire hydrants and 20 street cabinets are mapped.
 - Placed by rule across the rest of the city, to look right rather than to match each spot: power poles and wires, nearly all hydrants and street cabinets, yard fences, shrubs, mailboxes, wheelie bins, sheds, trampolines, garden tables and trolley shelters, and the equipment on playgrounds, courts and fields. The rules follow the real homes, roads, parking lots and fields, and keep everything off roads and paths.
@@ -115,6 +122,7 @@ npm run canopy:fetch  # near-infrared photo of the north
 npm run canopy:build  # real tree positions there
 npm run parks:build # every park; run after canopy:build
 npm run rides:build # bike racks, docks and scooters; run after parks:build
+npm run streets:build # lanterns, planters, cafe tables, park gateways and shelters; run after rides:build
 npm run addresses:build   # rebuild the address list; add -- --fetch to download it again
 npm test            # map and driving checks
 ```
@@ -149,6 +157,7 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/pursuit.js`, `src/police.js`, `src/officers.js`, `src/uniform.js` chases, officers on foot and their looks
 - `src/riding.js`, `src/bikeshapes.js`, `src/cycles.js`, `src/bikeshop.js`, `scripts/build-rides.mjs` riding, bikes and scooters, racks and docks, the bike shop
 - `src/parks.js`, `scripts/build-parks.mjs`, `scripts/miners-corner.mjs`, `scripts/build-canopy.mjs` parks and real woods
+- `src/streets.js`, `scripts/build-streets.mjs` lanterns, planters, café tables and what stands along the parks; `src/places.js` key places and garages
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop

@@ -48,10 +48,10 @@ export function rareStalls(w, counts = Object.fromEntries(ALL_CARS.filter((c) =>
 /** Pickup and garage bays: a short run of neighbouring stalls close to each place. */
 export function makeBays(w, ground, places) {
   const bays = [], taken = new Set();
-  for (const [name, x, z] of places) {
-    const near = w.stalls.map((s) => ({ s, k: stallKey(s), d: Math.hypot(s[0] / 10 - x, s[1] / 10 - z) })).filter((q) => q.d < 400 && !taken.has(q.k) && surface(w, q.s[0] / 10, q.s[1] / 10) !== 3 && !ground.near(q.s[0] / 10, q.s[1] / 10).some((i) => ground.inside(w.buildings[i][6], q.s[0], q.s[1]))).sort((a, b) => a.d - b.d); let run = null;
+  for (const [name, x, z, reach] of places) { // with a reach, only a proper run of stalls that close will do
+    const near = w.stalls.map((s) => ({ s, k: stallKey(s), d: Math.hypot(s[0] / 10 - x, s[1] / 10 - z) })).filter((q) => q.d < (reach || 400) && !taken.has(q.k) && surface(w, q.s[0] / 10, q.s[1] / 10) !== 3 && !ground.near(q.s[0] / 10, q.s[1] / 10).some((i) => ground.inside(w.buildings[i][6], q.s[0], q.s[1]))).sort((a, b) => a.d - b.d); let run = null;
     for (const q of near) { const a = q.s[2] / 100, l = near.filter((o) => Math.abs(Math.sin(o.s[2] / 100 - a)) < 0.1 && Math.abs((o.s[0] - q.s[0]) * Math.sin(a) + (o.s[1] - q.s[1]) * Math.cos(a)) < 6).map((o) => ({ ...o, u: ((o.s[0] - q.s[0]) * Math.cos(a) - (o.s[1] - q.s[1]) * Math.sin(a)) / 10 })).filter((o) => o.u > -0.5 && o.u < 17).sort((m, n) => m.u - n.u); if (l.length >= 4 && l[3].u < 16) { run = l.slice(0, 4); break; } }
-    if (!run) { if (near.length) run = near.slice(0, 1); else continue; }
+    if (!run) { if (reach) continue; if (near.length) run = near.slice(0, 1); else continue; }
     for (const r of run) taken.add(r.k); const spots = run.map(({ s, k }) => ({ x: s[0] / 10, z: s[1] / 10, h: s[2] / 100, k })), keep = spots[0]; bays.push({ name, x: keep.x, z: keep.z, h: keep.h, keep, spots: spots.slice(1), keys: spots.map((s) => s.k) });
   }
   return bays;

@@ -9,13 +9,13 @@ export class Falls {
   /** ground: for where the feet go. most: ragdolls at once; the oldest gets up first when there are more. */
   constructor(rigid, ground, most = 10) { this.R = rigid; this.g = ground; this.most = most; this.list = []; }
   /**
-   * who: { world: joints from spread(), v: speed so far, hits: [[part, ix, iy, iz]], owner, up(root) when standing again, wait: seconds to lie there }.
+   * who: { world: joints from spread(), v: speed so far, hits: [[part, ix, iy, iz]], owner, up(root) when standing again, wait: seconds to lie there, under: struck by a car, legs first }.
    * Returns the fall: { x, y, z, joints() for drawing, down, done }.
    */
-  start({ world, v = [0, 0, 0], hits = [], owner, up, wait = 0 }) {
+  start({ world, v = [0, 0, 0], hits = [], owner, up, wait = 0, under = false }) {
     const lying = this.list.filter((f) => f.doll); if (lying.length >= this.most) { const old = lying.filter((f) => f.t > 1.5 && !f.owner?.isPlayer).sort((a, b) => b.t - a.t)[0]; if (old) this.rise(old); else if (!owner?.isPlayer) return null; }
     const p = world.p, k = this.g.hit(p[0], p[2], 0.3, p[1] - 0.9); if (k && k[2] < 0.5) for (let i = 0; i < 39; i += 3) { p[i] += k[0] * k[2]; p[i + 2] += k[1] * k[2]; } // never begin inside a wall
-    this.R.ready(p[0], p[2], v[0], v[2], 12); this.R.patch(p[0], p[1], p[2]); const f = { owner, up, wait, t: 0, x: p[0], y: p[1], z: p[2], doll: new Ragdoll(this.R, world, v, owner), rising: null, done: false }; for (const [part, ...i] of hits) f.doll.hit(part, ...i); this.list.push(f); f.joints = () => (f.doll ? f.doll.world() : f.now); return f;
+    this.R.ready(p[0], p[2], v[0], v[2], 12); this.R.patch(p[0], p[1], p[2]); const f = { owner, up, wait, t: 0, x: p[0], y: p[1], z: p[2], doll: new Ragdoll(this.R, world, v, owner, under), rising: null, done: false }; for (const [part, ...i] of hits) f.doll.hit(part, ...i); this.list.push(f); f.joints = () => (f.doll ? f.doll.world() : f.now); return f;
   }
   hit(f, part, ix, iy, iz, at) { if (f.doll) f.doll.hit(part, ix, iy, iz, at); }
   /** From lying to standing up. */

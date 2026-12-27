@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 const C = new THREE.Color(), hexes = new Map(), rgb = (h) => hexes.get(h) || hexes.set(h, [C.set(h).r, C.g, C.b]).get(h);
 const FACES = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]].map((n) => { const u = n[1] ? [1, 0, 0] : [n[2], 0, -n[0]], v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]; return [n, [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].map(([a, b]) => [0, 1, 2].map((k) => (n[k] + a * u[k] + b * v[k]) / 2))]; });
+const LUMPS = [];
 export class Kit {
   constructor() { this.p = []; this.n = []; this.c = []; this.at(0, 0, 0, 0); }
   /** Where the next shapes stand, and which way they face. */
@@ -9,6 +10,8 @@ export class Kit {
   /** With `marks` set, notes where each shape starts, so a broken thing can fall apart into its boards. */
   mark() { if (this.marks) this.marks.push(this.p.length); }
   put(px, py, pz, nx, ny, nz, c, t = 1) { const { s, k } = this; this.p.push(this.x + px * k + pz * s, this.y + py, this.z - px * s + pz * k); this.n.push(nx * k + nz * s, ny, -nx * s + nz * k); this.c.push(c[0] * t, c[1] * t, c[2] * t); }
+  /** Copies a finished kit to where this one stands: far quicker than drawing the same thing again. */
+  stamp(o) { const { s, k, x, y, z, p, n } = this, P = o.p, M = o.n, C = o.c; for (let i = 0; i < P.length; i += 3) { const a = P[i], b = P[i + 2], c = M[i], d = M[i + 2]; p.push(x + a * k + b * s, y + P[i + 1], z - a * s + b * k); n.push(c * k + d * s, M[i + 1], -c * s + d * k); this.c.push(C[i], C[i + 1], C[i + 2]); } return this; }
   /** A box by size and centre. `turn` spins it about its own upright axis, `tip` leans it about x and `roll` about z. */
   box(w, h, d, x, y, z, hex, { turn = 0, tip = 0, roll = 0, tone = 1 } = {}) {
     this.mark();
@@ -26,7 +29,7 @@ export class Kit {
   /** A smooth lump: size in x, y and z about a centre, roughened by `rough`. */
   ball(w, h, d, x, y, z, hex, detail = 1, rough = 0) {
     this.mark();
-    const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, c = rgb(hex); for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), e = p.getZ(i), k = 1 + rough * Math.sin(a * 5.3 + x) * Math.cos(b * 4.7 + e * 3.9 + z); const nx = a / w, ny = b / h, nz = e / d, l = Math.hypot(nx, ny, nz) || 1; this.put(x + (a * k * w) / 2, y + (b * k * h) / 2, z + (e * k * d) / 2, nx / l, ny / l, nz / l, c, 0.9 + 0.1 * b); } return this;
+    const p = (LUMPS[detail] ||= new THREE.IcosahedronGeometry(1, detail)).attributes.position, c = rgb(hex); for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), e = p.getZ(i), k = 1 + rough * Math.sin(a * 5.3 + x) * Math.cos(b * 4.7 + e * 3.9 + z); const nx = a / w, ny = b / h, nz = e / d, l = Math.hypot(nx, ny, nz) || 1; this.put(x + (a * k * w) / 2, y + (b * k * h) / 2, z + (e * k * d) / 2, nx / l, ny / l, nz / l, c, 0.9 + 0.1 * b); } return this;
   }
   /** Any three.js shape, in one colour. */
   add(g, hex, tone) { this.mark(); const c = rgb(hex), q = g.index ? g.toNonIndexed() : g, p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) this.put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), c, tone ? tone(p.getX(i), p.getY(i), p.getZ(i)) : 1); return this; }

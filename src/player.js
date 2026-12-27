@@ -27,7 +27,7 @@ export class Player {
    */
   fall(o = {}) {
     if (!this.falls || !this.walking) return false; const W = this.walker, F = this.figure, own = [W.vx, W.vy, W.vz], v = (o.v || [0, 0, 0]).map((k, i) => k + own[i]); F.root.position.y = W.y - this.sole;
-    this.fallen = this.falls.start({ world: F.spread(o.from || { x: W.x, y: W.y - this.sole, z: W.z, h: W.h }), v, hits: o.hits, owner: this, wait: o.wait || 0, up: (r) => { this.fallen = null; W.place(r.x, r.z, r.h, r.y); F.move = F.run = F.airT = F.crouch = 0; this.set('walking'); } }); if (!this.fallen) return false; W.stop(); this.hurt = null; this.set('fallen'); return true;
+    this.fallen = this.falls.start({ world: F.spread(o.from || { x: W.x, y: W.y - this.sole, z: W.z, h: W.h }), v, hits: o.hits, owner: this, wait: o.wait || 0, under: o.under, up: (r) => { this.fallen = null; W.place(r.x, r.z, r.h, r.y); F.move = F.run = F.airT = F.crouch = 0; this.set('walking'); } }); if (!this.fallen) return false; W.stop(); this.hurt = null; this.set('fallen'); return true;
   }
   /** Struck but still standing. */
   flinch(side, vx, vz) { if (!this.walking) return; this.hurt = { name: 'flinch', t: 0, side }; this.walker.vx += vx; this.walker.vz += vz; }

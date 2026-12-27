@@ -2,6 +2,14 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.1 – Quick Travel and Livelier Streets (27 December 2026)
+
+- **Teleport:** pick a key place on the map, such as Bicycle Centers of Bothell or Miner's Corner, and go there at once.
+- **Streets and parks:** lanterns with banners, planters, café tables, timber park gateways, picnic shelters, wash houses, carvings and planted beds, with finer wood and stone up close.
+- **Scooters:** electric scooters are now nearly as common as bikes, and more people ride them.
+- **Garages:** many more of them, with tall signs, and the nearest is always on the small map.
+- **Falls and friends:** people put their hands out and tuck in as they fall. You can run over friends by car, bike or scooter, even when they are riding.
+
 ## 2.0 – Parks, Recreation and Physics (26 December 2026)
 
 - **Parks:** every named park with room for one has a name sign, and there are many more benches, notice boards, fences, shelters and woodland plants. Miner's Corner is laid out by hand, with a tower to climb and a slide. Woods in the north now stand where aerial photos show them.

@@ -147,7 +147,7 @@ export class Impact {
   /** The player on foot can be caught by a car as well. */
   walkers() {
     const P = this.player, W = P.riding ? P.ride.sim : P.walker; if (!P.walking && !P.riding) return; for (const t of this.cars.values()) { if (t.s || t.gone) continue; const v = t.how === 'free' ? this.R.speed(t) : t.asked; if (!v) continue; const sp = hyp(v[0], v[2]); if (sp < 2.4 || Math.abs(t.y - W.y) > 1.8) continue; const c = t.spec, q = va.set(0, 0, 1).applyQuaternion(qa.fromArray(t.q)), h = Math.atan2(q.x, q.z), f = Math.sin(h), g = Math.cos(h), dx = W.x - t.x - v[0] * 0.03, dz = W.z - t.z - v[2] * 0.03, a = dx * f + dz * g, l = dx * g - dz * f; if (Math.abs(a) > c.L / 2 + 0.3 || Math.abs(l) > c.W / 2 + 0.3) continue;
-      if ((dx * v[0] + dz * v[2]) / sp < 0) continue; const k = c.L / 2 + 0.36 - Math.abs(a); if (Math.abs(l) < c.W / 2) { W.x += f * Math.sign(a) * k; W.z += g * Math.sign(a) * k; } const o = { v: [v[0] * 0.8, Math.min(3.4, sp * 0.2), v[2] * 0.8], hits: [[8, v[0] * 4, 0, v[2] * 4], [11, v[0] * 4, 0, v[2] * 4]], wait: 0.8 };
+      if ((dx * v[0] + dz * v[2]) / sp < 0) continue; const k = c.L / 2 + 0.36 - Math.abs(a); if (Math.abs(l) < c.W / 2) { W.x += f * Math.sign(a) * k; W.z += g * Math.sign(a) * k; } const o = { v: [v[0] * 0.8, Math.min(3.4, sp * 0.2), v[2] * 0.8], hits: [[8, v[0] * 4, 0, v[2] * 4], [11, v[0] * 4, 0, v[2] * 4]], wait: 0.8, under: !P.riding };
       if (P.riding ? P.thrown(o.v, { ...o, bike: [v[0] * 0.9, Math.min(4, sp * 0.22), v[2] * 0.9] }) : P.fall(o)) this.on.hurt?.(sp); return; }
   }
   /** Someone walking into loose things shoves them along: light ones roll away, heavy ones barely move. */
