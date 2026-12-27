@@ -29,7 +29,7 @@ export class Friends {
   *targets() { if (this.room.active) for (const p of this.room.players.values()) { const q = p.pose; if (q && q.flags & WALK && !(q.flags & DOWN) && !this.seen.get(p.id)?.fall) yield Object.assign(p.mark ||= { friend: true, id: p.id }, { x: q.x, y: q.y, z: q.z, h: q.h, name: p.name }); } }
   /** Two players' cars have met. n points into this player's car. Both cars bend on this screen. */
   dent(p, nx, nz, dv, arm, arm2) { const I = this.g.impact?.(), P = this.g.player, f = p && this.seen.get(p.id), q = p?.pose; if (!I || !P.driving) return; I.dent(P.car, P.car.sim, P.car.spec, nx, nz, dv, arm); if (f?.vis && q) { f.spec = p.spec; I.dent(f, q, p.spec, -nx, -nz, dv, arm2); } I.on.crash?.({ x: P.car.sim.x, y: P.car.sim.y, z: P.car.sim.z, power: dv * 1.6, mine: true, kind: 'car' }); }
-  poses() { return [...this.room.players.values()].filter((p) => p.pose).map((p) => ({ ...p.pose, name: p.name })); }
+  poses() { return [...this.room.players.values()].filter((p) => p.pose).map((p) => ({ ...p.pose, name: p.name, id: p.id })); }
   cars() { return [...this.room.players.values()].filter((p) => p.pose && !(p.pose.flags & WALK)).map((p) => ({ x: p.pose.x, z: p.pose.z, h: p.pose.h, spec: p.spec })); }
   collide(sim) { if (this.room.active) this.room.collide(sim); }
 
@@ -52,9 +52,9 @@ export class Friends {
     const fromLink = () => { if (location.hash.startsWith('#join=')) this.join(location.hash); }; addEventListener('hashchange', fromLink); addEventListener('pagehide', () => this.room.leave()); this.show(); setTimeout(fromLink);
   }
   show() {
-    const { room } = this, { traffic, S, setTime, carNow, play } = this.g; if (!room) return; const on = room.active, wait = room.status === 'wait'; if (on && traffic.on) this.clock = traffic.t - performance.now() / 1000; traffic.on = !(on && room.players.size); // each browser has its own AI cars, so they would not match between players
+    const { room } = this, { traffic, S, setTime, carNow, play } = this.g; if (!room) return; const on = room.active, wait = room.status === 'wait'; if (on && traffic.on) this.clock = traffic.t - performance.now() / 1000;
     if (room.status === 'off' && this.home) { const t = this.home; this.home = null; if (t !== S.time) setTime(t); } $('#f-off').hidden = on; $('#f-on').hidden = !on; for (const e of document.querySelectorAll('#f-off button')) e.disabled = wait; if (wait) $('#f-msg').textContent = room.isHost ? 'Opening your game' : 'Joining'; if (!on) return;
-    $('#f-show').textContent = room.code; $('#f-msg').textContent = room.players.size ? 'AI traffic is off while you play together.' : 'Send the link to your friends and keep this page open. The game ends when you leave.';
+    $('#f-show').textContent = room.code; $('#f-msg').textContent = room.players.size ? 'You all see the same traffic and police.' : 'Send the link to your friends and keep this page open. The game ends when you leave.';
     const row = (name, paint, p) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.background = paint; li.append(dot, name); if (p) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Go to'; b.setAttribute('aria-label', `Go to ${name}`); b.onclick = () => { if (this.near(p)) play(); }; li.append(b); } return li; };
     $('#f-list').replaceChildren(row(`${S.name || 'Driver'} (you)`, carNow().color), ...[...room.players.values()].map((p) => row(p.name, p.paint, p)));
   }

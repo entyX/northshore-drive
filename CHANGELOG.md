@@ -2,6 +2,13 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.10 – Same Streets (27 December 2026)
+
+- **The same traffic for everybody:** in a shared game you and your friends now see the same cars on the road. Before, traffic was switched off as soon as somebody joined.
+- **Police you can all see:** patrols and chases show for every player, with lights, sirens and dots on the map. Police no longer turn invisible, and a car that is gone for one player is gone for all.
+- **Save online:** under Settings, Saved game. It keeps a backup of all your progress and gives you a code that opens it on any computer. No account needed. It never writes over newer progress, and your progress always stays in your browser too.
+- **The town keeps its time:** a multiplayer campaign remembers its clock, whoever starts the game next. Everyone in a shared game needs this version.
+
 ## 2.9 – Side by Side (26 December 2026)
 
 - **Work a shift together:** in a multiplayer campaign, when a friend starts a shift, go into the same place and ask at the counter: "Work with Sam". You stand at the same bench, see every order and cup move, and each have your own hands. It gets busier with two. Everybody gets full pay for the job, and 10% extra for the team.

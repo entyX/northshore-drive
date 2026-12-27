@@ -76,7 +76,7 @@ const rest = (hl) => hl * (hl < 3.2 ? 0.95 : 0.6);
 
 export class Traffic {
   constructor(w, roads, ground, scene) {
-    this.w = w; this.roads = roads; this.ground = ground; this.list = []; this.max = 24; this.t = 0; this.on = true;
+    this.w = w; this.roads = roads; this.ground = ground; this.list = []; this.ghosts = []; this.mates = []; this.steps = 0; this.max = 24; this.t = 0; this.on = true;
     this.kinds = TRAFFIC.map((spec) => ({ m: crowdOf(scene).ledger(spec), spec })); // drawn by crowd.js together with the parked cars
     const dot = (r) => new THREE.CircleGeometry(r, 10); this.lights = new THREE.InstancedMesh(dot(0.09), new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide }), 400); this.lights.frustumCulled = false; scene.add(this.lights);
     const P = propMaterial(), many = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; scene.add(o); return o; }; this.poles = many(signalPole(), P, 160); this.arms = many(signalArm(), P, 160); this.hoods = many(signalHead(), P, 640); this.poles.castShadow = this.arms.castShadow = this.hoods.castShadow = true;
@@ -399,8 +399,8 @@ export class Traffic {
   retreat(c, n = 0) { if (c.v > 0.1 || n > 30 || !c.legs) return false; if (c.rev > 0) return true; const at = {}; if (this.behind(c, at) > 1.5) { c.rev = 3.5; return true; } return c.wait > 15 && !!at.o && this.retreat(at.o, n + 1); }
   behind(c, at) { let d = 0; for (; d < 4; d += 0.5) { const x = c.x - Math.sin(c.h) * d, z = c.z - Math.cos(c.h) * d; for (const o of this.near(c, 14)) if ((o.x - c.x) * Math.sin(c.h) + (o.z - c.z) * Math.cos(c.h) < 0 && touch([x, z, c.h], c.hl + 0.3, c.hw, [o.x, o.z, o.h], o.hl, o.hw)) { if (at) at.o = o; return d - 0.5; } } return d; }
   update(dt, player, focus) {
-    this.player = player; const solid = (p) => ({ x: p.x, y: p.y, z: p.z, h: p.h, hl: p.spec.L / 2, hw: p.spec.W / 2, v: 0, id: 1e9, still: true, car: p }); // parked cars, and police cars that have stopped
-    this.still = [...(this.obstacles || []), ...(this.sirens || []).filter((p) => !this.obstacles?.includes(p) && p !== player)].filter((p) => Math.abs(p.x - focus.x) < 470 && Math.abs(p.z - focus.z) < 470).map((p) => { const o = solid(p); if (Math.abs(p.speed ?? 0) > 1) { o.v = Math.abs(p.speed); o.still = false; } return o; });
+    this.steps++; this.player = player; const solid = (p) => ({ x: p.x, y: p.y, z: p.z, h: p.h, hl: p.spec.L / 2, hw: p.spec.W / 2, v: 0, id: 1e9, still: true, car: p }); // parked cars, and police cars that have stopped
+    this.still = [...(this.obstacles || []), ...(this.sirens || []).filter((p) => !this.obstacles?.includes(p) && p !== player), ...this.mates, ...this.ghosts.filter((p) => !this.sirens?.includes(p))].filter((p) => Math.abs(p.x - focus.x) < 470 && Math.abs(p.z - focus.z) < 470).map((p) => { const o = solid(p); if (Math.abs(p.speed ?? 0) > 1) { o.v = Math.abs(p.speed); o.still = false; } return o; });
     this.giving = []; for (const p of this.walkers || []) { if (Math.abs(p.x - focus.x) > 470 || Math.abs(p.z - focus.z) > 470) continue; if (p.crossing) this.still.push({ x: p.x, y: p.y, z: p.z, h: p.h, hl: 0.5 + p.speed * 0.6, hw: p.narrow || 0.45, v: p.narrow ? p.speed : 0, id: 1e9, still: false }); else if (p.waiting && p.at.light === null && !this.giving.some((o) => o.at === p.at)) this.giving.push({ at: p.at, x: p.at.x, y: p.at.y, z: p.at.z, h: p.at.h, hl: 0.9, hw: p.at.hw, v: 0, id: 1e9, still: false, give: true }); } // people on the road, and crossings where someone waits
     this.t += dt; const P = this.list, px = focus.x, pz = focus.z; if (this.on && P.length < this.max) this.spawn(px, pz, P.length < this.max * 0.6 && this.t < 3); while (P.length > (this.on ? this.max : 0)) P.pop();
     this.zip();
@@ -437,16 +437,16 @@ export class Traffic {
     if (player) this.collide(player);
   }
   /** Takes a car out of the traffic, for good: { spec, color }. */
-  release(c) { const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); c.dead = true; return { spec: this.kinds[c.kind].spec, color: `#${COLORS[c.col % COLORS.length].getHexString()}` }; }
+  release(c) { if (c.ghost) this.taken?.(c); const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); c.dead = true; return { spec: this.kinds[c.kind].spec, color: `#${COLORS[c.col % COLORS.length].getHexString()}` }; }
   collide(p) {
     if (p.body) return; // the physics world sees to it
-    for (const c of this.list) { if (Math.abs(c.y - p.y) > 2.2) continue; const S = this.kinds[c.kind].spec, reach = (p.spec.L + S.L) / 2 + 0.5; if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 > reach * reach) continue; let best = null;
+    for (const c of this.ghosts.length ? [...this.list, ...this.ghosts] : this.list) { if (Math.abs(c.y - p.y) > 2.2) continue; const S = c.ghost ? c.spec : this.kinds[c.kind].spec, reach = (p.spec.L + S.L) / 2 + 0.5; if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 > reach * reach) continue; let best = null;
       for (const i of [-1, -0.33, 0.33, 1]) for (const j of [-1, -0.33, 0.33, 1]) { const a = i * (p.spec.L / 2 - p.spec.W / 2), b = j * (S.L / 2 - S.W / 2), dx = p.x + Math.sin(p.h) * a - c.x - Math.sin(c.h) * b, dz = p.z + Math.cos(p.h) * a - c.z - Math.cos(c.h) * b, d = Math.hypot(dx, dz), dep = (p.spec.W + S.W) / 2 - d; if (dep > 0 && (!best || dep > best[2])) best = [dx / (d || 1), dz / (d || 1), dep, a]; }
       if (best) { const share = S.mass / (S.mass + p.spec.mass), n = p.bump(best[0], best[1], best[2] * share, best[3], 0.1); c.x -= best[0] * best[2] * (1 - share); c.z -= best[1] * best[2] * (1 - share); if (n > 1.2) { const k = n * clamp(p.spec.mass / S.mass, 0.3, 2.4) * 0.75; if (!(c.stun > 0)) { c.kx = Math.sin(c.h) * c.v * 0.5; c.kz = Math.cos(c.h) * c.v * 0.5; c.kr = 0; } c.kx -= best[0] * k; c.kz -= best[1] * k; c.kr = (c.kr || 0) + (Math.random() - 0.5) * n * 0.22; c.stun = 5; c.v = 0; } } }
   }
   draw(cam, night) {
     const cnt = this.kinds.map(() => 0), d = this.d; let l = 0; d.rotation.order = 'YXZ';
-    for (const c of this.list) { if (c.police) continue; const K = this.kinds[c.kind], i = cnt[c.kind]++; d.position.set(c.x, c.y, c.z); d.rotation.set(-(c.p || 0), c.h, 0); d.scale.setScalar(1); d.updateMatrix(); K.m.setMatrixAt(i, d.matrix); K.m.setColorAt(i, COLORS[c.col % COLORS.length]);
+    for (const c of this.ghosts.length ? [...this.list, ...this.ghosts] : this.list) { if (c.police || cnt[c.kind] >= 80) continue; const K = this.kinds[c.kind], i = cnt[c.kind]++; d.position.set(c.x, c.y, c.z); d.rotation.set(-(c.p || 0), c.h, c.roll || 0); d.scale.setScalar(1); d.updateMatrix(); K.m.setMatrixAt(i, d.matrix); K.m.setColorAt(i, COLORS[c.col % COLORS.length]);
       if (l < 396) for (const [z, col, on] of [[1, '#fff2d2', night > 0.2], [-1, '#ff2015', night > 0.2 || c.brake]]) if (on) for (const s of [-1, 1]) { const S = K.spec, fx = Math.sin(c.h), fz = Math.cos(c.h), o = z * (S.L / 2 + 0.04), y = S.belt * 0.78; d.position.set(c.x + fx * o + fz * s * S.W * 0.34, c.y + y + Math.sin(c.p || 0) * o, c.z + fz * o - fx * s * S.W * 0.34); d.rotation.set(0, c.h, 0); d.scale.setScalar(z < 0 && c.brake ? 1.5 : 1.1); d.updateMatrix(); this.lights.setMatrixAt(l, d.matrix); this.lights.setColorAt(l++, this.c.set(col).multiplyScalar(z < 0 && !c.brake ? 0.55 : 1.4)); } }
     this.kinds.forEach((K, i) => { K.m.count = cnt[i]; K.m.instanceMatrix.needsUpdate = true; if (K.m.instanceColor) K.m.instanceColor.needsUpdate = true; }); this.lights.count = l; this.lights.instanceMatrix.needsUpdate = true; if (this.lights.instanceColor) this.lights.instanceColor.needsUpdate = true;
     if (!this.seen || (this.seen.x - cam.x) ** 2 + (this.seen.z - cam.z) ** 2 > 400) { this.seen = { x: cam.x, z: cam.z }; this.stand(cam); }

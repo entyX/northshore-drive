@@ -12,7 +12,7 @@ export const TEAM = 1.1;
 
 export class Together {
   /** g: { friends, camp, inside, bench, save, toast, env, open(station, title), state() } */
-  constructor(g) { Object.assign(this, g); this.in = new Map(); this.shifts = new Map(); this.mates = new Map(); this.help = null; this.t = 0; this.slow = 0; this.q = 0; this.room.api.job = (m, p) => this.hear(m, p); this.camp.together = this.inside.together = this; }
+  constructor(g) { Object.assign(this, g); this.in = new Map(); this.shifts = new Map(); this.mates = new Map(); this.help = null; this.t = 0; this.slow = 0; this.q = 0; this.room.api.job = (m, p) => (m.a === 'road' ? this.road.hear(m, p) : this.hear(m, p)); this.camp.together = this.inside.together = this; }
   get room() { return this.friends.room; }
   /** Only files that share a code, not a freeplay visit. */
   get on() { return this.room.active && this.camp.on && !!this.room.keep && this.room.players.size > 0; }
@@ -56,10 +56,16 @@ export class Together {
   }
   /** Guests take over the time of the player whose game it is, but never go back. */
   clock(m) { const l = this.camp.life, c = this.camp.c, ahead = m - l.minute; if (ahead < 5 || ahead > 400 * DAY || this.state() !== 'play' || c.run) return; const days = Math.floor(ahead / DAY); if (days && c.home) c.rentDay += days; l.minute = m; if (ahead > 60) this.toast('Your clock now follows the shared game'); }
+  /** The town's clock is kept online too, so it goes on where the last one left. */
+  keepClock(dt) {
+    const f = this.save.file, code = this.camp.on && f?.kind === 'multi' ? f.code : ''; if (code !== this.townOf) { this.townOf = code; this.townAt = 60; this.known = !code; if (code) this.cloud.town(code).then((m) => { if (this.townOf !== code) return; this.known = true; if (m !== null) this.late = m; }); }
+    if (!code) return; if (this.late && this.state() === 'play') { if (this.late - this.camp.life.minute < 60 * DAY) this.clock(this.late); this.late = 0; } if (this.known && (this.townAt -= dt) < 0 && (!this.room.active || this.room.isHost)) { this.townAt = 60; this.cloud.keepTown(code, this.camp.life.minute); }
+  }
   gone(id) { const s = this.mine; if (!s?.crew.delete(id)) return; s.station.leaves(id); this.bench.name(s.crew.size ? `${s.title}, with ${this.names([...s.crew.keys()])}` : s.title); }
 
   // ---------------------------------------------------------- every frame, whatever is on the screen
   tick(dt) {
+    this.road.tick(dt); this.keepClock(dt);
     if (!this.on) { if (this.help) { const h = this.help; this.close(h, 0); } this.in.clear(); this.shifts.clear(); return; } if (this.state() !== 'play') for (const f of this.mates.values()) f.tag.hidden = true; const P = this.room.players, I = this.inside, s = this.mine, h = this.help;
     for (const m of [this.in, this.shifts]) for (const id of m.keys()) if (!P.has(id)) m.delete(id); if (s) for (const id of s.crew.keys()) if (!P.has(id)) this.gone(id); if (h && (!P.has(h.id) || (!h.mirror && performance.now() - h.since > 6000))) { if (!h.mirror) this.toast('They are not at the counter any more'); this.close(h, 0); }
     if ((this.t -= dt) < 0) { this.t = 0.1; if (s?.crew.size) { const heard = s.heard.splice(0); this.q++; for (const id of s.crew.keys()) for (const c of cut(picture(s.station, id, this.look, heard))) this.room.job({ a: 'pic', q: this.q, ...c }, id); } else if (s) s.heard.length = 0; const W = I.W; if (I.on) this.room.job({ a: 'here', place: I.v.name, x: W.x, z: W.z, h: W.h, v: I.seat || I.lie ? 0 : W.speed, sit: !!I.seat }); else if (this.was) this.room.job({ a: 'here', place: '' }); this.was = I.on; }

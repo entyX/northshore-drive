@@ -56,7 +56,7 @@ export class Impact {
       else { if (t?.how === 'drive') { this.drop(s); t = null; } if (!t) { if (!wake) continue; t = this.body(s, v.spec, s.x, s.y, s.z, s.h, s.pitch, s.roll, 'free', { v, asleep: true }); } if (!t) continue; if (!t.body.IsActive() && hyp(t.x - s.x, t.z - s.z) > 0.3) this.R.place(t, s.x, s.y, s.z, carTurn(s.h, s.pitch, s.roll), false); } keep(t);
     }
     for (const u of this.police?.units || []) { const s = u.sim; if (!this.close(b, s.x, s.z)) continue; const t = this.cars.get(s) || this.body(s, s.spec, s.x, s.y, s.z, s.h, s.pitch, s.roll, 'drive', { u }); if (!t) continue; if (t.how === 'drive') { s.body = true; this.aim(t, s.x, s.y, s.z, s.h, s.pitch, s.roll, dt); } keep(t); }
-    if (wake) for (const c of this.traffic.list) { if (!this.close(b, c.x, c.z)) continue; const S = this.traffic.kinds[c.kind].spec, t = this.cars.get(c) || this.body(c, S, c.x, c.y, c.z, c.h, c.p || 0, 0, 'lane', { c }); if (!t) continue; this.aim(t, c.x, c.y, c.z, c.h, c.p || 0, 0, dt); if (this.close(b, c.x, c.z, 35)) ready(S); keep(t); }
+    if (wake) for (const c of [...this.traffic.list, ...(this.traffic.ghosts || [])]) { if (!this.close(b, c.x, c.z)) continue; const S = c.ghost ? c.spec : this.traffic.kinds[c.kind].spec, t = this.cars.get(c) || this.body(c, S, c.x, c.y, c.z, c.h, c.p || 0, 0, 'lane', { c }); if (!t) continue; this.aim(t, c.x, c.y, c.z, c.h, c.p || 0, 0, dt); if (this.close(b, c.x, c.z, 35)) ready(S); keep(t); }
     if (wake) this.stalls(b, mark); for (const [o, t] of this.cars) if (t.seen !== mark) this.drop(o);
   }
   /** Cars standing in their stalls near anything fast: bodies that sleep until they are touched. */
@@ -86,8 +86,9 @@ export class Impact {
   free(t, v = this.R.speed(t)) { const s = t.o; t.how = 'free'; t.puppet = false; t.age = 0; this.R.gravity(t, 1); this.R.layer(t, LAYER.loose); this.R.push(t, v.slice(0, 3), v.slice(3)); s.loose = true; s.body = true; s.braking = true; const f = Math.sin(s.h), g = Math.cos(s.h); s.x = t.x; s.y = t.y; s.z = t.z; s.vf = v[0] * f + v[2] * g; s.vl = v[0] * g - v[2] * f; s.r = v[4]; }
   /** A driver, or a stall, no longer decides where this one is: it becomes a car like the player's, only empty. */
   release(t, v) {
+    if (t.c.ghost && t.c.police) return; // a patrol car after somebody else stays theirs
     if (t.c.police && this.police) { const u = this.police.dispatch(t.c); this.cars.delete(t.o); t.o = u.sim; t.u = u; t.c = null; this.cars.set(u.sim, t); u.sim.x = t.x; u.sim.z = t.z; this.free(t, v); return; }
-    const c = t.c, made = this.traffic.release(c), car = this.fleet.add(made.spec, made.color, t.x, t.z, c.h, { y: c.y, wreck: true }); this.adopt(t, car); this.free(t, v); this.wrecks.push(car); car.sim.vf = c.v;
+    const c = t.c, made = this.traffic.release(c), car = this.fleet.add(made.spec, made.color, t.x, t.z, c.h, { y: c.y, wreck: true }); car.col = c.col; this.adopt(t, car); this.free(t, v); this.wrecks.push(car); car.sim.vf = c.v;
   }
   adopt(t, car) { const old = this.cars.get(car.sim); if (old && old !== t) this.R.remove(old); this.fleet.unpark(car); this.cars.delete(t.o); t.o = car.sim; t.v = car; t.c = t.s = null; t.seen = this.stamp; this.cars.set(car.sim, t); }
   /** A free car moves its model along; one that is back on its wheels returns to whoever drives it. */

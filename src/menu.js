@@ -1,4 +1,5 @@
 /** The start screen: place, mode, appearance, conditions, graphics and saved games. */
+import { readKey, showKey } from './cloud.js';
 import { TIMES } from './materials.js';
 import { PARTS, OUTFITS, KEYS, anyLook, wears } from './looks.js';
 import { KINDS, MODES, MOST_FILES } from './save.js';
@@ -18,7 +19,7 @@ function radios(id, items, get, set) {
 }
 /** act: { start, mode, dress, time, quality, look, go, garage, address, volume, loaded } */
 export class Menu {
-  constructor(save, act) { this.save = save; this.act = act; for (const b of $('#pages').children) b.onclick = () => this.page(b.dataset.page); this.kind = 'solo'; this.fileForm(); this.build(); $('#go').onclick = act.go; $('#togarage').onclick = act.garage; $('#toaddress').onclick = act.address; for (const b of ['#go', '#togarage', '#toaddress']) $(b).disabled = false; this.files(); }
+  constructor(save, act) { this.save = save; this.act = act; for (const b of $('#pages').children) b.onclick = () => this.page(b.dataset.page); this.kind = 'solo'; this.fileForm(); this.build(); $('#go').onclick = act.go; $('#togarage').onclick = act.garage; $('#toaddress').onclick = act.address; for (const b of ['#go', '#togarage', '#toaddress']) $(b).disabled = false; this.files(); this.onlineForm(); }
   /** Shows one page of the menu. */
   page(name) { this.at = name; for (const b of $('#pages').children) { const on = b.dataset.page === name; b.setAttribute('aria-selected', String(on)); $(`#p-${b.dataset.page}`).hidden = !on; } this.act.page?.(name); if (name === 'you') this.act.closeup?.(this.tab === 'hair' || this.tab === 'extras'); }
   build() {
@@ -54,6 +55,14 @@ export class Menu {
     $('#f-rename').onclick = () => { this.renaming = true; $('#n-kind').hidden = $('#n-note').hidden = $('#n-codebox').hidden = true; $('#n-name').value = this.save.file.name; form.querySelector('.main').textContent = 'Rename'; form.hidden = false; $('#files').hidden = $('#fileacts').hidden = true; $('#n-name').select(); };
     $('#f-erase').onclick = () => { if (!$('#f-erase')._sure) return this.sure(true); this.save.remove(this.save.data.file); if (!this.save.files.length) this.save.mode = 'campaign'; this.start = undefined; this.act.file(); this.build(); }; $('#f-erase').onblur = () => this.sure(false);
     form.onsubmit = (e) => { e.preventDefault(); const name = $('#n-name').value; if (this.renaming) { this.save.rename(this.save.data.file, name); return close(); } let code = ''; if (this.kind === 'multi') { const typed = $('#n-code').value.trim(); code = typed ? readCode(typed) : newCode(); if (!code) return this.act.say('That code does not look right. It has 6 letters and numbers'); } this.save.add({ name, kind: this.kind, code, look: { ...this.save.slot.look } }); this.start = undefined; this.act.file(); this.build(); };
+  }
+  /** The online backup: its code, its state, and what can be done about it. */
+  online() {
+    const C = this.act.cloud, newer = C.state === 'newer'; $('#o-text').textContent = C.key ? C.text || 'Saving online' : C.text || 'Keep your progress online and carry on from any browser. You get a code; anybody who has it can load your save.'; $('#o-code').hidden = !C.key; $('#o-code b').textContent = C.key ? showKey(C.key) : ''; $('#o-on').hidden = !!C.key; $('#o-off').hidden = !C.key || newer; $('#o-load').hidden = $('#o-keep').hidden = !newer; $('#o-form').hidden = !!C.key;
+  }
+  onlineForm() {
+    const C = this.act.cloud, say = (t) => this.act.say(t), load = async (key) => { if (!key) return say('That code does not look right. It has 24 letters and numbers'); let got; try { got = await C.pull(key); } catch (e) { return say(e.message); } if (!got) return say('There is no save with that code'); try { this.start = undefined; this.save.import(got.data, () => this.act.loaded()); C.took(got); say('Online save loaded'); } catch (x) { console.warn('online save', x); say('That save could not be started, so your own was kept'); } this.start = undefined; this.build(); };
+    $('#o-on').onclick = async () => { if (await C.on()) say('Your progress is saved online. Write the code down'); else say(C.text); }; $('#o-off').onclick = () => { C.off(); say('Your progress stays in this browser now'); }; $('#o-copy').onclick = async () => { try { await navigator.clipboard.writeText(showKey(C.key)); say('Code copied'); } catch { prompt('Copy this code', showKey(C.key)); } }; $('#o-load').onclick = () => load(C.key); $('#o-keep').onclick = () => C.push(true); $('#o-form').onsubmit = (e) => { e.preventDefault(); load(readKey($('#o-key').value)); }; this.online();
   }
   sync() { this.syncs.forEach((f) => f()); }
   label(t) { $('#go').textContent = t; }

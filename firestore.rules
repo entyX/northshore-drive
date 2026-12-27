@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A backup is found only by its 24-character random code. Nobody can list them.
+    match /saves/{key} {
+      allow get: if key.matches('^[A-HJ-KMNP-Z2-9]{24}$');
+      allow create, update: if key.matches('^[A-HJ-KMNP-Z2-9]{24}$')
+        && request.resource.data.keys().hasOnly(['v', 'at', 'data'])
+        && request.resource.data.v is int && request.resource.data.at is int
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+    }
+    // The clock of a shared campaign. It only runs forward.
+    match /towns/{code} {
+      allow get: if code.matches('^[A-HJ-KMNP-Z2-9]{6}$');
+      allow create, update: if code.matches('^[A-HJ-KMNP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['m', 'at'])
+        && request.resource.data.m is number && request.resource.data.at is int
+        && request.resource.data.m >= 0 && request.resource.data.m < 10000000
+        && (resource == null || request.resource.data.m >= resource.data.m);
+    }
+  }
+}

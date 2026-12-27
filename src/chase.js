@@ -25,16 +25,16 @@ export class Chase {
   hide() { $('#police-note').hidden = true; this.until = 0; }
 
   step(dt, p) {
-    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.mode(); const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb, half: v ? v.spec.L / 2 : 0, down: p.state === 'fallen' }; const eyes = this.officers?.eyes || []; this.law.tick(dt, this.p, eyes.length ? [...this.police.officers, ...eyes] : this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); this.traffic.sirens = this.police.units.filter((u) => u.lights).map((u) => u.sim); // other drivers pull over
+    this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.mode(); const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb, half: v ? v.spec.L / 2 : 0, down: p.state === 'fallen' }; const eyes = this.officers?.eyes || []; this.law.tick(dt, this.p, eyes.length ? [...this.police.officers, ...eyes] : this.police.officers, this.traffic.t, this.traffic); this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); this.traffic.sirens = [...this.police.units.filter((u) => u.lights).map((u) => u.sim), ...this.traffic.ghosts.filter((q) => q.lights)]; // other drivers pull over
   }
   /** Every drawn frame, playing or not. */
   draw(dt, live) {
-    const { law, police } = this, p = this.p || this.game.you, night = this.night(); this.view3d.update(dt, police, this.traffic, p, { night, stars: law.stars, seen: law.seen, spikes: police.spikes, ground: this.ground }); this.siren.update(dt, police.units, p, this.view(), live);
+    const { law, police } = this, p = this.p || this.game.you, night = this.night(); this.view3d.update(dt, police, this.traffic, p, { night, stars: law.stars, seen: law.seen, spikes: police.spikes, ground: this.ground }); this.siren.update(dt, [...police.units, ...this.traffic.ghosts.filter((q) => q.lights).map((q) => ({ lights: true, sim: q }))], p, this.view(), live);
     const key = `${law.stars}${law.seen}`; if (key !== this.stars) { this.stars = key; const e = $('#stars'); e.hidden = !law.stars; e.classList.toggle('lost', !law.seen); e.setAttribute('aria-label', `${law.stars} of 5 stars, ${law.seen ? 'police can see you' : 'police are searching'}`); [...e.children].forEach((s, i) => s.classList.toggle('on', i < law.stars)); }
   }
   /** Search area and patrol cars on a map. at(x, z) gives canvas pixels, s is pixels per metre. */
   map(g, at, s) {
     const { law, police } = this; if (law.area && law.last) { const [x, y] = at(law.last.x, law.last.z); g.beginPath(); g.arc(x, y, law.area * s, 0, 7); g.fillStyle = 'rgba(32,86,255,.2)'; g.strokeStyle = 'rgba(18,57,92,.9)'; g.lineWidth = 3; g.fill(); g.stroke(); }
-    const flash = Math.floor(this.clock * 4) % 2; const dot = (x, z, c) => { const [a, b] = at(x, z); g.beginPath(); g.arc(a, b, 11, 0, 7); g.fillStyle = c; g.strokeStyle = '#fff'; g.lineWidth = 3; g.fill(); g.stroke(); }; for (const u of police.units) dot(u.sim.x, u.sim.z, u.lights && flash ? '#d92117' : '#1f4fd8'); if (law.on) for (const c of this.traffic.list) if (c.police) dot(c.x, c.z, '#12395c');
+    const flash = Math.floor(this.clock * 4) % 2; const dot = (x, z, c) => { const [a, b] = at(x, z); g.beginPath(); g.arc(a, b, 11, 0, 7); g.fillStyle = c; g.strokeStyle = '#fff'; g.lineWidth = 3; g.fill(); g.stroke(); }; for (const u of police.units) dot(u.sim.x, u.sim.z, u.lights && flash ? '#d92117' : '#1f4fd8'); for (const c of this.traffic.ghosts) if (c.police && (law.on || c.lights)) dot(c.x, c.z, c.lights && flash ? '#d92117' : '#1f4fd8'); if (law.on) for (const c of this.traffic.list) if (c.police) dot(c.x, c.z, '#12395c');
   }
 }

@@ -45,7 +45,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 - There are 23 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
 - Rare cars are only found among the parked ones, mostly in big, busy lots. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
-- Garage figures are measured from the driving model. Each mode and each campaign has its own progress, saved in your browser. **Saved game** under Settings exports it to a file and imports it again.
+- Garage figures are measured from the driving model. Each mode and each campaign has its own progress, saved in your browser. **Saved game** under Settings exports it to a file and imports it again. **Save online** in the same place keeps a backup and gives you a code that opens it on another computer. There is no account; anyone with the code can open that save, so keep it to yourself.
 
 ## Bikes and scooters
 
@@ -91,7 +91,7 @@ In the menu, open **Friends** and choose **Host a game** and send the invite lin
 
 - There is no game server. Browsers connect directly to the host's browser, so the game ends when the host leaves. Players' browsers can see each other's IP address, as with any direct connection.
 - The free PeerJS service introduces the players, and may relay the connection if a network blocks direct ones. It is only contacted when you host or join.
-- AI traffic is off during shared games. The host sets the time and weather.
+- Everybody sees the same traffic and the same police. One of the players close together runs the cars, and another takes over if they leave. The host sets the time and weather.
 
 ## What is real and what is estimated
 
@@ -158,6 +158,8 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `src/parks.js`, `scripts/build-parks.mjs`, `scripts/miners-corner.mjs`, `scripts/build-canopy.mjs` parks and real woods
 - `src/save.js`, `src/settings.js`, `src/pad.js` progress, settings, gamepad
 - `src/net.js`, `src/friends.js` playing with friends
+- `src/shared-road.js` traffic and police that all players see
+- `src/cloud.js`, `firestore.rules` online saves and the shared town clock, and who may read and write them
 - `src/together.js`, `src/work/shared.js` friends at one counter, shared deliveries, friends inside buildings
 - `src/townmap.js` the campaign's pins, lists and place pages on the map
 - `src/maps.js`, `src/main.js` maps, HUD, menu and game loop
