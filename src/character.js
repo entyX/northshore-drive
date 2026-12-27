@@ -23,8 +23,8 @@ function tube(rings, seg = 12) {
 export class Character {
   constructor(look = {}) { this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }); this.phase = 0; this.t = 0; this.run = 0; this.move = 0; this.airT = 0; this.crouch = 0; this.sit = 0; this.P = new Float32Array(N); this.q = new Float32Array(52); this.dress(look); }
   part(parent, x, y, z, ...geos) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); for (const q of geos) { const m = new THREE.Mesh(q, this.mat); m.castShadow = true; g.add(m); } return g; }
-  dress({ outfit = 0, skin = 1, hair = 0 }) {
-    this.root.traverse((o) => o.geometry?.dispose()); this.root.clear(); const o = OUTFITS[outfit] || OUTFITS[0], s = SKINS[skin] || SKINS[1], h = HAIR[skin % 3], T = o.top, L = o.legs, sleeve = o.tee ? s : T, dark = new THREE.Color(T).multiplyScalar(0.78).getStyle();
+  dress({ outfit = 0, skin = 1, hair = 0, wear = null, tint = null }) {
+    this.root.traverse((o) => o.geometry?.dispose()); this.root.clear(); const o = wear || OUTFITS[outfit] || OUTFITS[0], s = SKINS[skin] || SKINS[1], h = tint || HAIR[skin % 3], T = o.top, L = o.legs, sleeve = o.tee ? s : T, dark = new THREE.Color(T).multiplyScalar(0.78).getStyle();
     this.hips = this.part(this.root, 0, HIP, 0, tube([[-0.1, 0.125, 0.1, 0, 0, L], [-0.03, 0.168, 0.118, 0, -0.008, L], [0.06, 0.155, 0.108, 0, 0, L], [0.1, 0.148, 0.102, 0, 0, L]], 16));
     const hem = o.long ? -0.1 : -0.015, C = (y) => (o.check && Math.round(y * 25) % 2 ? o.trim : T);
     this.chest = this.part(this.hips, 0, 0.07, 0, tube([[hem, 0.166, 0.122, 0, 0, dark], [hem + 0.035, 0.17, 0.124, 0, 0, dark], [hem + 0.04, 0.166, 0.12, 0, 0, C(0)], [0.12, 0.15, 0.108, 0, 0.002, C(0.12)], [0.2, 0.16, 0.114, 0, 0.004, C(0.2)], [0.29, 0.178, 0.122, 0, 0.004, C(0.29)], [0.36, 0.19, 0.114, 0, -0.004, C(0.36)], [0.405, 0.186, 0.1, 0, -0.01, C(0.4)], [0.435, 0.15, 0.086, 0, -0.013, C(0.42)], [0.462, 0.092, 0.072, 0, -0.014, T], [0.475, 0.06, 0.06, 0, -0.012, o.trim]], 18));
@@ -39,7 +39,8 @@ export class Character {
   /** a: { speed, air, landed, sit 0..1, reach 0..1, grade, act: { name, t, side } a clip from rig.js laid over walking } */
   pose(dt, a) {
     this.t += dt; const k = (r) => 1 - Math.exp(-dt * r), sp = a.speed; this.move += (clamp(sp / 1.4, 0, 1) - this.move) * k(12); this.run += (clamp((sp - 2.4) / 2.6, 0, 1) - this.run) * k(9); this.airT += ((a.air ? 1 : 0) - this.airT) * k(14); this.crouch = Math.max(this.crouch - dt * 3.2, a.landed ? clamp(a.landed / 9, 0, 0.6) : 0); this.sit += ((a.sit || 0) - this.sit) * k(16);
-    this.phase = (this.phase + (sp * dt) / mix(1.45, 2.75, this.run)) % 1; const br = Math.sin(this.t * 1.7), P = gait(this.P, { phase: this.phase, M: this.move, R: this.run, A: this.airT, S: this.sit, crouch: this.crouch, grade: a.grade, reach: a.reach, br, t: this.t });
+    this.phase = (this.phase + (sp * dt) / mix(1.45, 2.75, this.run)) % 1; const br = Math.sin(this.t * 1.7), P = gait(this.P, { phase: this.phase, M: this.move, R: this.run, A: this.airT, S: this.sit, crouch: this.crouch, grade: a.grade, reach: a.reach, br, t: this.t, low: a.low });
+    if (a.stance) overlay(P, a.stance.name, a.stance.t, a.stance.side || -1, this.move);
     if (a.act) overlay(P, a.act.name, a.act.t, a.act.side, this.move); this.chest.scale.set(1, 1, 1 + br * 0.012 * (1 - this.move)); this.set(turns(P, this.q), P);
   }
   /** The joints in the order of rig.js. */

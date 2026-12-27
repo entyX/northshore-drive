@@ -7,7 +7,7 @@ import { terrain } from '../src/data.js';
 import { w, game } from './city.mjs';
 const J = await loadJolt(), { ground } = game(), R = new Rigid(J, ground);
 
-test('clips start and end where walking can take over, and stay finite', () => { for (const [n, c] of Object.entries(CLIPS)) for (let t = 0; t <= c.len; t += 0.02) { const P = clip(n, t); assert.equal(P.length, N); assert.ok(P.every(Number.isFinite), n); if (!/rise|drop/.test(n) && t === 0) assert.ok(P.every((v, i) => Math.abs(v - REST[i]) < 0.06), n); } const a = clip('hook', 0.2), b = mirror(mirror(a.slice())); assert.deepEqual(a, b); });
+test('clips start and end where walking can take over, and stay finite', () => { for (const [n, c] of Object.entries(CLIPS)) for (let t = 0; t <= c.len; t += 0.02) { const P = clip(n, t); assert.equal(P.length, N); assert.ok(P.every(Number.isFinite), n); if (!c.held && !/rise|drop|cheer|wave|eat/.test(n) && t === 0) assert.ok(P.every((v, i) => Math.abs(v - REST[i]) < 0.06), n); } const a = clip('hook', 0.2), b = mirror(mirror(a.slice())); assert.deepEqual(a, b); });
 test('a punch reaches well out from the body', () => { const reach = (n, bone) => { const c = CLIPS[n], P = clip(n, c.hit), W = spread(turns(P), P, { x: 0, y: 0, z: 0, h: 0 }); return W.p[bone * 3 + 2]; }; assert.ok(reach('haymaker', 6) > 0.5, `elbow ${reach('haymaker', 6)}`); assert.ok(reach('kick', 12) > 0.8, `foot ${reach('kick', 12)}`); });
 test('ragdolls hold together, settle, and stand up again', () => {
   for (const [x, z, v] of [[-894, 42, [3, 2, 1]], [-1000, 10, [-6, 3, 4]], [1238, 1817, [0, 1, -9]], [1225, 1828, [14, 4, 0]]]) {

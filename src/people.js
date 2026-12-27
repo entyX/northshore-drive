@@ -37,7 +37,7 @@ export class People {
     if (!this.todo) return; const w = this.w; for (let n = this.pool.length ? 60 : 1e9; n > 0 && this.todo.length; n--) { const i = this.todo.pop(), p = w.edges[i][9], m = Math.floor(p.length / 4) * 2, d = Math.hypot(p[m] / 10 - x, p[m + 1] / 10 - z); if (d > RANGE + 30) continue; let l = 0; for (let k = 2; k < p.length; k += 2) l += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]) / 1000; const v = l * this.net.density(i, this.time) * (w.edges[i][2] === 14 ? 0.15 : 1); this.sum += v; this.next.push([v, i]); }
     if (!this.todo.length) { this.todo = null; this.pool = this.next; this.total = this.sum; this.wanted = Math.min(this.max, Math.round(this.sum * this.scale)); }
   }
-  add(o) { const r = this.random, p = { id: ++this.id, x: 0, y: 0, z: 0, h: 0, v: 0, vx: 0, vz: 0, kind: 'walk', I: null, d: 1, s: 0, side: 0, shift: 0, dodge: 0, road: false, to: null, cross: null, wait: 0, flee: 0, fx: 0, fz: 0, hop: 0, fall: null, clip: null, mad: 0, sore: 0, vy: 0, watch: 0, scare: 0, rest: 0, stuck: 0, phase: r(), look: 0, act: 0, move: 0, run: 0, tag: Math.floor(r() * 1e6), ...o }; this.list.push(p); return p; }
+  add(o) { const r = this.random, p = { id: ++this.id, x: 0, y: 0, z: 0, h: 0, v: 0, vx: 0, vz: 0, kind: 'walk', I: null, d: 1, s: 0, side: 0, shift: 0, dodge: 0, road: false, to: null, cross: null, wait: 0, flee: 0, fx: 0, fz: 0, hop: 0, fall: null, clip: null, mad: 0, sore: 0, vy: 0, watch: 0, scare: 0, rest: 0, stuck: 0, phase: r(), look: 0, act: 0, move: 0, run: 0, tag: Math.floor(r() * 1e6), mind: null, stance: null, boned: false, ...o }; this.list.push(p); return p; }
   /** Out of the viewer's sight, or too far away to notice. */
   unseen(x, z, eye) { const dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return d > 125 || d > 18 && (dx * Math.sin(eye.h) + dz * Math.cos(eye.h)) / d < 0.35; }
   spawn(eye, first) {
@@ -93,12 +93,12 @@ export class People {
   /** Joints of someone standing, walking or being hit, in the world: for drawing and for the start of a fall. */
   joints(p) {
     if (p.kind === 'bike') { const S = BIKES[p.ride], P = ridePose((this.P ||= new Float32Array(N)), S, { turn: p.phase * 6.2832, effort: 0.5, t: this.clock + p.id }); return joints(turns(P, (this.Q ||= new Float32Array(52))), P, { x: p.x, y: p.y - 0.03, z: p.z, h: p.h }, p.at ||= { p: new Float32Array(39), q: new Float32Array(52) }); }
-    const P = gait((this.P ||= new Float32Array(N)), { phase: p.phase, M: p.kind === 'bike' ? 0 : p.move, R: p.run, A: Math.min(1, p.hop * 8), S: p.kind === 'sit' ? 1 : 0, low: 0.55, t: this.clock + p.id, br: Math.sin(this.clock * 1.7 + p.id) }); if (p.clip) overlay(P, p.clip.name, p.clip.t, p.clip.side, p.move);
+    const P = gait((this.P ||= new Float32Array(N)), { phase: p.phase, M: p.kind === 'bike' ? 0 : p.move, R: p.run, A: Math.min(1, p.hop * 8), S: p.kind === 'sit' ? 1 : 0, low: 0.55, t: this.clock + p.id, br: Math.sin(this.clock * 1.7 + p.id) }); if (p.stance) overlay(P, p.stance.name, p.stance.t, p.stance.side || -1, p.move); if (p.clip) overlay(P, p.clip.name, p.clip.t, p.clip.side, p.move);
     return joints(turns(P, (this.Q ||= new Float32Array(52))), P, { x: p.x, y: p.y - 0.05 + p.hop, z: p.z, h: p.h }, p.at ||= { p: new Float32Array(39), q: new Float32Array(52) });
   }
   /** Takes a blow from `by`: { v, hit, side, down }. Returns true when they go down. */
   strike(p, b, by) {
-    const v = b.v; this.fright(p, by); if (!this.falls) { this.shove(p, v[0] / 3, v[2] / 3, by); return false; } this.leave(p); p.sore += 1; p.scare = 9; p.with = null;
+    const v = b.v; this.fright(p, by); if (!this.falls) { this.shove(p, v[0] / 3, v[2] / 3, by); return false; } this.leave(p); p.sore += 1; p.scare = 9; p.with = null; p.struck?.(by, b);
     if (this.random() < b.down || p.sore > 1.5 || p.kind === 'bike') return this.knock(p, v, [b.hit], by);
     p.clip = { name: 'flinch', t: 0, side: b.side }; p.fx = v[0] * 0.7; p.fz = v[2] * 0.7; p.flee = 0.3; p.watch = 0.9; p.from = { x: by.x, z: by.z }; this.temper(p); return false;
   }
@@ -108,14 +108,14 @@ export class People {
     if (!f) return false; if (p.kind === 'bike') { this.on.spill?.(p, [own[0] * 0.6 + v[0] * 0.8, 0.8 + v[1] * 0.4, own[2] * 0.6 + v[2] * 0.8]); p.kind = 'walk'; p.pace = 1.2 + this.random() * 0.4; p.tip = 0; p.side = 0.3; } this.leave(p); p.fall = f; p.clip = null; p.flee = p.watch = 0; p.cross = p.ask = null; if (by) { p.from = { x: by.x, z: by.z }; this.temper(p); } return true;
   }
   /** Some people do not take it lying down. */
-  temper(p) { if (!p.cop && !p.mad && (p.tag * 7) % 100 < 24) p.mad = 14; }
+  temper(p) { if (!p.cop && !p.mind && !p.mad && (p.tag * 7) % 100 < 24) p.mad = 14; }
   /** A car has caught someone: bumper, bonnet and doors do the rest, as bodies in the physics world. */
   runDown(p, a, f, l, ol, of) {
     const s = Math.sin(a.h), c = Math.cos(a.h), front = of < ol || a.v > 5 && Math.abs(l) < a.W / 2 - 0.1, k = front ? (f >= 0 ? 1 : -1) * of : (l >= 0 ? 1 : -1) * ol, nx = front ? s : c, nz = front ? c : -s; p.x += nx * k; p.z += nz * k; const g = front ? 0.8 : 0.25, v = a.v * g, up = Math.min(3.4, a.v * (front ? 0.2 : 0.05));
     const leg = Math.min(110, a.v * 9) * (front ? 1 : 0.3), hits = [[8, a.ux * leg * 0.5, 0, a.uz * leg * 0.5], [11, a.ux * leg * 0.5, 0, a.uz * leg * 0.5]]; if (!this.knock(p, [a.ux * v + (front ? 0 : nx * Math.sign(k) * 1.2), up, a.uz * v + (front ? 0 : nz * Math.sign(k) * 1.2)], hits, a, 0.5 + this.random() * 2 + Math.min(2, a.v * 0.07), front && !a.sim?.bike && p.kind !== 'bike' && a.L > 2.5)) return false; this.fright(p, a); p.mad = 0; this.on.runDown?.(p, a, front); return true;
   }
   /** Everyone near a fight or a crash: some freeze with their arms up, then all hurry away. */
-  fright(p, by, r = 12) { for (const q of this.list) { if (q === p || q.fall || q.cop || q.mad > 0 || q.kind === 'bike' || Math.hypot(q.x - by.x, q.z - by.z) > r || Math.abs(q.y - by.y) > 3) continue; if (q.with === p) q.with = null; if (q.kind !== 'walk') this.leave(q); q.from = { x: by.x, z: by.z }; q.scare = 7; if (this.falls && !q.clip && Math.hypot(q.x - by.x, q.z - by.z) < 5 && this.random() < 0.4) { q.clip = { name: 'cower', t: 0, side: 1 }; q.watch = 1.3; } else q.watch = 0.4 + this.random() * 0.8; this.away(q, by); } }
+  fright(p, by, r = 12) { for (const q of this.list) { if (q === p || q.fall || q.cop || q.mind || q.mad > 0 || q.kind === 'bike' || Math.hypot(q.x - by.x, q.z - by.z) > r || Math.abs(q.y - by.y) > 3) continue; if (q.with === p) q.with = null; if (q.kind !== 'walk') this.leave(q); q.from = { x: by.x, z: by.z }; q.scare = 7; if (this.falls && !q.clip && Math.hypot(q.x - by.x, q.z - by.z) < 5 && this.random() < 0.4) { q.clip = { name: 'cower', t: 0, side: 1 }; q.watch = 1.3; } else q.watch = 0.4 + this.random() * 0.8; this.away(q, by); } }
   /** Someone angry walks up to the player and swings back. Returns true while they are busy with that. */
   fight(p, dt, foot) {
     if (p.mad <= 0) return false; p.mad -= dt; const dx = foot ? foot.x - p.x : 0, dz = foot ? foot.z - p.z : 0, d = Math.hypot(dx, dz); if (!foot || d > 16 || foot.down || p.mad <= 0) { p.mad = 0; this.leave(p); if (p.kind === 'walk') { p.kind = 'stand'; this.leave(p); } return false; }
@@ -144,12 +144,14 @@ export class People {
   step(p, dt, eye, foot) {
     if (p.fall) { p.x = p.fall.x; p.y = p.fall.y; p.z = p.fall.z; return; } p.sore = Math.max(0, p.sore - dt * 0.12);
     if (p.clip) { const c = p.clip, was = c.t, k = CLIPS[c.name]; c.t += dt; if (c.foe && was < k.hit && c.t >= k.hit && foot) { const dx = foot.x - p.x, dz = foot.z - p.z, d = Math.hypot(dx, dz); if (d < 1.5 && Math.abs(wrap(Math.atan2(dx, dz) - p.h)) < 0.9) this.on.hitPlayer?.(p, dx / (d || 1), dz / (d || 1), c); } if (c.t >= k.len) p.clip = null; }
+    if (p.stance) { const s = p.stance, k = CLIPS[s.name]; s.t = k.held ? Math.min(0.5, s.t + dt) : s.t + dt > k.len - 0.17 ? 0.08 : s.t + dt; }
     p.phase = (p.phase + (p.v * dt) / (p.kind === 'bike' ? 2.4 : p.v > 2.3 ? 2.75 : 1.45)) % 1; const near = Math.abs(p.x - eye.x) < 60 && Math.abs(p.z - eye.z) < 60; const ran = this.notice(p); if (ran && (p.kind === 'sit' || p.kind === 'stand')) this.leave(p);
     if (p.hop > 0 || p.vy > 0) { p.hop += p.vy * dt; p.vy -= 9.81 * dt; if (p.hop <= 0) { p.hop = 0; p.vy = 0; } }
     if (p.flee > 0) { p.flee -= dt; const x = p.x + p.fx * dt, z = p.z + p.fz * dt; if (!this.ground.hit(x, z, 0.2, p.y)) { p.x = x; p.z = z; } p.v = Math.hypot(p.fx, p.fz); if (p.from) this.turn(p, Math.atan2(p.fx, p.fz), dt * 9); this.stand(p, dt); return; }
     if (p.watch > 0) { p.watch -= dt; p.v = Math.max(0, p.v - 9 * dt); if (p.from) { this.turn(p, Math.atan2(p.from.x - p.x, p.from.z - p.z), dt * 6); } this.stand(p, dt); return; }
     if (p.cop && this.cop) { this.cop(p, dt, foot); return; }
     if (p.mad > 0 && this.fight(p, dt, foot)) return;
+    if (p.mind) { p.mind(p, dt, foot); return; } // someone with a head of their own: a footballer, Andy
     if (p.lane) return this.street(p, dt, foot); if (p.kind === 'sit' || p.kind === 'stand') { p.v = 0; if ((p.rest -= dt) < 0) this.leave(p); else if (foot && p.kind === 'stand' && Math.hypot(foot.x - p.x, foot.z - p.z) < 0.6) this.aside(p, foot); this.gaze(p, foot, dt); this.stand(p, dt); return; }
     const bike = p.kind === 'bike'; if (p.scare > 0) p.scare -= dt; let want = p.scare > 0 && !bike ? Math.max(p.pace, 3.3) : p.pace, r = this.ahead(p); if (p.cross && (!r || r[0] !== p.cross) && this.over(p)) p.cross = null;
     if (r && r[0] !== p.cross) { const [c, m] = r, stop = bike ? 1.1 : 0.5; if (m < stop + (bike ? 7 : 1.2)) { const need = (c.len + Math.max(0, m)) / (bike ? 3.5 : Math.max(1.3, p.pace) * 1.1); if (this.safe(c, need, p.road || p.wait > 6)) { p.cross = c; p.wait = 0; } else { p.ask = c; want = m < stop ? 0 : Math.min(want, 0.35 + (m - stop) * (bike ? 0.7 : 1.4)); if (m < stop + 0.4) { p.wait += dt; if (p.wait > WAITS && !bike) { this.about(p); p.wait = 0; } } } } }
@@ -183,7 +185,7 @@ export class People {
   /** Someone is pushed by the player: they stumble back, look round, and hurry off the other way. People close by do the same. */
   shove(p, dx, dz, by) {
     const from = { x: by.x, z: by.z }; this.leave(p); p.fx = dx * 2.9; p.fz = dz * 2.9; p.flee = 0.34; p.watch = 0.7; p.scare = 9; p.from = from; p.vy = 1.1; p.hop = 0.001; this.away(p, by); p.with = null;
-    for (const q of this.list) { if (q === p || q.cop || q.kind === 'bike' || Math.hypot(q.x - by.x, q.z - by.z) > 8 || Math.abs(q.y - by.y) > 3) continue; if (q.with === p) q.with = null; if (q.kind !== 'walk') this.leave(q); q.watch = 0.9 + this.random() * 0.8; q.scare = 5; q.from = from; this.away(q, by); }
+    for (const q of this.list) { if (q === p || q.cop || q.mind || q.kind === 'bike' || Math.hypot(q.x - by.x, q.z - by.z) > 8 || Math.abs(q.y - by.y) > 3) continue; if (q.with === p) q.with = null; if (q.kind !== 'walk') this.leave(q); q.watch = 0.9 + this.random() * 0.8; q.scare = 5; q.from = from; this.away(q, by); }
   }
   /** Turn round if their way leads past `by`. */
   away(p, by) { if (!p.I || p.cross) return; const q = this.net.at(p.I, p.d, p.s, 0, this.q); if ((by.x - p.x) * Math.sin(q[2]) + (by.z - p.z) * Math.cos(q[2]) > 0) this.about(p); }
@@ -195,8 +197,8 @@ export class People {
    */
   update(dt, { eye, foot = null, cars = [], t = 0, first = false }) {
     this.dt = dt; this.clock += dt; this.t = t; this.tick = (this.tick || 0) + 1; const L = this.list; if (first || this.last && Math.hypot(eye.x - this.last[0], eye.z - this.last[1]) > 70) { this.clear(); this.fill = 1.2; } this.last = [eye.x, eye.z];
-    this.survey(eye.x, eye.z); this.fill -= dt; if (L.length < this.wanted) for (let k = this.fill > 0 ? TOPS : 2; k > 0 && L.length < this.wanted; k--) this.spawn(eye, this.fill > 0);
-    this.cars.length = 0; for (const c of cars) if (Math.abs(c.sim.x - eye.x) < 330 && Math.abs(c.sim.z - eye.z) < 330) this.cars.push(this.car(c.sim, c.spec, c.own)); let far = L.length - this.wanted;
+    this.survey(eye.x, eye.z); this.fill -= dt; let own = 0; for (const p of L) if (p.mind) own++; if (L.length - own < this.wanted) for (let k = this.fill > 0 ? TOPS : 2; k > 0 && L.length - own < this.wanted; k--) this.spawn(eye, this.fill > 0);
+    this.cars.length = 0; for (const c of cars) if (Math.abs(c.sim.x - eye.x) < 330 && Math.abs(c.sim.z - eye.z) < 330) this.cars.push(this.car(c.sim, c.spec, c.own)); let far = L.length - own - this.wanted;
     for (let i = L.length - 1; i >= 0; i--) { const p = L[i], d = Math.hypot(p.x - eye.x, p.z - eye.z); if (p.gone || d > GONE || !p.cop && !p.lane && !p.post && far > this.wanted * 0.15 && d > 60 && this.unseen(p.x, p.z, eye)) { if (p.seat) p.seat.used = false; this.falls?.drop(p.fall); p.gone = true; L.splice(i, 1); far--; } }
     this.staff(eye); if ((this.tick % 9 === 0 || first || this.fill > 0) && this.max) { const near = Math.max(0, 1 - Math.hypot(eye.x - SHOP[0], eye.z - SHOP[1]) / 900), want = Math.round((4 + 8 * near) * (WHEELS[this.time] ?? 1) * Math.min(1, this.max / CROWD.high)); let n = 0; for (const p of L) if (p.lane) n++; if (n < want) this.joinStreet(eye, this.fill > 0 || first); } for (const p of L) { p.ask = null; this.step(p, dt, eye, foot); if (p.fall) continue; if (foot && !foot.down && p.kind !== 'sit') this.aside(p, foot); for (let k = 0; k < 2 && !p.fall; k++) { let moved = false; for (const a of this.cars) if (this.part(p, a, dt)) moved = true; if (!moved) break; } }
     for (const a of this.cars) if (a.sim?.crowd) { const k = Math.exp(-dt * 5.5 * a.sim.crowd); if (a.v > 2.2) { a.sim.vf *= k; a.sim.vl *= k; } a.sim.crowd = 0; } // the car is slowed, not struck

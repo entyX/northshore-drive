@@ -1,5 +1,5 @@
 /** One gamepad, read once per frame for every screen. A button that closed a screen does nothing else until it is let go. */
-export const X = 2, A = 0, B = 1, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, BACK = 8, START = 9, STICK = 10;
+export const X = 2, A = 0, B = 1, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, BACK = 8, START = 9, STICK = 10, UP = 12, DOWN = 13;
 export class Pad {
   constructor(get = () => navigator.getGamepads?.() || []) { this.get = get; this.on = false; this.used = false; this.axes = [0, 0, 0, 0]; this.b = []; this.was = []; this.stale = new Set(); }
   poll() {

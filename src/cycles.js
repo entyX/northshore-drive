@@ -66,6 +66,8 @@ export class Cycles {
   scatter(s, hit) { const q = this.make(s.kind, s.paint, s, s), r = () => Math.random() - 0.5; q.sim.roll = s.tilt || 0; this.spill(q, [hit.v[0] * 0.8 + r(), 1.2 + Math.random() * 1.6, hit.v[2] * 0.8 + r()]); return q; }
   /** A hoop or dock torn out of the ground. */
   uproot(o, hit) { const I = this.impact, R = I?.R; if (!R || !I.bits || !this.scene) return; const src = o.kind === 'hoop' ? this.loops : this.posts, m = new THREE.Mesh(src.geometry, src.material), root = new THREE.Group(); m.position.y = -0.42; root.add(m); const r = () => Math.random() - 0.5, f = 0.5, t = R.add({ shape: R.box(o.kind === 'hoop' ? 0.03 : 0.1, 0.42, o.kind === 'hoop' ? 0.36 : 0.08), x: o.x, y: o.y + 0.45, z: o.z, q: [0, Math.sin(o.turn / 2), 0, Math.cos(o.turn / 2)], mass: o.mass, layer: LAYER.bits, friction: 0.6, spin: 0.4, v: [hit.v[0] * f, 1.5, hit.v[2] * f], w: [r() * 6, r() * 4, r() * 6], tag: { kind: 'bit', light: true } }); if (t) I.bits.loose(root, t, { life: 70 }); }
+  /** Back to its place in the shop or rack. */
+  back(q) { const o = q.slot?.item; this.remove(q); if (o) { o.broken = o.taken = false; this.F.fallen.delete(`cycle${o.id}`); this.at = null; } }
   remove(q) { this.still(q); if (q.model) { this.scene.remove(q.model.root); q.model.dispose(); } this.rides = this.rides.filter((r) => r !== q); }
   /** Back to how it was in the morning. */
   reset() { for (const q of [...this.rides]) this.remove(q); this.at = null; }

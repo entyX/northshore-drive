@@ -1,6 +1,7 @@
 /** What E does: get in, try a parked car, and hand a car over at a garage bay. */
 import { Lock, Alarms } from './theft.js';
 import { title } from './cars.js';
+import { priceOf } from './andy.js';
 const HOLD = 0.6;
 /** In the campaign only cars you have bought can be used. */
 const mine = (v, slot) => !!v && !v.locked && !v.stolen && slot.owned.includes(v.spec.id);
@@ -13,7 +14,7 @@ export class Interact {
   up() { this.held = false; this.hold = 0; }
   cancel() { this.up(); if (this.lock.on) this.lock.end('left'); }
   prompt() {
-    const t = this.target; if (!t || this.lock.on || !this.player.walking) return null; if (t.bike) return { key: 'E', text: `Ride the ${this.player.cycles.title(t.bike)}` }; const v = t.v, name = v ? v.name : title(this.fleet.specAt(t.s)); if (v && !v.locked) return { key: 'E', text: `Get in the ${name}` };
+    const t = this.target; if (!t || this.lock.on || !this.player.walking) return null; if (t.bike) { const s = t.bike.slot || t.bike.ride?.slot, name = this.player.cycles.title(t.bike); return s?.shop && !s.paid ? { key: 'E', text: `Try the ${name}`, sub: `Not paid for: $${priceOf(t.bike.kind).toLocaleString('en-US')}` } : { key: 'E', text: `Ride the ${name}` }; } const v = t.v, name = v ? v.name : title(this.fleet.specAt(t.s)); if (v && !v.locked) return { key: 'E', text: `Get in the ${name}` };
     return v?.alarm > 0 ? { key: 'E', text: `${name}`, sub: 'Wait for the alarm to stop' } : { key: 'E', text: `Hold to try the ${name}`, sub: 'Parked and empty', hold: this.hold / HOLD };
   }
   begin(t) { const v = t.v || this.fleet.wake(t.s), P = this.player; this.up(); this.lock.start(v, (result) => { if (result === 'open') { v.locked = false; v.stolen = true; this.events.emit('theft', { car: v, tier: v.tier, x: v.sim.x, z: v.sim.z, mode: this.save.mode }); P.enter(v); } else if (result === 'failed') { this.alarms.ring(v); this.toast('That set off the alarm'); this.events.emit('alarm', { car: v, tier: v.tier, x: v.sim.x, z: v.sim.z, mode: this.save.mode }); } }); }

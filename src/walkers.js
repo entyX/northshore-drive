@@ -84,11 +84,11 @@ void bone_(inout vec3 p,inout vec3 n){float b=aP.x,k=aP.w; if(aP.z>.5&&!has_(aP.
   int i=b<2.5?int(b+.5):b<3.5?(k>0.?3:5):b<4.5?(k>0.?4:6):b<5.5?(k>0.?7:10):b<6.5?(k>0.?8:11):(k>0.?9:12);p*=iA.xyz;
   vec4 a=texelFetch(uBones,ivec2(i*3,gl_InstanceID),0),c=texelFetch(uBones,ivec2(i*3+1,gl_InstanceID),0),d=texelFetch(uBones,ivec2(i*3+2,gl_InstanceID),0);
   p=vec3(dot(a.xyz,p)+a.w,dot(c.xyz,p)+c.w,dot(d.xyz,p)+d.w);n=vec3(dot(a.xyz,n),dot(c.xyz,n),dot(d.xyz,n));}`;
-function skin(m, colour, bones = null) {
+export function skin(m, colour, bones = null) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = U.uTime; s.uniforms.uLook = U.uLook; if (bones) s.uniforms.uBones = { value: bones }; let v = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}${bones ? BONED : ''}`).replace('void main() {', `void main() {\nvec3 pP_=position,pN_=normal;${bones ? 'bone_' : 'pose_'}(pP_,pN_);vK=tone_();`); if (!/attribute vec3 normal/.test(v) && !colour) v = v.replace('normal;pose_', 'normal;pose_');
-    s.vertexShader = v.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=pN_;').replace('#include <begin_vertex>', 'vec3 transformed=pP_;');
-    if (colour) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vK;${LOOKS}`).replace('#include <color_fragment>', 'diffuseColor.rgb=look_(vK,vec3(.75,.74,.71),vec3(.02,.1,.17));').replace('#include <emissivemap_fragment>', 'if(uLook>1.5)totalEmissiveRadiance+=vec3(.015,.075,.12);');
+    s.uniforms.uTime = U.uTime; s.uniforms.uLook = U.uLook; s.uniforms.uFlood = U.uFlood; if (bones) s.uniforms.uBones = { value: bones }; let v = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uFlood; varying float vFl;\n${HEAD}${bones ? BONED : ''}`).replace('void main() {', `void main() {\nvec3 pP_=position,pN_=normal;${bones ? 'bone_' : 'pose_'}(pP_,pN_);vK=tone_();`); if (!/attribute vec3 normal/.test(v) && !colour) v = v.replace('normal;pose_', 'normal;pose_');
+    s.vertexShader = v.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=pN_;').replace('#include <begin_vertex>', 'vec3 transformed=pP_; vFl=uFlood*smoothstep(92.,60.,distance((instanceMatrix*vec4(transformed,1.)).xz,vec2(-1476.5,-318.3)));');
+    if (colour) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vK; varying float vFl;${LOOKS}`).replace('#include <color_fragment>', 'diffuseColor.rgb=look_(vK,vec3(.75,.74,.71),vec3(.02,.1,.17));').replace('#include <emissivemap_fragment>', 'if(uLook>1.5)totalEmissiveRadiance+=vec3(.015,.075,.12);else totalEmissiveRadiance+=diffuseColor.rgb*vFl*.6;');
   }; m.customProgramCacheKey = () => (colour ? 'person' : 'personShadow') + (bones ? 'Boned' : ''); return m;
 }
 /** Vertex-coloured props: benches, tables, racks. */
@@ -107,7 +107,7 @@ export function wardrobe(tag, { bike, jog, rain, cold, seated, stand }) {
 
 /** Draws the people that need their own joints, in the same clothes as the crowd. */
 class Puppets {
-  constructor(scene, max = 28) {
+  constructor(scene, max = 64) {
     this.data = new Float32Array(39 * 4 * max); const t = (this.tex = new THREE.DataTexture(this.data, 39, max, THREE.RGBAFormat, THREE.FloatType)), g = personShape(0, false), m = (this.mesh = new THREE.InstancedMesh(g, skin(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), true, t), max)); m.customDepthMaterial = skin(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false, t); m.castShadow = true; m.frustumCulled = false; m.count = 0; this.max = max; m.a = ['iA', 'iB', 'iC', 'iD'].map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }); scene.add(m); this.n = 0; this.M = new THREE.Matrix4();
   }
   /** world: joints from rig.js; W: clothes from wardrobe(). */
@@ -127,7 +127,7 @@ export class Crowd {
   draw(people, cam, sky) {
     const c = cam.position, e = cam.matrixWorld.elements, vx = -e[8], vz = -e[10], n = [0, 0, 0]; const near = people.list.length > 40 ? NEAR : NEAR * 1.4;
     for (const p of people.list) {
-      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d > FAR || d > 14 && (dx * vx + dz * vz) / d < 0.1) continue; const W = (p.wear ||= wardrobe(p.tag, { bike: p.kind === 'bike', jog: p.kind !== 'bike' && p.pace > 2.2, seated: p.kind === 'sit', stand: p.kind === 'stand', ...sky })); if ((p.fall || p.clip) && this.puppets.add(p.fall ? p.fall.joints() : people.joints(p), W)) continue; const k = d < near && n[0] < 48 ? 0 : d < MID ? 1 : 2, m = this.kinds[k], i = n[k]; if (i >= m.instanceMatrix.count) continue; n[k]++;
+      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (p.own || d > FAR || d > 14 && (dx * vx + dz * vz) / d < 0.1) continue; const W = (p.wear ||= wardrobe(p.tag, { bike: p.kind === 'bike', jog: p.kind !== 'bike' && p.pace > 2.2, seated: p.kind === 'sit', stand: p.kind === 'stand', ...sky })); if (p.fall || p.clip || p.boned && d < 140) { const J = p.fall ? p.fall.joints() : people.joints(p); if (this.puppets.add(J, W)) { if (p.gear) this.onGear?.(p, J, W); continue; } } const k = d < near && n[0] < 48 ? 0 : d < MID ? 1 : 2, m = this.kinds[k], i = n[k]; if (i >= m.instanceMatrix.count) continue; n[k]++;
       const s = Math.sin(p.h), q = Math.cos(p.h), t = W.tall, w = W.wide * t, y = p.y - 0.05 + p.hop + (p.ride === 'scooter' && p.kind === 'bike' ? 0.13 : 0), M = m.instanceMatrix.array, o = i * 16, bike = p.kind === 'bike', tip = p.tip || 0, st = Math.sin(tip), ct = Math.cos(tip); M[o] = q * w * ct; M[o + 1] = -w * st; M[o + 2] = -s * w * ct; M[o + 3] = 0; M[o + 4] = q * t * st; M[o + 5] = t * ct; M[o + 6] = -s * t * st; M[o + 7] = 0; M[o + 8] = s * w; M[o + 9] = 0; M[o + 10] = q * w; M[o + 11] = 0; M[o + 12] = p.x; M[o + 13] = y; M[o + 14] = p.z; M[o + 15] = 1;
       const [A, B, C, D] = m.a, j = i * 4; A.array[j] = p.phase; A.array[j + 1] = bike ? 0 : p.move; A.array[j + 2] = p.run; A.array[j + 3] = p.kind === 'sit' ? 1 : 0; B.array[j] = Math.min(1, p.hop * 8); B.array[j + 1] = bike ? (p.ride === 'scooter' ? 2 : 1) : 0; B.array[j + 2] = p.talk ? 3 : p.flee > 0 || p.watch > 0 ? 0 : W.gesture; B.array[j + 3] = p.look; C.array.set(W.c, j); D.array.set(W.d, j);
       if (bike && this.cycles) { const S = BIKES[p.ride]; p.turned = ((p.turned || 0) + (p.v * people.dt) / S.r) % 6.2832; this.cycles.rider(p.ride, (p.paint ||= paintOf(p.ride, p.tag)), p.x, p.y - 0.03, p.z, p.h, 0, p.tip || 0, p.turned, p.phase * 6.2832, d); }

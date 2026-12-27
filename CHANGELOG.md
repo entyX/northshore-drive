@@ -2,6 +2,13 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.2 – Pop Keeney Stadium and Andy (27 December 2026)
+
+- **Pop Keeney Stadium:** two roofed grandstands, the entrance arch, turf, scoreboard, floodlights and crowd. Walk in, climb the stands, take a seat, or buy food at the snack stand.
+- **Football:** two made-up teams, the Herons and the Loggers, play full games. Watch, or join as quarterback to snap, throw, run and kick.
+- **Andy:** the salesperson at Bicycle Centers of Bothell stands too close and never stops selling. Leave with nothing and he may fight you; take a bike without paying and he chases you on his own.
+- **Shop:** bikes, e-bikes, scooters and a helmet are for sale.
+
 ## 2.1 – Quick Travel and Livelier Streets (27 December 2026)
 
 - **Teleport:** pick a key place on the map, such as Bicycle Centers of Bothell or Miner's Corner, and go there at once.

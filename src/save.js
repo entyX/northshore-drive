@@ -12,7 +12,9 @@ const list = (v) => (Array.isArray(v) ? v : []), known = (m) => typeof m === 'st
 export const LOOK = { outfit: 4, skin: 5, hair: 3 };
 const FAR = 1e5, place = (o) => [o.x, o.y, o.z, o.h].every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 
-export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: { outfit: 0, skin: 1, hair: 0 }, last: null, walked: 0, driven: 0, drift: 0 });
+/** What the salesman at the bike shop remembers: visits, sales, refusals, fights, thefts, and whether he was told to stop texting. */
+export const newAndy = () => ({ met: 0, sold: 0, no: 0, fights: 0, stolen: 0, mute: 0 });
+export const newSlot = () => ({ car: 'wren', owned: [], paint: {}, taken: [], look: { outfit: 0, skin: 1, hair: 0 }, last: null, walked: 0, driven: 0, drift: 0, purse: 3500, andy: newAndy() });
 /** The campaign slot also keeps money, jobs and the home. */
 const slotFor = (mode) => (mode === 'campaign' ? { ...newSlot(), career: newCareer() } : newSlot());
 
@@ -23,6 +25,7 @@ function cleanSlot(s) {
   for (const [k, v] of Object.entries(obj(s.paint) ? s.paint : {}).slice(0, 200)) if (id(k) && hex(v)) o.paint[k] = hex(v);
   for (const k of Object.keys(o.look)) { const v = s.look?.[k]; if (Number.isInteger(v) && v >= 0 && v < LOOK[k]) o.look[k] = v; }
   o.walked = Math.max(0, num(s.walked) || 0); o.driven = Math.max(0, num(s.driven) || 0); o.drift = Math.max(0, Math.round(num(s.drift) || 0));
+  const whole = (v, d, m) => (Number.isFinite(v) && v >= 0 ? Math.min(m, Math.round(v)) : d); o.purse = whole(s.purse, o.purse, 1e6); for (const k of Object.keys(o.andy)) o.andy[k] = whole(s.andy?.[k], 0, 9999);
   const l = s.last; if (obj(l) && place(l)) { const c = l.car; o.last = { x: l.x, y: l.y, z: l.z, h: l.h, driving: !!l.driving, car: obj(c) && id(c.id) && place(c) ? { id: id(c.id), color: hex(c.color), x: c.x, y: c.y, z: c.z, h: c.h, stolen: !!c.stolen, stall: typeof c.stall === 'string' && /^-?\d+,-?\d+$/.test(c.stall) ? c.stall : null } : null }; }
   return o;
 }

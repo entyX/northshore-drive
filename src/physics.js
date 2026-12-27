@@ -26,7 +26,7 @@ export class Ground {
       for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const ax = p[j] / 10, az = p[j + 1] / 10, dx = p[k] / 10 - ax, dz = p[k + 1] / 10 - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(x - qx, z - qz); if (d < bd) { bd = d; bx = qx; bz = qz; } }
       const inn = this.inside(p, x * 10, z * 10); if (!inn && bd >= r) continue; if (y > terrain(this.w, bx, bz) + this.w.buildings[i][1] / 10) continue; const s = (inn ? -1 : 1) / (bd || 1), dep = inn ? r + bd : r - bd; if (!best || dep > best[2]) best = [(x - bx) * s, (z - bz) * s, dep]; }
     const cx = Math.floor(x / 20), cz = Math.floor(z / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of this.solid.get(`${cx + a},${cz + b}`) || []) { const dx = x - s[0], dz = z - s[1], rr = r + s[2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue; if (s.length > 4 ? y > s[4] || y + 1.7 < s[5] : y > terrain(this.w, s[0], s[1]) + Math.min(s[3], 2.6)) continue; const d = Math.sqrt(d2) || 0.01; if (!best || rr - d > best[2]) best = [dx / d, dz / d, rr - d, s.item]; }
-    return best;
+    for (const f of this.extra || []) { const q = f(x, z, r, y); if (q && (!best || q[2] > best[2])) best = q; } return best;
   }
 }
 
