@@ -72,7 +72,7 @@ export class Campaign {
   prompt() {
     const t = this.target, c = this.c; if (c && !t && this.carBed) return this.game.pad.used ? null : { key: 'E', text: 'Sleep in the car', sub: 'You are getting tired' }; if (!t || !c) return null; if (t.kind === 'food') return this.player.driving && this.game.pad.used ? null : { key: 'E', text: this.player.driving ? 'Order at the drive-through' : 'Order food', sub: t.name }; if (!this.player.walking) return null; if (t === 'drop') return { key: 'E', text: `Hand over the ${jobOf(c.run.job).item}`, sub: c.run.stops[c.run.done].name };
     if (t.kind === 'lot') return { key: 'E', text: 'Look at the used cars', sub: `You have ${dollars(c.cash)}` }; if (t.kind === 'home' && !c.home) return { key: 'E', text: `Rent an apartment, ${dollars(HOME.movein)}`, sub: c.cash < HOME.movein ? `You have ${dollars(c.cash)}` : `Then ${dollars(HOME.rent)} rent every week` };
-    if (t.locked) return this.carNear?.() ? null : { key: 'E', text: 'Locked', sub: t.name }; if (t.kind === 'wall' && this.carNear?.()) return null; const d = this.door(t); return { key: 'E', text: t.kind === 'home' ? 'Go home' : d.text, sub: t.kind === 'home' ? 'A bed, a shower and a kitchen of your own' : d.sub };
+    if (t.locked) return this.carNear?.() ? null : { key: 'E', text: this.crime?.c ? 'Look for a way in' : 'Locked', sub: `${t.name}, locked` }; if (t.kind === 'wall' && this.carNear?.()) return null; const d = this.door(t); return { key: 'E', text: t.kind === 'home' ? 'Go home' : d.text, sub: t.kind === 'home' ? 'A bed, a shower and a kitchen of your own' : d.sub };
   }
   /** What is behind a door, worked out once for each. */
   visit(t) { return (t.inside ||= visitOf(this.w, this.ground, [...this.places, ...this.eats, ...this.works], t)); }
@@ -82,7 +82,7 @@ export class Campaign {
   money(n) { return dollars(n); }
   /** Step in from the street. */
   goIn(t) {
-    const v = this.visit(t), d = this.door(t); if (d.shut) return this.toast(`${d.sub}. The door is locked`); const b = this.player.walker, at = t.kind === 'wall' ? b : t, wall = wallNear(this.w, this.ground, at.x, at.z, 25), h = wall && wall.d > 0.05 ? Math.atan2(wall.nx, wall.nz) : b.h + Math.PI; this.target = null; this.inside.enter(v, { x: at.x, z: at.z, y: this.ground.height(at.x, at.z, b.y), h });
+    const v = this.visit(t), d = this.door(t); if (d.shut && this.crime?.c && this.crime.prowl.shut(v, d, { x: t.x, z: t.z })) return; if (d.shut) return this.toast(`${d.sub}. The door is locked`); const b = this.player.walker, at = t.kind === 'wall' ? b : t, wall = wallNear(this.w, this.ground, at.x, at.z, 25), h = wall && wall.d > 0.05 ? Math.atan2(wall.nx, wall.nz) : b.h + Math.PI; this.target = null; this.inside.enter(v, { x: at.x, z: at.z, y: this.ground.height(at.x, at.z, b.y), h });
   }
   /** A job as something to press E for. */
   jobLine(j, place) { const why = closed(this.c, j, this.cars), d = !why && this.hiring.door(j), pay = `${j.kind === 'shift' ? 'about' : 'from'} ${dollars(this.hiring.pay(j))}`; return { text: d ? d.text : j.kind === 'shift' ? `Work a shift: ${j.role}` : j.role, sub: d ? d.sub : why || `${j.kind === 'shift' ? 'Four hours, ' : ''}${pay}`, run: () => this.jobKey(j, place) }; }
@@ -101,7 +101,7 @@ export class Campaign {
   /** Returns true when the key was used here. */
   down() {
     const t = this.target, c = this.c; if (!c) return false; if (!t && this.carBed) { this.bed(CAR_BED); return true; } if (t && t !== 'drop' && this.wanted) { this.toast('Lose the police first'); return true; } if (t?.kind === 'food' && this.player.driving) { this.orderAt = { name: t.name }; this.openOrder(); return true; } if (!t || !this.player.walking) return false; if (t === 'drop') { this.handOver(); return true; } if (t.kind === 'lot') { this.openLot(); return true; }
-    if (t.kind === 'home' && !c.home) { this.moveIn(); return true; } if (t.kind === 'wall' && this.carNear?.()) return false; if (t.locked) this.toast(t.name === 'Garage' ? 'The garage is locked' : 'Homes are locked. Nobody has asked you in'); else this.goIn(t); return true;
+    if (t.kind === 'home' && !c.home) { this.moveIn(); return true; } if (t.kind === 'wall' && this.carNear?.()) return false; if (t.locked && this.crime?.c) this.crime.prowl.home(t); else if (t.locked) this.toast(t.name === 'Garage' ? 'The garage is locked' : 'Homes are locked. Nobody has asked you in'); else this.goIn(t); return true;
   }
   moveIn() { const c = this.c; if (!rent(c, dayOf(this.life.minute))) return this.toast(`You need ${dollars(HOME.movein)} to move in`); this.chime(true); this.toast('Welcome home. Better jobs are open to you now'); this.save.write(); }
 

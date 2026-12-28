@@ -2,6 +2,14 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.19 – Bigger Jobs (27 December 2026)
+
+- **Homes:** walk up to a locked home and look for a way in. Is there a car outside? Are the lights on? Ring the bell, try the handle, or force the back door. Inside, open drawers and fill a bag before the alarm rings or the owners are back. At night they are asleep upstairs, so stop when they listen. Garages have tools and no alarm.
+- **Closed shops:** after hours there is a back door, an alarm that counts down, and a safe.
+- **The till:** rob an open shop with talk and nerve, never a weapon. Press the clerk enough to fill the bag, not so much that they scream, and catch the hand that goes for the alarm button. They always call the police afterwards.
+- **Cars to order:** ask Dell if he needs a car. He names a real one parked somewhere in the area and gives you three days. Bring it to him without police behind you. A car in one piece pays more, and after two he trusts you with dearer ones. He takes other stolen cars too, for less.
+- **What it costs:** burglary and robbery have their own stars, evidence, charges and sentences. A place you hit has new locks for a week.
+
 ## 2.18 – Serving Time (27 December 2026)
 
 - **Jail is a place now:** a sentence in the campaign no longer just skips the time. You live in the North County Detention Center, in orange, with a bunk, a kitchen, a laundry, a phone and people to talk to. In a hurry? Lie down on your bunk and let a night, a week or the whole sentence go by.

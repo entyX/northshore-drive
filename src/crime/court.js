@@ -10,6 +10,7 @@ const C = (name, cls, tag, days, fine) => ({ name, cls, tag, days, fine });
 /** By the names law.js uses. days and fine: a first conviction after a trial, before the judge looks at anything else. */
 export const CHARGES = {
   shoplift: C('Shoplifting', 'gross', 'theft', 3, 150), dash: C('Leaving without paying', 'small', 'theft', 2, 120), pickpocket: C('Theft from a person', 'gross', 'theft', 5, 250), package: C('Package theft', 'gross', 'theft', 4, 200), bike: C('Bicycle theft', 'gross', 'theft', 7, 350), goods: C('Having stolen property', 'small', 'theft', 2, 150),
+  burglary: C('Burglary', 'felony', 'theft', 24, 900), robbery: C('Robbery', 'grave', 'violent', 45, 1800),
   theft: C('Car theft', 'felony', 'theft', 30, 1200), alarm: C('Attempted car theft', 'gross', 'theft', 8, 400), assault: C('Assault', 'gross', 'violent', 10, 500), runDown: C('Hitting a person with a car', 'felony', 'violent', 40, 1500), hitRun: C('Leaving the scene of a crash', 'gross', 'driving', 6, 500), killed: C('Killing a person', 'worst', 'violent', 240, 5000),
   copDown: C('Killing an officer', 'worst', 'violent', 360, 8000), officer: C('Assault on an officer', 'felony', 'violent', 35, 1200), ram: C('Ramming a patrol car', 'grave', 'violent', 60, 2500), flee: C('Fleeing from police', 'felony', 'driving', 20, 900), resist: C('Resisting arrest', 'small', 'order', 3, 200), skip: C('Failure to appear in court', 'gross', 'order', 6, 400), escape: C('Escape from jail', 'felony', 'order', 25, 800),
 };

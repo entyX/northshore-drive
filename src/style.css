@@ -126,3 +126,4 @@ dialog{width:min(430px,94vw);border:0;border-radius:16px;padding:14px;background
 #radio b { font-size: 15px; font-weight: 700; } #radio i { font-size: 12px; opacity: 0.75; }
 #radio[hidden], #spotify[hidden] { display: none; }
 #spotify { position: absolute; right: 20px; bottom: 200px; pointer-events: auto; } #spotify iframe { border: 0; border-radius: 12px; display: block; } #spotify p { margin: 4px 0 0; font-size: 12px; text-align: right; color: #fff; text-shadow: 0 1px 3px #000; }
+.tag.wide b{width:130px;height:13px}
