@@ -4,9 +4,9 @@ import { buildBody, buildWheel, toGeometry } from './bodies.js';
 import { STYLE } from './fleet.js';
 
 export const DRAWN = ['paint', 'trim', 'head', 'tail', 'amber', 'glass'];
-export const styled = (c) => ({ ...STYLE[c.id], ...c });
+export const styled = (c) => ({ ...STYLE[c.like || c.id], ...c });
 /** Two cars with the same key have the same shape. */
-export const keyOf = (c, lod) => { const { color, name, note, source, kind, tq, ratios, finish, damage, ...shape } = styled(c); return lod + JSON.stringify(shape); };
+export const keyOf = (c, lod) => { const { color, name, note, source, kind, tq, ratios, finish, damage, price, rank, scan, type, maker, model, simulated, zero60, ...shape } = styled(c); return lod + JSON.stringify(shape); };
 
 const flat = { head: '#93a0a7', tail: '#8a1013', amber: '#b8651a' }, low = new THREE.Color('#12181c'), high = new THREE.Color('#4a5963'), q = new THREE.Color();
 /** Glass brightens upwards, as if it caught the sky. */

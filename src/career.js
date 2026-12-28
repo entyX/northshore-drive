@@ -2,7 +2,8 @@
  * Rules and numbers of Campaign Mode: jobs, pay, rent, car prices and what to do next. No drawing and no world here, so it runs in Node.
  * The shops are real places on the map; the jobs, wages and prices are made up for the game.
  */
-import { ALL_CARS, tierOf } from './cars.js';
+import { ALL_CARS } from './cars.js';
+import { RANKS } from './catalog.js';
 import { TRADES } from './work/trades.js';
 import { cleanResume, newResume, seat } from './life-sim/resume.js';
 import { cleanRecord, turnedDown } from './crime/court.js';
@@ -36,13 +37,14 @@ export { seat };
 export const jobOf = (id) => ALL_JOBS.find((j) => j.id === id) || null, better = (j) => !!j.need?.home;
 /** Rent is due every `every` days. */
 export const HOME = { id: 'edition', name: 'The Edition', at: [-894, -158], movein: 900, rent: 300, every: 7 };
-export const LOT = { id: 'lot', name: 'Used car lot', at: [-1517, 247] };
+export const LOT = { id: 'lot', name: 'Brooks Biddle Automotive', at: [-1517, 247] };
 const TRUCKS = ['hauler', 'ranger10', 'transit15', 'npr', 'crestline'];
-const PRICES = { versa12: 700, ranger10: 1100, impreza12: 1250, corolla14: 1400, wren: 1500, civic16: 1650, alder: 2700, crv17: 2900, outback18: 3200, transit15: 3400, cascade: 4200, npr: 4500, hauler: 4800, model3: 5200, modely: 6400, models: 12800, modelx: 13900, cybertruck: 14600, wrx18: 7800, rx350: 8600, heron: 9800, camaro16: 10900, m3: 13500, crestline: 14800, marlow: 24000, charger69: 29500, corvette20: 32000, osprey: 58000 };
-export const price = (c) => PRICES[c.id] ?? Math.round((c.power / c.mass) * 1000) * tierOf(c) ** 2 * 15;
-/** What the lot sells, cheapest first. Nobody sells buses. */
+const hauls = (c) => TRUCKS.includes(c.id) || /pickup|van|box/.test(c.type || '');
+export const price = (c) => c.price;
+/** Everything dealers trade in, cheapest first. Nobody sells buses. What each dealer has this week is worked out in motors.js. */
 export const STOCK = ALL_CARS.filter((c) => !c.bus).sort((a, b) => price(a) - price(b));
-export const CHEAPEST = price(STOCK[0]);
+/** There is always a car for less than this. */
+export const CHEAPEST = RANKS[1][1];
 /** Whole cents, so that sums stay exact. */
 export const cents = (n) => Math.round(n * 100) / 100;
 export const dollars = (n) => { const v = cents(n), odd = Math.abs(v - Math.round(v)) > 0.004; return `$${v.toLocaleString('en-US', odd ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`; };
@@ -52,7 +54,7 @@ export const newCareer = () => ({ cash: 0, earned: 0, jobs: {}, last: [], home: 
 const whole = (v, most) => (Number.isFinite(v) ? Math.min(most, Math.max(0, Math.round(v))) : 0), near = (v) => Number.isFinite(v) && Math.abs(v) < 1e5, own = (o, k) => (o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined);
 /** Keep only what makes sense. Imported saves are not trusted. */
 export function cleanCareer(s) {
-  const o = newCareer(); if (!s || typeof s !== 'object' || Array.isArray(s)) return o; o.cash = Number.isFinite(s.cash) ? cents(Math.min(1e7, Math.max(0, s.cash))) : 0; o.wanted = whole(s.wanted, 5); o.arrests = whole(s.arrests, 1e4); o.earned = whole(s.earned, 1e9); o.owed = Number.isFinite(s.owed) ? cents(Math.min(1e5, Math.max(0, s.owed))) : 0; for (const j of ALL_JOBS) { const n = whole(own(s.jobs, j.id), 1e6); if (n) o.jobs[j.id] = n; const b = own(s.best, j.id); if (b > 0 && b <= 1) o.best[j.id] = b; }
+  const o = newCareer(); if (!s || typeof s !== 'object' || Array.isArray(s)) return o; o.cash = Number.isFinite(s.cash) ? cents(Math.min(1e9, Math.max(0, s.cash))) : 0; o.wanted = whole(s.wanted, 5); o.arrests = whole(s.arrests, 1e4); o.earned = whole(s.earned, 1e9); o.owed = Number.isFinite(s.owed) ? cents(Math.min(1e5, Math.max(0, s.owed))) : 0; for (const j of ALL_JOBS) { const n = whole(own(s.jobs, j.id), 1e6); if (n) o.jobs[j.id] = n; const b = own(s.best, j.id); if (b > 0 && b <= 1) o.best[j.id] = b; }
   o.last = (Array.isArray(s.last) ? s.last : []).filter((k) => typeof k === 'string' && jobOf(k.split('@')[0])).map((k) => k.slice(0, 80)).slice(-2); if (s.room && typeof s.room === 'object' && typeof s.room.id === 'string' && Number.isFinite(s.room.until)) o.room = { id: s.room.id.slice(0, 20), until: Math.min(1e8, Math.max(0, s.room.until)) }; if (s.home === HOME.id) { o.home = HOME.id; o.rentDay = whole(s.rentDay, 1e6) || HOME.every; } const r = s.run, j = r && typeof r === 'object' ? jobOf(r.job) : null;
   if (j?.kind === 'run' && Array.isArray(r.stops)) { const stops = r.stops.filter((p) => p && near(p.x) && near(p.z) && typeof p.name === 'string').slice(0, 6).map((p) => ({ x: p.x, z: p.z, name: p.name.slice(0, 60) })); if (stops.length) o.run = { job: j.id, stops, done: whole(r.done, stops.length - 1), pay: whole(r.pay, 5000), par: Math.max(20, whole(r.par, 7200)), t: whole(r.t, 1e5), bumps: whole(r.bumps, 99) }; }
   o.record = cleanRecord(own(s, 'record')); o.resume = cleanResume(own(s, 'resume'), (k) => !!jobOf(k.split('@')[0]) && (!k.startsWith('t-') || k.includes('@')), [...Object.keys(o.jobs).filter((k) => !k.startsWith('t-')), ...o.last]); return o;
@@ -69,7 +71,7 @@ export function closed(c, j, cars) {
 /** score 0 to 1 over the whole shift. Half the wage is safe, and good work earns tips. */
 export const shiftPay = (j, score) => Math.round(j.pay * (0.6 + 0.4 * score) + j.pay * 0.35 * Math.max(0, score - 0.6) / 0.4);
 /** What a run of `metres` is worth before tips, and how long it should take. */
-export function offer(j, metres, spec = null) { const km = metres / 1000, truck = j.truck && spec && TRUCKS.includes(spec.id); return { pay: Math.round((j.pay + j.rate * km) * (truck ? 1.3 : 1)), par: Math.round((j.foot ? metres / 2.7 + 35 : metres / 8.5 + 50 * (j.stops || 1)) * (j.hurry || 1)), truck: !!truck }; }
+export function offer(j, metres, spec = null) { const km = metres / 1000, truck = j.truck && spec && hauls(spec); return { pay: Math.round((j.pay + j.rate * km) * (truck ? 1.3 : 1)), par: Math.round((j.foot ? metres / 2.7 + 35 : metres / 8.5 + 50 * (j.stops || 1)) * (j.hurry || 1)), truck: !!truck }; }
 /** The tip: 40% on time, melting away until twice the time, less for every hard knock on the way. */
 export const tip = (r) => Math.round(r.pay * 0.4 * Math.min(1, Math.max(0, 2 - r.t / r.par)) * Math.max(0, 1 - r.bumps * 0.2));
 /** Pays for a finished job. What was owed in rent comes off first. */
@@ -98,8 +100,8 @@ export function objective(c, slot) {
   const own = slot.owned.length > 0, G = (id, text, note, at = null, part = null, intro = true) => ({ id, text, note, at, part, intro }), have = (n) => `${dollars(c.cash)} of ${dollars(n)}`;
   // a place that said no is skipped, so there is always one to walk to
   const first = jobOf(['coffee', 'library', 'kitchen', 'market', 'deli', 'games'].find((k) => c.resume.hired.includes(k) || !c.resume.tries[k]?.until) || 'coffee'); if (!worked(c)) return G('first', 'Get your first job', `Walk to ${first.place} and ${c.resume.hired.includes(first.id) ? 'work a shift' : 'ask for work'}`, first.id); if (!worked(c, (j) => j.kind === 'run')) return G('bag', 'Deliver a bag on foot', 'Pick it up at Provisions On Demand', 'bags');
-  if (!own) return c.cash < CHEAPEST ? G('save', 'Save up for a used car', have(CHEAPEST), null, c.cash / CHEAPEST) : G('buy', 'Buy your first car', 'The used car lot is on Bothell Way', 'lot');
+  if (!own) return c.cash < CHEAPEST ? G('save', 'Save up for a used car', have(CHEAPEST), null, c.cash / CHEAPEST) : G('buy', 'Buy your first car', 'Brooks Biddle on Bothell Way sells old trade-ins', 'lot');
   if (!worked(c, (j) => j.kind === 'run' && j.need?.car)) return G('drive', 'Make a delivery by car', 'Pick one up at Tubs Gourmet Subs', 'subs'); if (!c.home) return c.cash < HOME.movein ? G('deposit', 'Save up for an apartment', have(HOME.movein), null, c.cash / HOME.movein) : G('rent', 'Rent your own place', `${HOME.name} has one free`, 'home');
-  if (!worked(c, better)) return G('better', 'Take a better job', 'The post office wants a driver', 'post'); const next = STOCK.find((s) => !slot.owned.includes(s.id) && price(s) > Math.max(...slot.owned.map((id) => PRICES[id] || 0)));
-  return next ? G('free', 'Bothell is yours', `Next car up: ${next.model}, ${have(price(next))}`, null, Math.min(1, c.cash / price(next)), false) : G('free', 'Bothell is yours', 'You own the best of the lot', null, null, false);
+  if (!worked(c, better)) return G('better', 'Take a better job', 'The post office wants a driver', 'post'); const best = Math.max(...slot.owned.map((id) => STOCK.find((s) => s.id === id)?.price || 0)), step = RANKS.find(([, from]) => from > best * 1.2)?.[1] ?? Infinity, next = STOCK.find((s) => price(s) >= step && !slot.owned.includes(s.id));
+  return next ? G('free', 'Bothell is yours', `A better car starts at ${dollars(price(next))}. You have ${dollars(c.cash)}`, null, Math.min(1, c.cash / price(next)), false) : G('free', 'Bothell is yours', 'You own the dearest car in town', null, null, false);
 }

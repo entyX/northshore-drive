@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Ground, CarSim } from '../src/physics.js';
-import { ALL_CARS } from '../src/cars.js';
+import { HAND_CARS as ALL_CARS } from '../src/cars.js';
 import { CARS } from '../src/vehicles.js';
 import { Walker, RADIUS } from '../src/walker.js';
 import { Roads } from '../src/traffic.js'; import { onPath, sight } from '../src/arrive.js'; import { STARTS } from '../src/settings.js'; import { project } from '../src/geo.js'; import { terrain } from '../src/data.js';

@@ -36,7 +36,7 @@ export class Props {
 }
 
 // ------------------------------------------------------------ crows
-export const CROWS = { low: 300, medium: 900, high: 1800, ultra: 3000 };
+export const CROWS = { low: 600, middle: 3000, high: 3000 };
 function crowShape() { // body, tail and two-part wings, about 0.9 m across; aF: 0 body, 1 inner wing, 2 outer wing, sign by side
   const pos = [], tag = [], tri = (a, b, c, t) => { pos.push(...a, ...b, ...c); tag.push(...t); }, n = [0, 0.02, 0.24], t = [0, 0, -0.18], ring = [[0.05, 0, 0.03], [0, 0.05, 0.03], [-0.05, 0, 0.03], [0, -0.055, 0.03]]; for (let i = 0; i < 4; i++) { const a = ring[i], b = ring[(i + 1) % 4]; tri(a, n, b, [0, 0, 0]); tri(b, t, a, [0, 0, 0]); } tri([0, 0, -0.12], [0.06, 0, -0.31], [-0.06, 0, -0.31], [0, 0, 0]);
   for (const s of [1, -1]) { const a = [s * 0.03, 0.02, 0.1], b = [s * 0.03, 0.02, -0.08], c = [s * 0.22, 0.02, 0.13], d = [s * 0.22, 0.02, -0.09], e = [s * 0.46, 0.02, 0.0], f = [s * 0.42, 0.02, -0.11]; tri(a, c, b, [0, s, 0]); tri(b, c, d, [0, s, s]); tri(c, e, d, [s, 2 * s, s]); tri(d, e, f, [s, 2 * s, 2 * s]); }
@@ -51,7 +51,7 @@ vec3 way_(float t){ // 0 far out, 1 on the branch: a loose stream in, a few turn
 `;
 export class Crows {
   constructor(scene, w, life) {
-    const n = CROWS.ultra, r = life.roost, A = new Float32Array(n * 4), T = new Float32Array(n * 3); let s = 11; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; let sx = 0, sz = 0;
+    const n = CROWS.high, r = life.roost, A = new Float32Array(n * 4), T = new Float32Array(n * 3); let s = 11; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; let sx = 0, sz = 0;
     for (let i = 0; i < n; i++) { const t = r[Math.floor(rnd() ** 1.4 * r.length)], x = t[0] / 10, z = t[1] / 10, a = rnd() * 6.283, h = t[2] / 10, down = rnd() ** 2; T.set([x + Math.sin(a) * (0.3 + down * h * 0.16), terrain(w, x, z) + h * (0.97 - down * 0.3), z + Math.cos(a) * (0.3 + down * h * 0.16)], i * 3); const stream = [-2.2, 1.9, 3.5, 0.4][Math.floor(rnd() ** 1.5 * 4)]; A.set([rnd(), stream + (rnd() - 0.5) * 0.35, rnd(), rnd()], i * 4); sx += x / n; sz += z / n; }
     this.x = sx; this.z = sz; const g = crowShape(); g.setAttribute('iR', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iT', new THREE.InstancedBufferAttribute(T, 3)); g.instanceCount = CROWS.high;
     const m = new THREE.MeshBasicMaterial({ color: '#0b0c11', side: THREE.DoubleSide }); m.onBeforeCompile = (q) => { q.uniforms.uTime = U.uTime; q.uniforms.uLook = U.uLook; q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${FLIGHT}`).replace('#include <begin_vertex>', `

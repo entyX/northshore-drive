@@ -7,8 +7,8 @@ import { harmOf } from './vitals.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ONE = 0.6, FUSE = 9;
 /** Engine left after change of speed dv (m/s). side: how much of it the engine felt: 1 in front, less elsewhere. */
 export const engineLoss = (dv, side = 1) => (Math.max(0, dv * dv - 36) / 560) * side;
-/** Power left at engine health e: a knock does nothing, a bad one limps home, and a dead one is dead. */
-export const powerOf = (e) => (e <= 0 ? 0 : e > 0.7 ? 1 : 0.35 + (e / 0.7) * 0.65);
+/** Power left at engine health e: a small knock does nothing, then every blow costs some, and a dead one is dead. */
+export const powerOf = (e) => (e <= 0 ? 0 : e > 0.94 ? 1 : 0.3 + (e / 0.94) * 0.68);
 
 export class Wear {
   /** on: { driver(n, dv) health the player loses, dead(v), fire(v), boom(v), bag(v) } */
@@ -23,7 +23,7 @@ export class Wear {
     if (mine) { const k = 0.6 * (c.year < 1990 ? 1.5 : 1), h = (harmOf(dv, 6.5) - harmOf(was, 6.5)) * k; if (h > 0) this.on.driver?.(h, dv); } return loss;
   }
   /** What the driving model needs to know. */
-  tell(v) { const w = v.wear, s = v.sim; if (s) s.ail = w && (w.engine <= 0.7 || w.pull) ? { power: powerOf(w.engine), pull: w.pull } : null; }
+  tell(v) { const w = v.wear, s = v.sim; if (s) s.ail = w && (w.engine <= 0.94 || w.pull) ? { power: powerOf(w.engine), pull: w.pull } : null; }
   light(v, mine) { const w = this.of(v); if (w.burn) return; w.burn = FUSE; this.all.add(v); this.on.fire?.(v, mine); }
   fix(v) { if (!v?.wear) return; v.wear = null; if (v.sim) v.sim.ail = null; this.all.delete(v); }
   /** fx: Effects. there(v): the car still exists. */

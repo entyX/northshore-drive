@@ -1,6 +1,7 @@
 // Real makes and models by name and published figures; the body shapes are our own and carry no logos.
 import * as THREE from 'three';
 import { DRAWN, keyOf, shapeOf, styled, unpack } from './car-shapes.js';
+import { dress, scanReady } from './scans.js';
 export { simpleCar } from './car-shapes.js';
 
 // L length, W width, belt/roof heights, z stations measured from the middle, +z is forward.
@@ -40,6 +41,7 @@ const hold = (key, s) => { kept.set(key, s); if (kept.size > KEEP) { const [old,
 const inPage = typeof Worker === 'undefined' || typeof document === 'undefined';
 /** True once a car can be put on screen without a pause. Until then the shape is being made, and asking again costs nothing. */
 export function ready(c, level = 0) {
+  if (typeof level === 'number') scanReady(c, !level);
   if (inPage) return true; const key = keyOf(c, level); if (kept.has(key)) return true; if (asked.has(key)) return false; asked.add(key);
   if (!worker) { worker = new Worker(new URL('./body-worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { if (!data.shape) return; asked.delete(data.key); if (!kept.has(data.key)) hold(data.key, unpack(data.shape)); }; worker.onerror = (e) => console.error('car shape worker', e.message); }
   worker.postMessage({ key, level, spec: JSON.parse(JSON.stringify(c)) }); return false;
@@ -69,5 +71,6 @@ export function buildCar(c, env, level = c.level ?? (c.police ? 1 : 0)) {
   const wm = std({ vertexColors: true, roughness: 0.48, metalness: 0.35 }), wheels = [];
   for (const [i, z] of [1, -1].entries()) for (const s of [1, -1]) { const steer = new THREE.Group(), side = s > 0 ? 'left' : 'right', m = new THREE.Mesh((i && S.geo[`${side}2`]) || S.geo[side], wm); m.castShadow = !level; steer.position.set(s * S.axles[i].x, c.r, (z * c.wb) / 2); steer.add(m); root.add(steer); wheels.push({ steer, spin: m, front: z > 0 }); }
   // Shared shapes stay; only what this car changed or owns goes, such as dented copies.
-  return { root, body, wheels, cabin: S.cabin, helm: S.geo.helm, mats, spec: c, dispose() { body.traverse((o) => { if (o.userData.own) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); wm.dispose(); } };
+  const vis = { root, body, wheels, cabin: S.cabin, helm: S.geo.helm, mats, spec: c, dispose() { body.traverse((o) => { if (o.userData.own) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); wm.dispose(); } };
+  dress(vis, c); return vis;
 }

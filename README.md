@@ -15,7 +15,7 @@ npm start
 
 It opens in your browser. Once installed it works offline.
 
-You start on foot on campus. Walk up to a car and get in, or take one from the **Garage** in the menu.
+You start on foot on campus. Walk up to a car and get in, or choose one at a dealer or a garage bay marked **G**.
 
 | Key | On foot | In a car |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 ## Cars, garage and saves
 
 - There are 27 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
-- Everyday cars are free: pick one in the garage, or find one waiting at a bay marked **G** on campus and at each high school.
+- More than 2,000 cars, ranked from F- to S+. Outside the campaign, cars up to B+ are free: pick one at a dealer, or find one waiting at a bay marked **G** on campus and at each high school.
 - In the campaign, boats, jet skis and helicopters are rented for a day or bought: walk up to one and press **E**. In the other modes they are free.
 - Andy, at Bicycle Centers of Bothell, pays for adventures in the campaign. Ask for work, then ride a trail, run the rapids or jump out of a helicopter.
 - Rare cars are only found among the parked ones, mostly in big, busy lots, and in different places in every world. Hold **E** and stop the marker inside the yellow gap. A miss sets off the alarm. Stop the car in a **G** bay to keep it. Until then it cannot be moved by address, map or friend.
@@ -173,6 +173,8 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 - `scripts/guides.mjs`, `src/guide-signs.js`, `src/guides.js` freeway exit signs, ramp signs and route shields from mapped destinations
 - `src/walk-signals.js`, `src/walk-time.js` walk signals with countdowns, and the timing people follow
 - `src/bodies.js`, `src/fleet.js`, `src/damage.js`, `src/crowd.js` car shapes, the larger fleet, dents, drawing many cars at once
+- `src/catalog.js`, `src/catalog-data.js`, `scripts/build-catalog.mjs` the big car list; `src/motors.js` dealers, workshops, prices of damage
+- `src/scans.js`, `scripts/bodies.mjs`, `scripts/build-cars.mjs` realistic car bodies: `node scripts/build-cars.mjs` downloads the models and makes `public/cars`
 - `src/cars.js`, `src/garage.js`, `src/theft.js`, `src/interact.js` which cars exist, the garage, opening parked cars
 - `src/address.js`, `src/arrive.js`, `src/travel.js` address search, safe places to arrive, when travel is allowed
 - `scripts/sites.mjs`, `scripts/build-site.mjs`, `src/site.js`, `src/kit.js` objects and planting on the two detailed campuses
@@ -205,6 +207,9 @@ To cover a different area, change `BBOX` in `scripts/area.mjs`.
 `node tests/play.mjs <address>` plays Freeplay and Driving, `node tests/campaign-play.mjs` plays the campaign `node tests/inside-play.mjs <address> <folder>` the inside of buildings, and `node tests/work-play.mjs` every kind of job in Chrome while `npm run dev` is running.
 
 ## Credits
+
+- Realistic car bodies: models by [Mint](https://mint.gg/), released under CC0 1.0, reduced and repainted for the game. They are unbranded designs.
+- Car makes and models are real names in plain text. Prices are made up, and sizes, weights and most power figures of the big list are estimates. Not affiliated with or endorsed by any vehicle maker, dealer, repair shop or public agency.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Keep that credit visible if you share the game. Elevation: AWS Terrain Tiles (USGS 3DEP and others). Laser scans: USGS 3D Elevation Program. Aerial photos: USDA, USGS The National Map: Orthoimagery. Typeface: Overpass (OFL). Multiplayer connections: PeerJS (MIT). Physics: Jolt Physics through JoltPhysics.js (MIT). Breaking glass and wood: three-pinata (MIT). Car makes, models and figures are real and written as plain text; the body shapes are our own. Not affiliated with or endorsed by any vehicle maker or public agency. This project is not affiliated with UW Bothell, Cascadia College or any school shown.
 - Campus building materials: descriptions in [UW Magazine](https://magazine.washington.edu/feature/uw-bothell-has-a-place-to-call-home) (brown brick, sloping roofs on struts, wire mesh on the garages) and by [Mithun](https://mithun.com/2025/06/24/converging-pathways/) (Innovation Hall). Shapes and heights are measured from lidar, not copied from drawings.

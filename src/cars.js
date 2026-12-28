@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import { MORE_CARS } from './fleet.js';
+import { EXTRA } from './rare-cars.js';
+import { CATALOG, HAND, RANKS, RARE, rankFor } from './catalog.js';
 import { CARS, buildCar, ready } from './vehicles.js';
 import { crowdOf, liveryOf, pickParked, pickVolt } from './crowd.js';
 import { paintFor } from './traffic.js';
@@ -12,37 +14,39 @@ import { CarSim } from './physics.js';
 import { restyle } from './restyle.js';
 import { terrain, surface, steep, snowStall } from './data.js';
 
-const base = (id) => CARS.find((c) => c.id === id) || CARS[0];
-// Rare cars are data only. Each starts from a stock spec for its body layout, then sets its own size, engine, gearbox and source.
-// `id` is the permanent key, names may change freely.
-const heron = base('heron'), EXTRA = [
-  { ...base('cascade'), id: 'crestline', maker: 'Cadillac', model: 'Escalade', year: 2021, name: 'Escalade', tier: 3, kind: 'Luxury SUV', note: 'Quiet, tall and quicker than it looks.', L: 5.38, W: 2.06, belt: 1.18, hood: 1.16, deck: 1.2, roof: 1.94, wb: 3.07, g: [-2.55, -2.2, 0.55, 1.2], drivetrain: '4WD', gears: 10, tq: [[600, 420], [2000, 540], [4100, 624], [5600, 534], [6000, 470]], idling: 600, stall: 2200, redline: 6000, ratios: [4.7, 2.99, 2.15, 1.8, 1.52, 1.28, 1, 0.85, 0.69, 0.64], final: 3.23, rratio: 4.87, shift: 0.25, ei: 0.17, cgf: 0.52, cg: 0.74, mass: 2641, power: 313, top: 55, mu: 0.98, offroad: 0.6, color: '#23272b', idle: 42,
-    source: '420 hp at 5600 rpm and 460 lb-ft at 4100 rpm: jdpower.com. Wheelbase 120.9 in: kbb.com. 5822 lb and 0-60 in 6.1 s, marked as an estimate: thedrive.com; autoblog.com says about 6.0 s. Estimates: gear ratios, weight split, centre of gravity, tyre grip, top speed, torque away from the peak.' },
-  { ...heron, id: 'osprey', maker: 'Porsche', model: '911 GT3', year: 2022, name: '911 GT3', tier: 4, kind: 'Track-bred sports car', note: 'Rear engine, rear drive, very little forgiveness.', L: 4.57, W: 1.85, sill: 0.16, belt: 0.82, hood: 0.72, deck: 0.92, roof: 1.27, wb: 2.46, r: 0.35, g: [-1.75, -0.6, 0.2, 1.05], drivetrain: 'RWD', gears: 7, tq: [[900, 280], [3000, 390], [6100, 469], [8400, 425], [9000, 390]], idling: 900, stall: 4500, redline: 9000, ratios: [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], final: 4.27, rratio: 3.4, shift: 0.08, ei: 0.09, rear: 1.3, cgf: 0.39, cg: 0.46, mass: 1435, power: 374, top: 88, mu: 1.28, color: '#e8e4da', idle: 58,
-    source: '502 hp, 346 lb-ft, 9000 rpm redline and the 3.2 s factory 0-60: edmunds.com. 2.7 s: headline of the Car and Driver PDK test (autos.yahoo.com), page not read. Estimates: weight, size, rpm of peak power and torque, gear ratios, weight split, centre of gravity, tyre grip, top speed, torque away from the peak.' },
-  { ...heron, id: 'marlow', maker: 'Ford', model: 'Mustang GT', year: 1966, name: 'Mustang GT', tier: 4, kind: 'Classic coupe', note: 'Long hood, soft springs, old tyres.', L: 4.61, W: 1.73, sill: 0.25, belt: 0.92, hood: 0.9, deck: 0.92, roof: 1.3, wb: 2.74, r: 0.33, g: [-1.6, -0.75, 0.0, 0.7], drivetrain: 'RWD', gears: 4, tq: [[600, 300], [1800, 385], [3200, 414], [4800, 334], [5200, 290]], idling: 600, stall: 1500, redline: 5200, ratios: [2.78, 1.93, 1.36, 1], final: 3, rratio: 2.78, shift: 0.6, ei: 0.16, rear: 1.05, cgf: 0.55, cg: 0.52, mass: 1309, power: 168, top: 52, mu: 0.82, color: '#6d2f4a', idle: 36,
-    source: '225 hp at 4800 rpm and 305 lb-ft at 3200 rpm: cjponyparts.com, from its 1965 table. 2886 lb: auto-data.net 1966 hardtop. Wheelbase 108, length 181.6, width 68.2, height 51.2 in and 0-60 in 7.4 s: encycarpedia.com; a Motor Trend test of a 1966 GT is quoted at 9.5 s. Four-speed ratios are from a 1965 car. Estimates: final drive, reverse, weight split, centre of gravity, tyre grip, top speed, torque away from the peak.' },
-];
-export const ALL_CARS = [...CARS, ...MORE_CARS, ...EXTRA.filter((e) => !CARS.some((c) => c.id === e.id))];
+/** The cars made by hand, then the big catalogue. */
+export const HAND_CARS = [...CARS, ...MORE_CARS, ...EXTRA].map((c) => { const [price = 9000, scan] = HAND[c.id] || []; return Object.assign(c, { price, scan, rank: rankFor(price) }); });
+export const ALL_CARS = [...HAND_CARS, ...CATALOG];
+const BY_ID = new Map(ALL_CARS.map((c) => [c.id, c])), NAMES = new Map(); for (const c of ALL_CARS) { const k = `${c.maker} ${c.model}`; NAMES.set(k, (NAMES.get(k) || 0) + 1); }
 const TIER = { wren: 1, alder: 1, cascade: 2, hauler: 2, shuttle: 2, heron: 3, crestline: 3, osprey: 4, marlow: 4 };
 export const tierOf = (c) => c.tier ?? TIER[c.id] ?? (c.power / c.mass > 0.28 ? 4 : c.power / c.mass > 0.16 ? 3 : 2);
-export const specOf = (id) => ALL_CARS.find((c) => c.id === id) || CARS[0];
+/** 0 (F-) to 17 (S+), from the price. */
+export const rankOf = (c) => c.rank ?? 6;
+export const rankName = (c) => RANKS[rankOf(c)][0];
+export const known = (id) => BY_ID.has(id);
+export const specOf = (id) => BY_ID.get(id) || CARS[0];
 /** What to call a car on screen. Saves and rules use `id`, never this. */
-export const title = (c, year = false) => { if (c.maker === 'Generic') return 'City bus'; if (!c.maker || !c.model) return c.name; const twin = ALL_CARS.some((o) => o.id !== c.id && o.maker === c.maker && o.model === c.model); return `${(year || twin) && c.year ? `${c.year} ` : ''}${c.maker} ${c.model}`; };
-export const isFree = (c) => tierOf(c) <= 2;
-/** Challenge settings: more pins, narrower gap and a faster sweep for better cars. */
-export const LOCKS = { 1: { pins: 1, gap: 0.26, speed: 0.6 }, 2: { pins: 2, gap: 0.22, speed: 0.7 }, 3: { pins: 3, gap: 0.16, speed: 0.95 }, 4: { pins: 4, gap: 0.115, speed: 1.2 } };
+export const title = (c, year = false) => { if (c.maker === 'Generic') return c.bus ? 'City bus' : c.model; if (!c.maker || !c.model) return c.name; return `${(year || NAMES.get(`${c.maker} ${c.model}`) > 1) && c.year ? `${c.year} ` : ''}${c.maker} ${c.model}`; };
+/** Lent out in Freeplay and Driving. */
+export const isFree = (c) => rankOf(c) < RARE;
+/** The timing challenge for a rank: one easy pin on a rusty F-, seven fast and narrow ones on an S+. */
+export const lockOf = (rank) => { const k = Math.min(1, Math.max(0, rank / 17)); return { pins: 1 + Math.round(k * 6), gap: 0.27 - 0.195 * k ** 0.85, speed: 0.55 + 1.2 * k }; };
 
 export const stallKey = (s) => `${s[0]},${s[1]}`;
 /** The part of a parking lot a stall is in. */
 const part = (s) => `${Math.floor(s[0] / 800)},${Math.floor(s[1] / 800)}`;
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
+/** How many of each rank from A- up stand somewhere on the map. */
+export const RARE_COUNT = { 12: 26, 13: 18, 14: 10, 15: 5, 16: 3, 17: 2 };
+/** Which rare cars this world has. */
+function rareCars(seed) { const out = {}; for (const r in RARE_COUNT) { const l = ALL_CARS.filter((c) => rankOf(c) === +r && !c.bus && !c.police).map((c) => [hash(`${seed}/${c.id}`), c.id]).sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(l.length, RARE_COUNT[r]); i++) out[l[i][1]] = 1; } return out; }
 /** Same rare cars in the same stalls for everybody in a world: a fixed number, favouring big, busy lots. */
-export function rareStalls(w, counts = Object.fromEntries(ALL_CARS.filter((c) => tierOf(c) >= 3 && !c.bus).map((c) => [c.id, tierOf(c) >= 4 ? 3 : 13])), seed = '') {
+export function rareStalls(w, counts = null, seed = '') {
+  counts ||= rareCars(seed);
   const busy = new Map(), cell = (s) => `${Math.floor(s[0] / 800)},${Math.floor(s[1] / 800)}`; for (const s of w.stalls) busy.set(cell(s), (busy.get(cell(s)) || 0) + 1);
   const list = w.stalls.filter((s) => s[3] && busy.get(cell(s)) >= 12).map((s) => ({ s, k: stallKey(s), v: hash(seed + stallKey(s)) ** (1 / Math.min(busy.get(cell(s)), 90)) })).sort((a, b) => b.v - a.v || (a.k < b.k ? -1 : 1));
-  const out = new Map(), used = []; const ids = Object.entries(counts).sort((a, b) => tierOf(specOf(b[0])) - tierOf(specOf(a[0]))).flatMap(([id, n]) => Array(n).fill(id)); let i = 0;
+  const out = new Map(), used = []; const ids = Object.entries(counts).sort((a, b) => rankOf(specOf(b[0])) - rankOf(specOf(a[0]))).flatMap(([id, n]) => Array(n).fill(id)); let i = 0;
   for (const id of ids) for (; i < list.length; i++) { const { s, k } = list[i]; if (used.some((u) => Math.hypot(u[0] - s[0], u[1] - s[1]) < 2500)) continue; used.push(s); out.set(k, id); i++; break; }
   return out;
 }
@@ -67,6 +71,7 @@ const overlaps = (a, b) => a.some((p) => b.some((q) => Math.hypot(p[0] - q[0], p
 export class Vehicle {
   constructor(o) { Object.assign(this, { stolen: false, stall: null, free: false, alarm: 0, locked: false, vis: null, solid: null }, o); this.lights = false; }
   get tier() { return tierOf(this.spec); }
+  get rank() { return rankOf(this.spec); }
   get name() { return title(this.spec); }
 }
 
@@ -84,7 +89,7 @@ export class Fleet {
   plant(seed) {
     if (seed === this.seed) return; this.seed = seed; const { w, base, fit, full } = this, lot = new Map(); this.drawn.clear(); this.lined = null;
     w.stalls.forEach((s, i) => { const k = stallKey(s); let p = base[i]; if (seed) { const [n, m] = full.get(part(s)); p = fit[i] && hash(`${seed}/${k}`) < (m / n) * (0.6 + 0.8 * hash(`${seed}/${part(s)}`)) && !this.lots(s, lot).some((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < 23) ? 1 + Math.floor(hash(`${seed}/${k}/p`) * 60) : 0; } if (s[3] && !p) this.block(k, false); if (p) this.lots(s, lot).push(s); s[3] = p; });
-    for (const l of lot.values()) for (const s of l) this.block(stallKey(s), true); this.lot = lot; this.rare = rareStalls(w, undefined, seed); for (const b of this.bays) for (const k of b.keys) this.rare.delete(k);
+    for (const l of lot.values()) for (const s of l) this.block(stallKey(s), true); this.lot = lot; this.rare = rareStalls(w, null, seed); for (const b of this.bays) for (const k of b.keys) this.rare.delete(k);
   }
   /** The cars of another world, while a game is going on: what is being used or was left somewhere stays, and nothing appears on top of (x, z). */
   replant(seed, active, x, z) {
@@ -139,7 +144,7 @@ export class Fleet {
   /** Puts parked cars, traffic and patrol cars on screen. Call last, once the others have been placed. */
   draw(cam, night) {
     const q = this.world.q, { x, z } = cam.position, L = this.lined; if (!L || L.stamp !== this.stamp || L.n !== this.list.length || L.q !== q || Math.hypot(L.x - x, L.z - z) > 25) this.lined = { x, z, q, stamp: this.stamp, n: this.list.length, cars: this.gather(x, z, q.near + 180) };
-    crowdOf(this.scene).draw(cam, this.guests ? [...this.lined.cars, ...this.guests()] : this.lined.cars, { most: q.near < 300 ? 0 : q.near < 400 ? 6 : q.near < 500 ? 12 : 20, night });
+    crowdOf(this.scene).draw(cam, this.guests ? [...this.lined.cars, ...this.guests()] : this.lined.cars, { most: q.close ?? 12, night });
   }
 
   // ---- real vehicles
@@ -149,6 +154,8 @@ export class Fleet {
     const sim = new CarSim(this.ground); sim.spec = spec; sim.place(x, z, h, o.y ?? terrain(this.w, x, z)); const v = new Vehicle({ spec, color: color || spec.color, sim, ...o }); v.vis = buildCar({ ...spec, color: v.color }, this.env()); restyle(v.vis.root); this.scene.add(v.vis.root); sim.setOptions(this.options); this.clear(v); this.list.push(v); this.park(v); this.pose(v); return v;
   }
   /** Only a drawn car: for patrol cars, which police.js drives. */
+  /** Another graphics level: real cars change their bodies too. */
+  redress() { for (const v of this.list) { const old = v.vis, shown = old.root.visible; v.vis = buildCar({ ...v.spec, color: v.color }, this.env()); restyle(v.vis.root); this.scene.add(v.vis.root); v.vis.root.visible = shown; this.scene.remove(old.root); old.dispose(); v.crumple = null; v.peeled = null; this.pose(v); } }
   model(spec, color) { const vis = buildCar({ ...spec, color }, this.env()); restyle(vis.root); this.scene.add(vis.root); return vis; }
   tint(c) { return new THREE.Color(c).toArray(); }
   unmodel(vis) { this.scene.remove(vis.root); vis.dispose(); }

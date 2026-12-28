@@ -217,10 +217,10 @@ export class Site {
   /** Flags every frame; plants and grass after a few steps. */
   dress(cam, t, quality) {
     this.cloth.forEach((m, i) => { m.visible = Math.hypot(m.position.x - cam.x, m.position.z - cam.z) < 300; m.rotation.y = 0.5 + Math.sin(t * 0.7 + i) * 0.22 + Math.sin(t * 2.3 + i * 2) * 0.06; m.scale.z = 0.8 + 0.7 * Math.sin(t * 3.1 + i); });
-    if (!this.at || Math.hypot(cam.x - this.at[0], cam.z - this.at[1]) > 14) { this.at = [cam.x, cam.z]; this.bed(cam, quality); } const far = quality === 'low' ? 0 : quality === 'medium' ? 14 : quality === 'ultra' ? 26 : 21; if (!this.turf || Math.hypot(cam.x - this.turf[0], cam.z - this.turf[1]) > 3.5 || this.turf[2] !== far) { this.turf = [cam.x, cam.z, far]; this.grass(cam, far); }
+    if (!this.at || Math.hypot(cam.x - this.at[0], cam.z - this.at[1]) > 14) { this.at = [cam.x, cam.z]; this.bed(cam, quality); } const far = quality === 'low' ? 10 : 26; if (!this.turf || Math.hypot(cam.x - this.turf[0], cam.z - this.turf[1]) > 3.5 || this.turf[2] !== far) { this.turf = [cam.x, cam.z, far]; this.grass(cam, far); }
   }
   bed(cam, quality) {
-    const R = quality === 'low' ? 60 : 130, near = []; for (const q of this.plants) { const d = Math.hypot(q[0] - cam.x, q[1] - cam.z); if (d < R) near.push([d, q]); } near.sort((a, b) => a[0] - b[0]); const n = this.beds.map(() => 0), { o } = this;
+    const R = quality === 'low' ? 80 : 130, near = []; for (const q of this.plants) { const d = Math.hypot(q[0] - cam.x, q[1] - cam.z); if (d < R) near.push([d, q]); } near.sort((a, b) => a[0] - b[0]); const n = this.beds.map(() => 0), { o } = this;
     for (const [, [x, z, h, v, top]] of near) { const m = this.beds[v]; if (!m || n[v] >= m.instanceMatrix.count) continue; const s = hash(x, z); o.position.set(x, (top ?? this.y(x, z)) - 0.02, z); o.rotation.set(0, s * TAU, 0); const wide = v === 0 ? 1 : 0.8 + s * 0.5; const fat = v < 3 ? 0.95 : 1.25; o.scale.set(h * wide * fat, h * (v > 4 ? 1.5 : v < 3 ? 1.35 : 1.15), h * wide * fat); o.updateMatrix(); m.setMatrixAt(n[v], o.matrix); const b = 0.82 + 0.36 * hash(z, x); m.setColorAt(n[v]++, v === 2 ? this.col.setRGB(b * 1.75, b * 0.52, b * 0.7) : v === 0 ? this.col.setScalar(b * 0.85) : this.col.setRGB(b * (0.8 + 0.5 * s), b, b * 0.9)); }
     this.beds.forEach((m, i) => { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
   }

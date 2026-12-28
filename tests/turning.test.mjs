@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from './audit.mjs'; import { simulate } from './sim.mjs'; import { Ground } from '../src/physics.js'; import { Roads, Traffic } from '../src/traffic.js';
 const w = load(), roads = new Roads(w), ground = new Ground(w);
 for (const [name, x, z] of [['downtown', -1060, -64], ['Woodinville', 2300, 780]]) test(`cars turn like cars around ${name}`, () => {
-  let frames = 0, tight = 0, fast = 0, spin = 0; const r = simulate(w, roads, ground, { x, z, seconds: 120, cars: 60, each: (T) => { for (const c of T.list) { if (c.v < 1 || c.stun > 0) continue; frames++; const rate = Math.abs(c.r); spin = Math.max(spin, rate); if (rate / c.v > 0.5) tight++; if (rate * c.v > 6.5) fast++; } } });
+  let frames = 0, tight = 0, fast = 0, spin = 0; let r; for (const seed of [7, 1, 2]) /* the average of three runs: one alone swings by half */ r = simulate(w, roads, ground, { x, z, seconds: 120, cars: 60, seed, each: (T) => { for (const c of T.list) { if (c.v < 1 || c.stun > 0) continue; frames++; const rate = Math.abs(c.r); spin = Math.max(spin, rate); if (rate / c.v > 0.5) tight++; if (rate * c.v > 6.5) fast++; } } });
   console.log(`${name}: ${r.km.toFixed(1)} km, ${r.mph.toFixed(1)} mph, tighter than 2 m ${(1e4 * tight / frames).toFixed(1)} and over 0.66 g ${(1e4 * fast / frames).toFixed(1)} per 10,000 frames, quickest ${(spin * 57.3).toFixed(0)}°/s`);
   assert.ok(tight / frames < 0.0004, 'cars pivot on the spot'); assert.ok(fast / frames < 0.0006, 'corners are taken too fast'); assert.ok(spin < 3.2, `a car spun at ${(spin * 57.3).toFixed(0)}°/s`);
 });

@@ -120,7 +120,7 @@ const LOOK = { // small changes that keep twenty-odd cars from looking like one
   rx350: { lean: 0.11, grille: { w: 0.5, y: [0.34, 0.86], bars: 8, taper: 0.8, frame: CHROME }, intake: null, lamp: { xi: 0.58, wrap: 0.55, y: [0.7, 0.85, 0.72, 0.93] }, tail: { xi: 0.55, wrap: 0.55, y: [0.74, 0.92, 0.66, 0.95] }, clad: false, wd: 0.235, exhaust: 2 },
   ranger10: { nose: 0.07, dlo: [0.06, 0.955], pil: [[0.36, 0.014]], grille: { w: 0.56, y: [0.55, 0.86], bars: 1, taper: 1 }, lamp: { xi: 0.62, wrap: 0.45, y: [0.58, 0.86, 0.6, 0.88] }, bumper: DARK, step: false, wd: 0.235, flare: 0.02 },
 };
-export const looksOf = (c) => ({ ...(CLASS[c.body] || (c.bus ? CLASS.bus : car)), ...LOOK[c.id], ...(c.spoiler && { spoiler: c.spoiler }), ...(c.rim && { rim: c.rim }), ...(c.rails !== undefined && { rails: c.rails }) });
+export const looksOf = (c) => ({ ...(CLASS[c.body] || (c.bus ? CLASS.bus : car)), ...LOOK[c.like || c.id], ...(c.spoiler && { spoiler: c.spoiler }), ...(c.rim && { rim: c.rim }), ...(c.rails !== undefined && { rails: c.rails }) });
 
 /** Outline of the body seen from above, from the middle of the rear to the middle of the front, measured along its length. */
 function outline(zr, zf, w, R, F) {

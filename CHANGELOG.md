@@ -2,6 +2,16 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.20 – Two Thousand Cars (27 December 2026)
+
+- **Cars:** 2,060 cars and trucks by make, model and year, from a $300 junkyard project to hypercars worth millions. Each has its own size, weight, engine, price and a rank from F- to S+. Parking lots and streets are full of them.
+- **Realistic bodies:** the new High graphics level gives cars 66 realistic body shapes with metallic paint under a clear coat, real wheels, lamps and glass. They are shared between similar cars and stretched to size.
+- **Three graphics levels:** Low, Middle (what Ultra used to be) and High. The game picks one on the first visit, and **Find the best level for this computer** on the menu tries them for you.
+- **Dealers:** the garage is no longer in the menu. Five real places sell cars, from cheap trade-ins at Flamingo Motors to exotics at Sports Cars International, with new stock every week. In the campaign they also buy your car. A garage bay marked G still hands out your own cars.
+- **Workshops:** drive up to one of 14 real repair shops, such as Midas on Bothell Way, and pay for the engine, the steering, the bodywork or all of it.
+- **Damage that matters:** every bad crash costs engine power and bends the steering, and it stays with the car until it is repaired. Damaged cars sell for less, to dealers and to Dell. In the campaign R no longer repairs a car, and a dead one is towed for $90.
+- **Stealing:** the lock gets harder with every rank, from one easy pin to seven fast ones. Cars from A- up are rare: a few dozen stand in lots across the whole map. Dell pays by the price of the car, and trusts you with better ones as you deliver.
+
 ## 2.19 – Bigger Jobs (27 December 2026)
 
 - **Homes:** walk up to a locked home and look for a way in. Is there a car outside? Are the lights on? Ring the bell, try the handle, or force the back door. Inside, open drawers and fill a bag before the alarm rings or the owners are back. At night they are asleep upstairs, so stop when they listen. Garages have tools and no alarm.

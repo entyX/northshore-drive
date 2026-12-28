@@ -18,7 +18,7 @@ export const ENGINES = {
 };
 const LAYOUT = { impreza12: 'flat4', outback18: 'flat4', wrx18: 'flat4', heron: 'v8', camaro16: 'v8', corvette20: 'v8', marlow: 'bigv8', charger69: 'bigv8', hauler: 'truck8', crestline: 'truck8', cascade: 'v6', ranger10: 'v6', rx350: 'v6', transit15: 'v6', m3: 'six', osprey: 'flat6', npr: 'diesel4', shuttle: 'diesel6', schoolbus: 'diesel6', model3: 'electric', modely: 'electric', models: 'electric', modelx: 'electric', cybertruck: 'electric' };
 /** The kind of engine in a vehicle; most ordinary cars have four cylinders in a row. */
-export const engineOf = (c) => LAYOUT[c.id] || (c.electric ? 'electric' : 'four');
+export const engineOf = (c) => LAYOUT[c.lent || c.id] || (c.electric ? 'electric' : 'four');
 /** The three engine speeds the loops are made at. */
 export const speedsOf = (c) => { const lo = Math.max(500, c.idling || 700), hi = c.redline * 0.8; return [lo, Math.sqrt(lo * hi), hi]; };
 /** Firings per second at an engine speed: each cylinder fires every second turn. */

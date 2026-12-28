@@ -48,16 +48,16 @@
       <div id="f-off"><input id="f-name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button id="f-host" type="button">Host a game</button><form id="f-join"><input id="f-code" placeholder="Code or link" aria-label="Game code or link" autocomplete="off" spellcheck="false"><button>Join</button></form></div>
       <div id="f-on"><span id="f-room" class="sign"><small>Game code</small><b id="f-show"></b></span><button id="f-copy" type="button">Copy invite link</button><ul id="f-list"></ul><button id="f-leave" type="button">Leave game</button></div>
       <p id="f-msg" role="status"></p><p class="note">To play the campaign together, make a Multiplayer save file and send its code. It keeps the same code every time you play.</p></div></div>
-    <div class="page" id="p-setup" hidden><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><h2>Style</h2><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
+    <div class="page" id="p-setup" hidden><h2>Conditions</h2><div class="seg" id="time" role="radiogroup" aria-label="Conditions"></div><h2>Graphics</h2><div class="seg" id="quality" role="radiogroup" aria-label="Graphics quality"></div><button type="button" id="besttest" class="side">Find the best level for this computer</button><h2>Style</h2><div class="seg three" id="look" role="radiogroup" aria-label="Visual style"></div>
       <details><summary>Fine tuning</summary><div id="tune"></div></details>
       <details><summary>Driving help</summary><div id="aids"></div></details>
       <details id="savebox"><summary>Save to a file</summary><div id="saves"><button id="export" type="button">Export to a file</button><button id="import" type="button">Import a file</button><input id="importfile" type="file" accept=".json,application/json" hidden><div id="replace" role="alertdialog" aria-labelledby="replace-text" hidden><p id="replace-text"></p><button id="replace-yes" type="button">Replace my progress</button><button id="replace-no" type="button">Keep mine</button></div></div></details>
       <p id="legal">Not affiliated with or endorsed by any vehicle maker or public agency.</p></div>
-    <footer><button id="go" disabled>Loading map</button><button id="togarage" class="side" disabled>Garage</button></footer>
+    <footer><button id="go" disabled>Loading map</button></footer>
   </section>
   <section id="garage" hidden aria-label="Garage">
     <aside class="panel"><header class="sign"><h2>Garage</h2><p id="g-count"></p></header><div id="cars" role="radiogroup" aria-label="Vehicle"></div></aside>
-    <aside class="panel" id="spec"><h2 id="s-name"></h2><p id="s-note"></p><dl id="s-stats"></dl><div class="dots" id="paints" role="radiogroup" aria-label="Paint"></div><button id="takecar" class="main">Test drive</button><button id="garageback" class="side">Back</button></aside>
+    <aside class="panel" id="spec"><h2 id="s-name"></h2><p id="s-rank"></p><p id="s-note"></p><dl id="s-stats"></dl><div class="dots" id="paints" role="radiogroup" aria-label="Paint"></div><button id="takecar" class="main">Test drive</button><button id="sellcar" class="side" hidden>Sell</button><button id="garageback" class="side">Back</button></aside>
   </section>
 </main>
 <dialog id="login" aria-labelledby="l-title"><header class="sign"><h2 id="l-title">Log in</h2></header>

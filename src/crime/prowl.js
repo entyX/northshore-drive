@@ -3,7 +3,8 @@
  * The rules and the mouse games are in breakin.js; what others see and what police hear goes through crime.js.
  */
 import { dollars } from '../career.js';
-import { ALL_CARS, tierOf, title } from '../cars.js';
+import { known, rankName, rankOf, specOf, title } from '../cars.js';
+import { condition, hurtOf } from '../motors.js';
 import { DAY, dayOf } from '../life-sim/clock.js';
 import { hash, keep } from './rules.js';
 import { Latch, Loot, Till, homeNow, signs, haul, markOf, hitLately, AT, numberOf, tillOf, trust, carPays, ORDER_DAYS } from './breakin.js';
@@ -52,21 +53,21 @@ export class Prowl {
   }
 
   // ---------------------------------------------------------- cars for Dell
-  get order() { const q = this.c?.order; if (q && (q.by < this.C.minute || !ALL_CARS.some((a) => a.id === q.car))) this.c.order = null; return this.c?.order || null; }
+  get order() { const q = this.c?.order; if (q && (q.by < this.C.minute || !known(q.car))) this.c.order = null; return this.c?.order || null; }
   /** Stolen cars standing near him. */
   get car() { const D = this.C.dell, id = this.order?.car, l = this.C.fleet.list.filter((v) => v.stolen && !v.keepsake && v !== this.C.player.car && hyp(v.sim.x - D.x, v.sim.z - D.z) < 28); return l.find((v) => v.spec.id === id) || l[0] || null; }
-  worth(v) { return carPays(tierOf(v.spec), v.wear?.engine ?? 1, this.order?.car === v.spec.id); }
+  worth(v) { return carPays(v.spec.price, condition(hurtOf(v)), this.order?.car === v.spec.id); }
   /** A car that really stands in some parking space, some way off. */
   find() {
-    const F = this.C.fleet, D = this.C.dell, top = trust(this.c.cars), fit = (s, k) => { const x = s[0] / 10, z = s[1] / 10, d = hyp(x - D.x, z - D.z); if (d < 500 || d > 6500 || !F.parked(k)) return null; const spec = F.specAt(s), t = tierOf(spec); return t <= top && t >= Math.max(1, top - 1) && !spec.bus && !spec.police ? { car: spec.id, x: Math.round(x), z: Math.round(z), t } : null; };
-    if (top > 2) { const l = [...F.rare.keys()].map((k) => fit(F.byStall.get(k), k)).filter((q) => q?.t === top); if (l.length) return l[Math.floor(Math.random() * l.length)]; } const all = [...F.byStall]; for (let n = 0; n < 400; n++) { const [k, s] = all[Math.floor(Math.random() * all.length)], q = fit(s, k); if (q) return q; } return null;
+    const F = this.C.fleet, D = this.C.dell, top = trust(this.c.cars), fit = (s, k) => { const x = s[0] / 10, z = s[1] / 10, d = hyp(x - D.x, z - D.z); if (d < 500 || d > 6500 || !F.parked(k)) return null; const spec = F.specAt(s), t = rankOf(spec); return t <= top && t >= Math.max(0, top - 3) && !spec.bus && !spec.police ? { car: spec.id, x: Math.round(x), z: Math.round(z), t } : null; };
+    if (top >= 12) { const l = [...F.rare.keys()].map((k) => fit(F.byStall.get(k), k)).filter((q) => q?.t >= 12); if (l.length) return l[Math.floor(Math.random() * l.length)]; } const all = [...F.byStall]; for (let n = 0; n < 400; n++) { const [k, s] = all[Math.floor(Math.random() * all.length)], q = fit(s, k); if (q) return q; } return null;
   }
   /** What Dell adds to his list of answers. pay(n): hands over money. */
   options(pay) {
-    const C = this.C, c = this.c, v = this.car, q = this.order, l = []; if (v) { const n = this.worth(v), mine = q?.car === v.spec.id; l.push({ text: `Hand over the ${v.name}`, sub: dollars(n), run: () => { C.fleet.remove(v); if (mine) { c.order = null; c.cars++; } pay(n); C.deal(mine ? (trust(c.cars) > trust(c.cars - 1) ? 'Exactly right. I will trust you with better ones now.' : 'Exactly right. Come back for the next one.') : 'Not what anybody asked for, but it has wheels.'); } }); }
+    const C = this.C, c = this.c, v = this.car, q = this.order, l = []; if (v) { const n = this.worth(v), mine = q?.car === v.spec.id; l.push({ text: `Hand over the ${v.name}`, sub: `${dollars(n)}${condition(hurtOf(v)) < 0.97 ? `, damaged: ${Math.round(condition(hurtOf(v)) * 100)}% of what it was worth` : ''}`, run: () => { C.fleet.remove(v); if (mine) { c.order = null; c.cars++; } pay(n); C.deal(mine ? (trust(c.cars) > trust(c.cars - 1) ? 'Exactly right. I will trust you with better ones now.' : 'Exactly right. Come back for the next one.') : 'Not what anybody asked for, but it has wheels.'); } }); }
     if (!q) l.push({ text: 'Ask if he needs a car', sub: 'He knows people who do', run: () => this.ask() }); return l;
   }
-  ask() { const C = this.C, q = this.find(); if (!q) return C.deal('Not today. Ask me tomorrow.'); const street = C.street(q.x, q.z), spec = ALL_CARS.find((a) => a.id === q.car); this.c.order = { car: q.car, x: q.x, z: q.z, street, by: Math.round(C.minute + ORDER_DAYS * DAY) }; C.save.write(); C.setRoute({ x: q.x, z: q.z, name: title(spec) }); C.deal(`Somebody wants a ${title(spec)}. I saw one${street ? ` near ${street}` : ' over there'}. ${dollars(carPays(q.t, 1, true))} if it still runs well. You have ${ORDER_DAYS} days, and do not bring police.`); }
+  ask() { const C = this.C, q = this.find(); if (!q) return C.deal('Not today. Ask me tomorrow.'); const street = C.street(q.x, q.z), spec = specOf(q.car); this.c.order = { car: q.car, x: q.x, z: q.z, street, by: Math.round(C.minute + ORDER_DAYS * DAY) }; C.save.write(); C.setRoute({ x: q.x, z: q.z, name: title(spec) }); C.deal(`Somebody wants a ${title(spec)}. I saw one${street ? ` near ${street}` : ' over there'}. It is a ${rankName(spec)}, so ${dollars(carPays(spec.price, 1, true))} if you bring it whole, and less for every dent. You have ${ORDER_DAYS} days, and do not bring police.`); }
   /** The line behind the I key. */
-  line() { const q = this.order; if (!q) return []; const spec = ALL_CARS.find((a) => a.id === q.car), left = Math.max(1, Math.ceil((q.by - this.C.minute) / DAY)); return [{ text: `Show me the ${title(spec)}`, note: `Dell pays ${dollars(carPays(tierOf(spec), 1, true))}, ${left} day${left > 1 ? 's' : ''} left`, run: () => this.C.setRoute({ x: q.x, z: q.z, name: title(spec) }) }]; }
+  line() { const q = this.order; if (!q) return []; const spec = specOf(q.car), left = Math.max(1, Math.ceil((q.by - this.C.minute) / DAY)); return [{ text: `Show me the ${title(spec)}`, note: `Dell pays ${dollars(carPays(spec.price, 1, true))}, ${left} day${left > 1 ? 's' : ''} left`, run: () => this.C.setRoute({ x: q.x, z: q.z, name: title(spec) }) }]; }
 }

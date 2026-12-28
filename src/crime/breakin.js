@@ -33,11 +33,10 @@ export const numberOf = (name) => [...name].reduce((a, c) => (a * 31 + c.charCod
 export const tillOf = (name, type, minute) => Math.round((type === 'market' ? 170 : 260) + hash(numberOf(name), dayOf(minute)) * (type === 'market' ? 330 : 420) + (hourOf(minute) >= 17 ? 150 : 0));
 
 // ---------------------------------------------------------- cars to order
-const PAY = [250, 350, 650, 1500, 3800];
-/** How dear a car Dell trusts somebody with, by how many he has had from them. */
-export const trust = (cars) => (cars >= 6 ? 4 : cars >= 2 ? 3 : 2);
-/** tier 1..4, engine 0..1 (wear.js). ordered: he has a buyer for exactly this one. */
-export const carPays = (tier, engine = 1, ordered = false) => Math.round((PAY[Math.max(0, Math.min(4, tier))] * (ordered ? 1 : 0.4) * (0.4 + 0.6 * Math.max(0, Math.min(1, engine)))) / 10) * 10;
+/** The highest rank of car Dell trusts somebody with, by how many he has had from them. */
+export const trust = (cars) => [5, 6, 8, 9, 10, 11, 13, 14, 15, 17][Math.min(9, cars)];
+/** What he pays: about a quarter of the price for one that was ordered, far less for one that was not, and less again for a damaged one. worth: 0.2 to 1. */
+export const carPays = (price, worth = 1, ordered = false) => Math.max(40, Math.round((price * (ordered ? 0.27 : 0.14) * Math.max(0.1, Math.min(1, worth))) / 10) * 10);
 export const ORDER_DAYS = 3;
 
 // ---------------------------------------------------------- by hand

@@ -13,7 +13,7 @@ const KEYS = {
   footpad: [['L', 'walk'], ['B', 'run'], ['A', 'jump'], ['X', 'open a car'], ['RT', 'punch'], ['RB', 'kick'], ['LT', 'block'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
   carpad: [['RT', 'go'], ['LT', 'brake'], ['A', 'handbrake'], ['LB RB', 'signals'], ['Up', 'radio'], ['X', 'get out'], ['B', 'back to road'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
   gears: [['Q E', 'gear down, up']], gearspad: [['LB RB', 'gear down, up']],
-  car: [['W A S D', 'drive'], ['Space', 'handbrake'], ['F', 'get out'], ['R', 'repair, back to road'], ['Z C', 'signal left, right'], ['X', 'radio'], [', .', 'station'], ['L', 'lights'], ['N', 'address'], ['M', 'map'], ['B', 'camera'], ['Esc', 'menu']],
+  car: [['W A S D', 'drive'], ['Space', 'handbrake'], ['F', 'get out'], ['R', 'back to the road'], ['Z C', 'signal left, right'], ['X', 'radio'], [', .', 'station'], ['L', 'lights'], ['N', 'address'], ['M', 'map'], ['B', 'camera'], ['Esc', 'menu']],
 };
 const CRAFT = {
   paddle: [['W', 'paddle'], ['S', 'back-paddle'], ['A D', 'turn'], ['Shift', 'hard strokes'], ['Space', 'brace, roll up'], ['F', 'get out'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']], motor: [['W', 'throttle'], ['S', 'reverse'], ['A D', 'steer'], ['H', 'horn'], ['F', 'get off'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']], sail: [['A D', 'steer'], ['S', 'let the sail out'], ['Shift', 'lean out'], ['F', 'get off'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']],

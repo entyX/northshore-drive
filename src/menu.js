@@ -25,7 +25,7 @@ function radios(id, items, get, set) {
 }
 /** act: { start, mode, dress, time, quality, look, go, garage, address, volume, loaded } */
 export class Menu {
-  constructor(save, act) { this.save = save; this.act = act; for (const b of $('#pages').children) b.onclick = () => this.page(b.dataset.page); this.kind = 'solo'; this.fileForm(); this.build(); for (const [b, f] of [['#go', act.go], ['#togarage', act.garage], ['#toaddress', act.address]]) $(b).onclick = () => this.ask(f); for (const b of ['#go', '#togarage', '#toaddress']) $(b).disabled = false; this.files(); this.onlineForm(); }
+  constructor(save, act) { this.save = save; this.act = act; for (const b of $('#pages').children) b.onclick = () => this.page(b.dataset.page); this.kind = 'solo'; this.fileForm(); this.build(); for (const [b, f] of [['#go', act.go], ['#toaddress', act.address]]) $(b).onclick = () => this.ask(f); for (const b of ['#go', '#toaddress']) $(b).disabled = false; this.files(); this.onlineForm(); }
   /** Shows one page of the menu. */
   page(name) { this.at = name; for (const b of $('#pages').children) { const on = b.dataset.page === name; b.setAttribute('aria-selected', String(on)); $(`#p-${b.dataset.page}`).hidden = !on; } this.act.page?.(name); if (name === 'you') this.act.closeup?.(this.tab === 'hair' || this.tab === 'extras'); }
   build() {
