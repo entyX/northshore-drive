@@ -4,7 +4,7 @@
  */
 import { Station, clamp } from '../work/station.js';
 const BUSY = 0, TURN = 1, WATCH = 2, SAY = ['', 'Turning round', 'Looking at you'], usd = (n) => `$${n}`;
-class Sneak extends Station {
+export class Sneak extends Station {
   constructor(cfg, o) { super({ n: 1, ...cfg }, o); this.limit = Infinity; this.heed = 0; this.caught = false; this.took = []; this.did = {}; this.eye = BUSY; this.eyeT = 2.4 + this.rnd() * 1.5; this.on = null; this.out = cfg.out || 'Walk away'; }
   get left() { return null; } get score() { return this.caught ? 0 : 1; }
   /** Somebody looks round every now and then, with a moment's warning. */

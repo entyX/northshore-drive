@@ -16,6 +16,7 @@ import { Hiring } from './life-sim/hiring.js';
 import { menuFor, driveThru, listed, bill, STAFF_MEAL } from './life-sim/food.js';
 import { rim, pointTo } from './maps.js';
 import { visitOf, wallNear, behind, doorText } from './inside/visit.js';
+import { Jail } from './crime/jailer.js';
 const $ = (s) => document.querySelector(s), REACH = 3.2, WINDOW = 24, SHIFT = 4 * HOUR, LOOKS = { shift: ['#f2b01e', '#14201c', '$'], run: ['#2f7fd6', '#ffffff', '▣'], lot: ['#c4372e', '#ffffff', '⛍'], home: ['#00634a', '#ffffff', '⌂'], food: ['#7a4a21', '#ffffff', '¶'], bed: ['#4b4fa3', '#ffffff', 'z'], wash: ['#1f7f93', '#ffffff', '~'], desk: ['#2c5f4c', '#ffffff', '?'], court: ['#12395c', '#ffffff', '§'], drop: ['#ff6a2b', '#ffffff', '↓'] };
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`, miles = (m) => (m < 300 ? `${Math.round((m * 3.28) / 50) * 50}\u00a0ft` : `${(m / 1609.3).toFixed(1)}\u00a0mi`);
 
@@ -55,6 +56,10 @@ export class Campaign {
   get cars() { return this.save.slot.owned.length; }
   /** Nobody serves, hires or puts up someone the police are after. */
   get wanted() { return !!this.c && this.c.wanted > 0; }
+  /** Serving time: src/crime/jailer.js. */
+  get jail() { return !!this.c && !!this.crime?.c?.jail; }
+  /** What the player wears right now. */
+  get look() { const l = this.save.slot.look; return this.jail ? Jail.suit(l) : l; }
   leave() { this.job = null; this.hiring.at = null; this.target = null; this.goal = ''; this.orderAt = null; this.bag.visible = false; }
   /** Why the player may not jump across the map in this mode. Moving a few steps, as when a car is brought round, is fine. */
   refuse(trip) { const b = this.player.body; if (this.on && trip.driving && !this.cars) return 'You do not have a car yet'; return this.on && Math.hypot(trip.x - b.x, trip.z - b.z) > 60 ? 'No shortcuts in the campaign. Walk there, or drive' : ''; }
@@ -110,6 +115,7 @@ export class Campaign {
   }
   /** How long to sleep, and what it does. */
   bed(p) {
+    if (this.jail) return this.crime.court.jail.bunk();
     const c = this.c, l = this.life; if (c.cash < p.cost) return this.toast(`A room costs ${dollars(p.cost)}, and you have ${dollars(c.cash)}`); const list = p.hotel ? sleeps(l).slice(-1) : sleeps(l);
     this.sheet.open({ title: p.name, sub: timeText(l.minute), text: `Your energy is ${Math.round(l.energy)} of 100.${p.energy < 100 ? ` You never sleep as well here as in a real bed: ${p.energy} is the most you will wake up with.` : ''}`, rows: list.map((s) => ({ text: s.text, note: `${p.cost ? `${dollars(p.cost)}, energy` : 'Energy'} ${Math.round(rested(l, p, s.minutes / HOUR))}`, off: rested(l, p, s.minutes / HOUR) - l.energy < 1 && !p.wash ? 'You are not tired' : '', run: () => this.asleep(p, s.minutes) })), close: 'Get up', quit: () => this.inside.getUp() });
   }
@@ -177,7 +183,7 @@ export class Campaign {
 
   // ---------------------------------------------------------- every frame
   /** What maps draw: [x, z, kind]. Places with nothing to offer yet are left out. */
-  pins() { const c = this.c; if (!c) return []; const l = c.run ? [] : [...this.near, ...this.places].filter((p) => !p.jobs.length || p.jobs.some((j) => !closed(c, j, this.cars))).map((p) => [p.x, p.z, p.kind]); if (c.run) { const s = c.run.stops[c.run.done]; l.push([s.x, s.z, 'drop']); } const law = this.crime?.court; if (law?.goal) l.push([law.door.x, law.door.z, 'court']); return l; }
+  pins() { const c = this.c; if (!c) return []; const l = c.run ? [] : [...this.near, ...this.places].filter((p) => !p.jobs.length || p.jobs.some((j) => !closed(c, j, this.cars))).map((p) => [p.x, p.z, p.kind]); if (c.run) { const s = c.run.stops[c.run.done]; l.push([s.x, s.z, 'drop']); } const law = this.crime?.court; if (law?.goal && !this.jail) l.push([law.door.x, law.door.z, 'court']); return l; }
   map(g, at) { const b = this.player.body; for (const [x, z, k] of this.pins()) { const [px, py] = at(x, z), out = rim(px, py); if (out) { if (k === 'drop') pointTo(g, out, Math.hypot(x - b.x, z - b.z), '#b3261e'); continue; } g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.badges[k].c, px - 16, py - 16, 32, 32); } }
   /** Behind a menu in a shared game: the town's clock and a delivery go on, but nobody gets hungry from reading a menu. */
   wait(dt) { const l = this.life, was = Object.fromEntries(Object.keys(NEEDS).map((k) => [k, l[k]])), gone = pass(l, dt * PACE); Object.assign(l, was); if (gone.days) this.report({ ...gone, low: [] }); if (this.c.run) this.c.run.t += dt; }
@@ -185,9 +191,9 @@ export class Campaign {
     this.crime?.update(dt, going, live);
     const c = this.c; this.group.visible = !!c; if ($('#career').hidden === !!c) $('#career').hidden = !c; if (!c) { if (this.bag.visible) this.bag.visible = false; return; } const P = this.player, b = P.body; this.bag.visible = !!c.run && P.walking; if (!live) { if (going) this.wait(dt); return; }
     const l = this.life, gone = pass(l, dt * PACE); if (gone.days || gone.low.length) this.report(gone); this.hold = Math.max(0, this.hold - dt); if ((P.walking || P.driving) && !this.hold) { const why = spent(l); if (why) return this.faint(why); }
-    if (c.run) c.run.t += dt; if (this.inside?.on) { this.target = null; this.group.visible = false; if ((this.t -= dt) <= 0) { this.t = 0.2; if (!this.hold) this.hiring.update(); this.show(c, b, c.run?.stops[c.run.done]); } return; }
+    if (c.run) c.run.t += dt; if (this.inside?.on) { this.target = null; this.group.visible = false; if ((this.t -= dt) <= 0) { this.t = 0.2; if (!this.hold && !this.jail) this.hiring.update(); this.show(c, b, c.run?.stops[c.run.done]); } return; }
     const T = (this.clock = (this.clock || 0) + dt), s = c.run?.stops[c.run.done]; this.drop.visible = !!s; if (s) { this.drop.position.set(s.x, terrain(this.w, s.x, s.z), s.z); this.drop.userData.s.position.y = 2.7 + Math.sin(T * 2) * 0.12; } this.target = null; let bd = REACH; if (P.walking && !P.walker.air) { if (s) { if (Math.hypot(s.x - b.x, s.z - b.z) < REACH + 0.6) this.target = 'drop'; } if (!this.target) for (const p of s ? this.near : [...this.places, ...this.near]) { const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < bd) { bd = d; this.target = p; } } if (!this.target) this.target = this.wall(b); } else if (P.driving && b.speed < 0.6) { bd = WINDOW; for (const p of this.near) { const d = p.drive ? Math.hypot(p.x - b.x, p.z - b.z) : 99; if (d < bd) { bd = d; this.target = p; } } }
-    if ((this.t -= dt) > 0) return; this.t = 0.2; this.eatsNear(b); if (!this.hold) this.hiring.update(); for (const p of [...this.places, ...this.near]) { const d = Math.hypot(p.x - b.x, p.z - b.z), open = !p.jobs.length || p.jobs.some((j) => !closed(c, j, this.cars)); p.mark.visible = p.kind === 'food' || (d < 420 && !c.run && open); p.mark.userData.s.position.y = 2.7; p.mark.userData.s.scale.setScalar(Math.min(4.5, Math.max(0.7, d * 0.035))); p.mark.userData.s.visible = d > (P.driving ? 16 : 5); } if (s) { const d = Math.hypot(s.x - b.x, s.z - b.z), q = this.drop.userData.s; q.scale.setScalar(Math.min(7, Math.max(0.7, d * 0.035))); q.visible = d > 5; } this.show(c, b, s);
+    if ((this.t -= dt) > 0) return; this.t = 0.2; this.eatsNear(b); if (!this.hold && !this.jail) this.hiring.update(); for (const p of [...this.places, ...this.near]) { const d = Math.hypot(p.x - b.x, p.z - b.z), open = !p.jobs.length || p.jobs.some((j) => !closed(c, j, this.cars)); p.mark.visible = p.kind === 'food' || (d < 420 && !c.run && open); p.mark.userData.s.position.y = 2.7; p.mark.userData.s.scale.setScalar(Math.min(4.5, Math.max(0.7, d * 0.035))); p.mark.userData.s.visible = d > (P.driving ? 16 : 5); } if (s) { const d = Math.hypot(s.x - b.x, s.z - b.z), q = this.drop.userData.s; q.scale.setScalar(Math.min(7, Math.max(0.7, d * 0.035))); q.visible = d > 5; } this.show(c, b, s);
   }
   /** The building the player has walked up to, if any: looked up five times a second. */
   wall(b) { if (atShop(b.x, b.z, -5) || inGrounds(b.x, b.z)) return null; /* the bike shop and the stadium are walked into */ if (Math.abs(this.clock - (this.walled || 0)) > 0.2) { this.walled = this.clock; const a = wallNear(this.w, this.ground, b.x, b.z, 1.15); if (!a) this.wallAt = null; else if (this.wallAt?.i !== a.i || Math.hypot(this.wallAt.x - b.x, this.wallAt.z - b.z) > 6) this.wallAt = { ...behind(this.w, this.ground, a, b.x, b.z), i: a.i }; } return this.wallAt || null; }

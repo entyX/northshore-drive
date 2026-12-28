@@ -43,8 +43,8 @@ export class Character {
   /** Where things are held or worn: hands and shins that move with the body. k: 1 on the left, -1 on the right. */
   get arms() { return (this.arms_ ||= [[1, 3], [-1, 5]].map(([k, i]) => { const hand = new THREE.Group(); hand.position.y = -0.235; this.joints[i + 1].add(hand); return { k, up: this.joints[i], low: this.joints[i + 1], hand }; })); }
   get legs() { return (this.legs_ ||= [7, 10].map((i) => ({ up: this.joints[i], low: this.joints[i + 1], foot: this.joints[i + 2] }))); }
-  /** Puts on a look from looks.js. */
-  dress(look) { const L = cleanLook(look), [w, h] = SIZES[L.height]; this.mesh.geometry.dispose(); this.mesh.geometry = shape(L); this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.2); this.tall = h; this.root.scale.set(w, h, w); }
+  /** Puts on a look from looks.js. look.suit: colours by part that are not among the choices, as for clothes from a jail. */
+  dress(look) { const L = { ...cleanLook(look), suit: look?.suit }, [w, h] = SIZES[L.height]; this.mesh.geometry.dispose(); this.mesh.geometry = shape(L); this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.2); this.tall = h; this.root.scale.set(w, h, w); }
   dispose() { this.mesh.geometry.dispose(); this.mesh.skeleton.dispose(); this.mat.dispose(); }
   setEnv(tex) { this.mat.envMap = tex; this.mat.envMapIntensity = 0.5; this.mat.needsUpdate = true; }
   /** a: { speed, air, landed, sit 0..1, low: height of the hips when seated, reach 0..1, grade, over(P): a last change to the pose, act: { name, t, side } a clip from rig.js laid over walking } */

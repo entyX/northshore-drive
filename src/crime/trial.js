@@ -1,8 +1,9 @@
 /** The two talks after an arrest, done on the same bench as the work: the photo and the detective's questions, and the hearing in court. */
+import { days } from './jail.js';
 import { Station, clamp } from '../work/station.js';
 import { PARTS, anyLook, packLook } from '../looks.js';
 import { CHARGES, LAWYERS, claims, reply, hearing, weigh, jury, verdict, judgeOf, strength, caseWords } from './court.js';
-const list = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]), low = (t) => t[0].toLowerCase() + t.slice(1), names = (types) => list(types.map((t, i) => (i ? low(CHARGES[t].name) : CHARGES[t].name))), days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`, usd = (n) => `$${n.toLocaleString('en-US')}`;
+const list = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]), low = (t) => t[0].toLowerCase() + t.slice(1), names = (types) => list(types.map((t, i) => (i ? low(CHARGES[t].name) : CHARGES[t].name))), usd = (n) => `$${n.toLocaleString('en-US')}`;
 export { names, days, usd };
 /** Somebody dressed for work or for court: no bags and no hats. colour: of the top, by its place in the list. */
 const SUIT = {}, suit = (n, colour) => (SUIT[`${n}|${colour}`] ||= packLook({ ...anyLook(n), hat: 0, bag: 0, top: PARTS.top.of.indexOf('Blazer'), topColour: colour, legs: PARTS.legs.of.indexOf('Dress trousers'), legsColour: 2 })), plain = (n) => (SUIT[n] ||= packLook({ ...anyLook(n), hat: 0, bag: 0 }));

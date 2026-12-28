@@ -63,7 +63,7 @@ const LEGS = [{ loose: 0.006, end: -0.812, hem: 0.056, kind: 4 }, { loose: 0.012
 
 /** The mesh of one look. */
 export function shape(L) {
-  const M = new Mesh(), B = BUILDS[L.build], pick = (k) => PARTS[k].colours[L[k]], skin = pick('skin'), hair = pick('hairColour'), top = pick('topColour'), low = pick('legsColour'), shoe = pick('shoesColour'), extra = pick('extraColour'), T = TOPS[L.top], G = LEGS[L.legs], dark = shade(top, 0.72);
+  const M = new Mesh(), B = BUILDS[L.build], pick = (k) => L.suit?.[k] || PARTS[k].colours[L[k]], skin = pick('skin'), hair = pick('hairColour'), top = pick('topColour'), low = pick('legsColour'), shoe = pick('shoesColour'), extra = pick('extraColour'), T = TOPS[L.top], G = LEGS[L.legs], dark = shade(top, 0.72);
   // ---- how skin and cloth follow the joints
   const side = (x) => smooth(-0.03, 0.03, x), trunk = (x, y) => { const c = smooth(CY - 0.03, CY + 0.12, y), f = 0.5 * smooth(CY - 0.05, CY - 0.17, y), s = side(x), a = 0.42 * smooth(0.115, 0.175, Math.abs(x)) * smooth(CY + 0.25, CY + 0.33, y); return [[CHEST, c * (1 - a)], [x > 0 ? 3 : 5, c * a], [HIPS, (1 - c) * (1 - f)], [7, (1 - c) * f * s], [10, (1 - c) * f * (1 - s)]].sort((p, q) => q[1] - p[1]); };
   const arm = (k) => { const u = k > 0 ? 3 : 5; return (x, y) => { const c = 0.8 * smooth(SY - 0.03, SY + 0.06, y), e = smooth(SY - 0.275 + 0.05, SY - 0.275 - 0.05, y); return [[CHEST, c], [u, (1 - c) * (1 - e)], [u + 1, (1 - c) * e]]; }; }, leg = (k) => { const u = k > 0 ? 7 : 10; return (x, y) => { const h = 0.7 * smooth(STAND - 0.05, STAND + 0.06, y), n = smooth(0.485 + 0.06, 0.485 - 0.06, y); return [[HIPS, h], [u, (1 - h) * (1 - n)], [u + 1, (1 - h) * n]]; }; };

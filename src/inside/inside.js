@@ -9,6 +9,7 @@ import { menuFor, listed } from '../life-sim/food.js';
 import { Floor, planOf, busy, closesIn } from './plans.js';
 import { openNow } from './visit.js';
 import { build, meal, STYLE } from './props.js';
+import { ORANGE } from '../crime/jail.js';
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), PI = Math.PI, hex = (c) => parseInt(c.slice(1), 16), REACH = 1.25, GUESTS = 13;
 /** Things people say, by who they are. */
 const SAY = {
@@ -56,7 +57,7 @@ export class Inside {
   /** Two steps in from the door, on the way to the middle of the room. */
   step(e, way) { const z = e.z - 1.7; return this.floor.hit(e.x, z, 0.4, 0) ? (way?.[1] ? { x: way[1][0], z: way[1][1] } : e) : { x: e.x, z }; }
   /** Small round signs over what can be done here, the same ones as on the map. */
-  signs() { const v = this.v, K = { order: v.food && 'food', work: v.jobs.length && 'shift', bed: v.bed && 'bed', wash: (v.wash || v.home || v.back) && 'wash', desk: v.desk && 'desk', checkin: v.bed?.hotel && 'bed', cook: 'food' }, seen = new Set(); this.marks = []; for (const s of this.R.spots) { const k = K[s.kind]; if (!k || s.hide || s.kind !== 'bed' && seen.has(s.kind)) continue; seen.add(s.kind); const m = new THREE.Sprite(this.camp.badges[k].m), f = s.kind === 'bed' ? 0 : 0.5; m.position.set(s.x + Math.sin(s.h) * f, 2.02, s.z + Math.cos(s.h) * f); m.scale.setScalar(0.34); m.renderOrder = 5; this.room.add(m); this.marks.push(m); } }
+  signs() { const v = this.v, K = { order: v.food && 'food', work: v.jobs.length && 'shift', bed: v.bed && 'bed', wash: (v.wash || v.home || v.back) && 'wash', desk: v.desk && 'desk', checkin: v.bed?.hotel && 'bed', cook: 'food', ...(v.jail ? { kitchen: 'shift', laundry: 'shift', books: 'shift', tray: 'food' } : {}) }, seen = new Set(); this.marks = []; for (const s of this.R.spots) { const k = K[s.kind]; if (!k || s.hide || s.kind !== 'bed' && seen.has(s.kind)) continue; seen.add(s.kind); const m = new THREE.Sprite(this.camp.badges[k].m), f = s.kind === 'bed' ? 0 : 0.5; m.position.set(s.x + Math.sin(s.h) * f, 2.02, s.z + Math.cos(s.h) * f); m.scale.setScalar(0.34); m.renderOrder = 5; this.room.add(m); this.marks.push(m); } }
   clear() { if (!this.on) return; for (const id of [...(this.together?.mates.keys() || [])]) this.together.drop(id); this.scene.remove(this.room); this.room.userData.dispose(); for (const p of this.people) p.meal?.userData.dispose(); for (const m of this.scene.children.filter((o) => o.userData.dishes)) this.scene.remove(m); this.drop(); this.seat = null; this.lie = null; this.order1 = null; }
   /** Out of the door and onto the pavement. */
   leave() { this.cut(() => { this.finish(true); const d = this.door; this.close(); this.player.walk(d.x, d.z, d.h, d.y); this.cams.reset(this.player.walker, false); this.moved?.(); }); }
@@ -65,16 +66,16 @@ export class Inside {
   get shut() { return !openNow(this.v, this.camp.life.minute); }
 
   // ---------------------------------------------------------- people
-  add(tag, x, z, h, o) { const p = new Person(tag, x, z, h, o); this.people.push(p); return p; }
-  staff() { if (this.shut && this.v.type !== 'hotel') return; const S = STYLE[this.R.type]; this.R.staff.forEach((q, i) => { const p = this.add(this.R.seed % 9973 + i * 131 + 7, q.x, q.z, q.h, { role: q.role, seat: q.sit ? q : null, low: q.sit ? 0.57 : 0.55, y: q.y || 0, face: q.h, home: q, S: q.sit ? 1 : 0, types: q.sit }); if (q.role !== 'run') p.uniform(this.R.type === 'campus' || this.R.type === 'office' || this.R.type === 'school' ? ['#4b5f6d', '#6d5a4b', '#e6e2d8', '#3c4a42'][i % 4] : S.back === '#eef3f1' ? '#4d8a8a' : S.back, q.coat); }); }
+  add(tag, x, z, h, o) { const p = new Person(tag, x, z, h, o); this.people.push(p); if (this.v.jail) { const g = p.role === 'guard'; p.uniform(g ? '#22344d' : ORANGE); if (!g) p.wear.c[1] = hex(ORANGE); } return p; }
+  staff() { if (this.shut && this.v.type !== 'hotel') return; const S = STYLE[this.R.type]; this.R.staff.forEach((q, i) => { const p = this.add(this.R.seed % 9973 + i * 131 + 7, q.x, q.z, q.h, { role: q.role, seat: q.sit ? q : null, low: q.sit ? 0.57 : 0.55, y: q.y || 0, face: q.h, home: q, S: q.sit ? 1 : 0, types: q.sit }); if (q.role !== 'run' && !this.v.jail) p.uniform(this.R.type === 'campus' || this.R.type === 'office' || this.R.type === 'school' ? ['#4b5f6d', '#6d5a4b', '#e6e2d8', '#3c4a42'][i % 4] : S.back === '#eef3f1' ? '#4d8a8a' : S.back, q.coat); }); }
   /** How many guests the hour brings. */
-  get wanted() { if (this.shut || ['room', 'home'].includes(this.R.type)) return 0; const cap = { low: 5, medium: 8 }[this.S.quality] || GUESTS; return Math.min(cap, Math.round((this.seats.filter((s) => s.table || s.soft).length * 0.5 + this.R.roam.length * 0.6) * busy(this.R.type, hourOf(this.camp.life.minute)))); }
+  get wanted() { if (this.v.jail) { const h = hourOf(this.camp.life.minute); return h < 7 || h >= 21 ? 2 : 8; } if (this.shut || ['room', 'home'].includes(this.R.type)) return 0; const cap = { low: 5, medium: 8 }[this.S.quality] || GUESTS; return Math.min(cap, Math.round((this.seats.filter((s) => s.table || s.soft).length * 0.5 + this.R.roam.length * 0.6) * busy(this.R.type, hourOf(this.camp.life.minute)))); }
   guests() { const n = this.wanted, r = this.dice(); for (let i = 0; i < n; i++) { const s = r() < 0.75 || !this.R.roam.length ? this.freeSeat(r) : null; if (s) this.sitDown(this.add(Math.floor(r() * 9000) + 100, s.x, s.z, s.h, { S: 1 }), s, r() < 0.7); else if (this.R.roam.length) { const [x, z] = this.R.roam[Math.floor(r() * this.R.roam.length)], c = this.floor.free(x + r() - 0.5, z + r() - 0.5); if (c) this.browse(this.add(Math.floor(r() * 9000) + 100, x, z, r() * 6, { shops: true })); } } }
   dice() { let s = (this.R.seed + Math.floor(this.camp.life.minute / 40) * 7919) % 2147483646 + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
   freeSeat(r = Math.random) { const l = this.seats.filter((s) => !s.by && !(this.seat?.s === s) && (s.table || s.soft)), quiet = l.filter((s) => !s.set || !this.seats.some((q) => q.by && q.set === s.set)), from = quiet.length && r() < 0.65 ? quiet : l; return from[Math.floor(r() * from.length)] || null; }
   sitDown(p, s, eats) { s.by = p; p.seat = s; p.face = s.h; p.x = s.x; p.z = s.z; p.low = s.y + 0.09; p.path = null; const food = this.v.food && s.table && eats; p.eats = !!food; if (food && this.people.filter((q) => q.meal).length < 7) { const m = menuFor(this.v.name).items, a = m[(p.tag * 7) % m.length].name; p.meal = meal([a], false); p.meal.position.set(s.table.x, s.table.y, s.table.z); p.meal.rotation.y = s.h; this.scene.add(p.meal); } p.wait = 40 + (p.tag % 60); p.after = () => this.goOut(p); }
   rise(p) { const s = p.seat; if (!s) return; s.by = null; p.seat = null; p.face = undefined; p.eats = false; p.low = 0.55; if (p.meal) { this.scene.remove(p.meal); p.meal.userData.dispose(); p.meal = null; } const c = this.stand(s); p.x = c.x; p.z = c.z; }
-  goOut(p) { this.rise(p); const e = this.R.exit; p.go(this.floor.path(p.x, p.z, e.x, e.z), () => { this.people = this.people.filter((q) => q !== p); }); }
+  goOut(p) { this.rise(p); if (this.v.jail) { const s = Math.random() < 0.6 && this.freeSeat(); if (!s) return this.browse(p); s.by = p; const c = this.stand(s); return p.go(this.floor.path(p.x, p.z, c.x, c.z), () => this.sitDown(p, s, false)); } const e = this.R.exit; p.go(this.floor.path(p.x, p.z, e.x, e.z), () => { this.people = this.people.filter((q) => q !== p); }); }
   browse(p) { const l = this.R.roam, [x, z] = l[Math.floor(Math.random() * l.length)]; p.role = 'guest'; p.go(this.floor.path(p.x, p.z, x + Math.random() * 0.8 - 0.4, z + Math.random() * 0.8 - 0.4), () => { p.face = p.h + (Math.random() < 0.5 ? 1 : -1) * 1.57; p.wait = 3 + Math.random() * 7; p.after = () => { p.face = undefined; if (Math.random() < 0.2 || this.shut) this.goOut(p); else this.browse(p); }; }); }
   /** Somebody new comes in, orders, and sits down or takes it away. */
   arrive() {
@@ -91,14 +92,14 @@ export class Inside {
   offer() {
     const W = this.W, C = this.camp, c = C.c, v = this.v, R = this.R, m = this.mine; if (this.busy) return null; if (this.lie) return { text: 'Get up', run: () => this.getUp() };
     if (this.seat) { const s = this.seat.s; if (m?.stage === 'table') return m.t > 0 ? { text: 'Get up', sub: 'You can take your time', run: () => this.getUp() } : { text: 'Eat', sub: listed(m.items), run: () => { m.t = 0.001; } }; if (this.order1 && this.order1.stage === 'making' && R.waiter) return { text: 'Get up', sub: 'Your food is on its way', run: () => this.getUp() }; if (v.food && R.waiter && s.table && !this.shut) return { text: 'Look at the menu', sub: `${v.name}. Press F to get up`, run: () => this.order(v.name, (l) => this.ordered(l), (n) => { this.tab = Math.round(((this.tab || 0) + n) * 100) / 100; }) }; return { text: 'Get up', run: () => this.getUp() }; }
-    const near = (x, z, r = REACH) => Math.hypot(W.x - x, W.z - z) < r, e = R.exit; if (near(e.x, e.z, 1.15)) return v.back ? { text: 'Go back to the lobby', sub: v.back.name, run: () => this.lobby() } : { text: 'Go outside', sub: m ? 'You can eat on the way' : v.home ? 'Your apartment' : v.name, run: () => (this.tab ? C.crime.bill(v, this.tab) : this.leave()) };
+    const near = (x, z, r = REACH) => Math.hypot(W.x - x, W.z - z) < r, e = R.exit; if (near(e.x, e.z, 1.15)) return v.jail ? v.jail.gate() : v.back ? { text: 'Go back to the lobby', sub: v.back.name, run: () => this.lobby() } : { text: 'Go outside', sub: m ? 'You can eat on the way' : v.home ? 'Your apartment' : v.name, run: () => (this.tab ? C.crime.bill(v, this.tab) : this.leave()) };
     if (this.order1?.stage === 'ready' && near(this.order1.x, this.order1.z, 1.6)) return { text: 'Take your food', sub: listed(this.order1.items), run: () => this.take() };
     let best = null, bd = REACH; for (const s of R.spots) { const d = Math.hypot(W.x - s.x, W.z - s.z), o = d < bd && !s.hide && this.at(s, c); if (o) { bd = d; best = o; } } if (best && !(m && bd > 0.6)) return best;
     let q = null, qd = m ? 1.25 : 0.95; for (const s of this.seats) { const d = Math.hypot(W.x - s.x, W.z - s.z); if (!s.by && d < qd && (!m || s.table)) { qd = d; q = s; } } if (q) return { text: 'Sit down', sub: m ? `With your ${m.items[0].name.toLowerCase()}` : v.food && R.waiter && q.table ? 'And look at the menu' : '', run: () => this.sit(q) }; if (best) return best;
     let who = null, wd = 1.5; for (const p of this.people) { const d = Math.hypot(W.x - p.x, W.z - p.z); if (d < wd && !p.path) { wd = d; who = p; } } this.you.near = who; return who ? { text: 'Talk', quiet: true, run: () => this.talk(who) } : null;
   }
   at(s, c) {
-    const C = this.camp, v = this.v, shut = this.shut, name = v.name; switch (s.kind) {
+    const C = this.camp, v = this.v, shut = this.shut, name = v.name; if (v.jail) return v.jail.at(s); switch (s.kind) {
       case 'order': return !v.food || this.mine || this.order1 ? null : shut ? { text: 'The kitchen is closed', run: () => {} } : { text: 'Order at the counter', sub: `${menuFor(name).title}. You have ${C.money(c.cash)}`, run: () => this.order(name, (l) => this.ordered(l)) };
       case 'work': { const f = this.together?.at(v); if (f && !v.back) return this.together.prompt(f); } return !v.jobs.length ? null : shut && !v.jobs.some((j) => C.expects(j)) ? { text: 'Nobody is here to ask about work', run: () => {} } : v.jobs.length > 1 ? { text: 'Ask about work', sub: v.jobs.map((j) => j.role).join(', '), run: () => C.askWork(v) } : C.jobLine(v.jobs[0], v.place);
       case 'bed': { const b = v.bed || { id: 'sofa', name, energy: 70, cost: 0 }; return { text: s.text || 'Lie down', sub: v.home ? timeText(C.life.minute) : b.energy < 100 ? 'Free, but not as good as a bed' : '', run: () => this.lieDown(s, b) }; }
@@ -109,7 +110,7 @@ export class Inside {
   use() { const o = this.offer(); o?.run(); return !!o; }
   /** F: stand up. */
   up() { if (this.seat || this.lie) this.getUp(); }
-  talk(p) { const l = SAY[p.role === 'guest' ? (p.shops ? 'shop' : 'guest') : p.role] || SAY.desk; p.said = (p.said ?? p.tag) + 1; this.toast(this.shut ? 'We are closing up' : l[p.said % l.length]); }
+  talk(p) { if (this.v.jail) return this.v.jail.talk(p); const l = SAY[p.role === 'guest' ? (p.shops ? 'shop' : 'guest') : p.role] || SAY.desk; p.said = (p.said ?? p.tag) + 1; this.toast(this.shut ? 'We are closing up' : l[p.said % l.length]); }
 
   // ---------------------------------------------------------- eating
   /** Paid. At a counter it is called out; at a table somebody brings it. */

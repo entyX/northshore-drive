@@ -2,6 +2,15 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.18 – Serving Time (27 December 2026)
+
+- **Jail is a place now:** a sentence in the campaign no longer just skips the time. You live in the North County Detention Center, in orange, with a bunk, a kitchen, a laundry, a phone and people to talk to. In a hurry? Lie down on your bunk and let a night, a week or the whole sentence go by.
+- **Work:** wash dishes, sort laundry or shelve books, up to twice a day. Good work takes up to a third off your sentence and pays in noodles, which are money in there.
+- **Pass the time:** play twenty-one for noodles or lift weights. The more people know you, the less trouble finds you.
+- **Trouble:** somebody may want your noodles. Pay, stand your ground, or tell a guard, and live with what the others think of it.
+- **The phone:** ask your landlord to hold your apartment before four weeks are up, have your lawyer ask for less time, or order noodles.
+- **The laundry cart:** work in the laundry twice and you learn when the truck leaves. Get in and under the sheets while the guard looks away. If it works, every officer in Bothell is after you and the days you had left stay open. If it does not, you spend three days alone and lose the time you worked off.
+
 ## 2.17 – Day in Court (27 December 2026)
 
 - **Getting caught:** in the campaign, police no longer take all your money. You are charged with what they know about, have your photo taken, and talk to a detective. Some of what the detective says is made up: deny that and the case gets weaker, deny something true and it gets stronger. You can also say nothing, admit it, or ask for a lawyer.
