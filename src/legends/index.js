@@ -21,8 +21,10 @@ import { isBoyTiger, rollIncursion, WEAPONS, SLOTS, weaponFor, scramble, press, 
 import * as shapes from './shapes.js';
 import { Debris, Bolts, Anthem } from './havoc.js';
 import { Mirror } from './mirror.js';
+import { flyPose, overlay, LEN } from './moves.js';
+import { turns } from '../rig.js';
 
-const STORE = 'northshore-drive.legends', hyp = Math.hypot, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const STORE = 'northshore-drive.legends', ease = (t) => t * t * (3 - 2 * t), hyp = Math.hypot, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), DIR = new THREE.Vector3();
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const AGENCY = { ...HEAVY[0], id: 'agency-suv', name: 'Agency Suburban', maker: 'Chevrolet', model: 'Suburban, armoured', corps: undefined, seats: undefined, coat: '#0b0c0e', police: false, siren: 'police', top: 74, tq: HEAVY[0].tq.map(([r, t]) => [r, Math.round(t * 1.35)]), gadgets: true, source: 'An armoured agency SUV for the game. Every figure is made up.' };
@@ -32,7 +34,7 @@ export class Legends {
   constructor(C) {
     this.C = C; const { scene, events } = C; this.all = this.read(); this.data = freshLegend(); this.slot = '';
     this.debris = new Debris(scene); this.bolts = new Bolts(scene); this.anthem = new Anthem(C.sound); this.planet = new Mirror(scene, C.ground, C.w); this.altRazed = new Set();
-    this.hammer = shapes.hammer(); this.kit = shapes.armour(); this.cape = this.kit.cape; this.worn = null; this.guns = {}; this.hand = 'hands'; this.flying = false; this.v = new THREE.Vector3(); this.thrown = null; this.cool = { fire: 0, bolt: 0, gadget: 0, badge: 0, clap: 0, storm: 0, swing: 0 }; this.charging = null; this.combo = 0; this.since = 9; this.swings = []; this.storm = null; this.reload = 0;
+    this.hammer = shapes.hammer(); this.kit = shapes.armour(); this.cape = this.kit.cape; this.worn = null; this.guns = {}; this.hand = 'hands'; this.flying = false; this.v = new THREE.Vector3(); this.thrown = null; this.cool = { fire: 0, bolt: 0, gadget: 0, badge: 0, clap: 0, storm: 0, swing: 0 }; this.charging = null; this.anim = null; this.pitch = 0; this.combo = 0; this.since = 9; this.swings = []; this.storm = null; this.reload = 0;
     this.jets = []; this.missiles = []; this.rockets = []; this.traps = []; this.fires = []; this.razed = new Set(); this.five = 0; this.jetT = 0; this.rollT = 0; this.nameT = 0; this.t = 0; this.held = false; this.placed = false; this.assaults = []; this.rift = null; this.planting = null; this.ending = null; this.tryout = null; this.mission = null; this.say = null;
     this.forced = typeof location !== 'undefined' && /incursion/i.test(location.search + location.hash);
     this.dom(); this.wrapLaw(); this.mouse();
@@ -46,9 +48,9 @@ export class Legends {
   keep() { this.all[this.slot] = this.data; try { localStorage.setItem(STORE, JSON.stringify(this.all)); } catch { /* storage blocked */ } }
   load() { const { save } = this.C; this.slot = slotKey(save.mode, save.file); this.data = cleanLegend(this.all[this.slot]); this.tiger = false; this.checkName(true); this.dress(); }
   get mighty() { return !!this.data.mighty; }
-  /** BoyTiger, by the name in Friends, the login, or in the campaign the name of the file. */
+  /** BoyTiger, by the name in Friends, or in the campaign the name of the file. */
   checkName(quiet) {
-    const { S, cloud, save } = this.C, t = isBoyTiger(S?.name, cloud?.user, save.mode === 'campaign' ? save.file?.name : ''); if (t === this.tiger) return; this.tiger = t;
+    const { S, save } = this.C, t = isBoyTiger(S?.name, save.mode === 'campaign' ? save.file?.name : ''); if (t === this.tiger) return; this.tiger = t;
     if (t) { const fresh = !this.data.mighty; this.data.mighty = true; this.data.guns.rpg ||= { ammo: 0, mag: 1 }; this.keep(); this.dress(); if (!quiet || fresh) this.C.toast('BoyTiger: Mjolnir and the endless RPG are yours. Y flies, 6 is the RPG'); }
   }
 
@@ -64,6 +66,8 @@ export class Legends {
 #legends .say b{color:#ffd65a}
 #legends .rim{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,20,.45));opacity:0;transition:opacity 1s}
 #legends .clock{position:absolute;left:50%;top:18px;transform:translateX(-50%);font:800 30px 'Overpass Mono',monospace;color:#ff5a4a;text-shadow:0 0 12px rgba(255,40,20,.8),0 2px 4px #000;display:none;text-align:center}#legends .clock small{display:block;font:700 12px Overpass,sans-serif;letter-spacing:3px;color:#ffd0c8}
+#legends .goal{position:absolute;left:50%;top:80px;transform:translateX(-50%);background:rgba(10,12,16,.75);border-left:4px solid #ffd65a;padding:7px 14px;border-radius:6px;font:700 15px Overpass,sans-serif;white-space:nowrap;display:none}#legends .goal small{display:block;font:600 12px Overpass,sans-serif;color:#c9cdd3}
+#legends .mark{position:absolute;transform:translate(-50%,-100%);text-align:center;font:800 13px Overpass,sans-serif;color:#ffd65a;text-shadow:0 1px 3px #000;display:none;white-space:nowrap}#legends .mark:after{content:'';display:block;margin:4px auto 0;width:16px;height:16px;background:#ffd65a;transform:rotate(45deg);box-shadow:0 0 10px #ffb000,0 0 2px #000}#legends .mark.off:after{width:0;height:0;background:none;border:10px solid transparent;border-top:16px solid #ffd65a;transform:none;box-shadow:none}
 #legends .flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .6s}
 #legends .panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:420px;max-width:680px;max-height:86vh;overflow:auto;background:#14171c;border:1px solid #3b414a;border-radius:12px;padding:22px 26px;pointer-events:auto;display:none;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #legends .panel h2{margin:0 0 6px;font:800 22px Overpass,sans-serif;color:#ffd65a}#legends .panel p{margin:6px 0 12px;color:#c9ced6;line-height:1.4}
@@ -74,8 +78,8 @@ export class Legends {
 #legends .panel table{width:100%;border-collapse:collapse}#legends .panel td{padding:5px 4px;border-bottom:1px solid #262b33}
 #legends .panel input{font:700 18px 'Overpass Mono',monospace;padding:6px 10px;background:#0c0e11;color:#fff;border:1px solid #4a5468;border-radius:6px;width:220px}
 #legends .panel .code{font:700 20px 'Overpass Mono',monospace;letter-spacing:2px;color:#e2b54a;background:#0c0e11;padding:10px;border-radius:6px;text-align:center}`;
-    document.head.append(st); const root = (this.root = document.createElement('div')); root.id = 'legends'; root.innerHTML = '<div class="rim"></div><div class="flash"></div><div class="clock"></div><div class="x"></div><div class="arms"></div><div class="say"></div><div class="panel"></div>'; document.body.append(root);
-    this.el = Object.fromEntries(['rim', 'flash', 'x', 'arms', 'say', 'panel', 'clock'].map((k) => [k, root.querySelector(`.${k}`)]));
+    document.head.append(st); const root = (this.root = document.createElement('div')); root.id = 'legends'; root.innerHTML = '<div class="rim"></div><div class="flash"></div><div class="clock"></div><div class="goal"></div><div class="mark"></div><div class="x"></div><div class="arms"></div><div class="say"></div><div class="panel"></div>'; document.body.append(root);
+    this.el = Object.fromEntries(['rim', 'flash', 'x', 'arms', 'say', 'panel', 'clock', 'goal', 'mark'].map((k) => [k, root.querySelector(`.${k}`)]));
   }
   line(text, secs = 5) { this.say = { text, t: secs }; this.el.say.innerHTML = text; this.el.say.style.display = 'block'; }
   open(html, wire) { const p = this.el.panel; p.innerHTML = html; p.style.display = 'block'; this.C.panel(true); wire?.(p); }
@@ -85,7 +89,7 @@ export class Legends {
 
   // ---------------------------------------------------------------- input
   mouse() {
-    addEventListener('mousedown', (e) => { if (!this.C.playing() || !document.pointerLockElement) return; const P = this.C.player; if (!P.walking) return; if (e.button === 0) { if (this.mighty && this.hand === 'hands') { if (!this.thrown) this.charging = 0; return; } this.held = true; this.trigger(true); } else if (e.button === 2 && this.mighty) { if (this.thrown) this.recall(); else this.lightning(); } });
+    addEventListener('mousedown', (e) => { if (!this.C.playing() || !document.pointerLockElement) return; const P = this.C.player; if (!P.walking) return; if (this.ascend) return; if (e.button === 0) { if (this.mighty && this.hand === 'hands') { if (!this.thrown) this.charging = 0; return; } this.held = true; this.trigger(true); } else if (e.button === 2 && this.mighty) { if (this.thrown) this.recall(); else this.lightning(); } });
     addEventListener('mouseup', (e) => { if (e.button !== 0) return; this.held = false; if (this.charging !== null) { const c = this.charging; this.charging = null; if (c < 0.32) this.strike(); else this.throwHammer(c); } }); addEventListener('contextmenu', (e) => { if (document.pointerLockElement) e.preventDefault(); });
   }
   /** A key while playing. True when it was used here. */
@@ -95,6 +99,7 @@ export class Legends {
     if (!P.walking) return false;
     if (n >= 1 && n <= 6) { this.pick(SLOTS[n - 1]); return true; }
     if (n === 0) { this.badge(); return true; }
+    if (this.ascend) return true;
     if (this.mighty && this.hand === 'hands' && (n === 8 || n === 9)) { if (n === 8) this.thunderClap(); else this.callStorm(); return true; }
     if (k === 'KeyY') { if (!this.mighty) { this.C.toast('Only somebody who holds Mjolnir can fly'); return true; } if (this.flying) this.dive = true; else this.takeOff(); return true; }
     return false;
@@ -156,6 +161,7 @@ export class Legends {
   }
   /** One thing destroyed outright. dir: the way the blow came. */
   wreck(t, dir = [0, 1, 0]) {
+    this.ownT = 1.5;
     const { people, effects, sound, chase, traffic } = this.C, l = hyp(...dir) || 1, ux = dir[0] / l, uz = dir[2] / l, law = chase?.law;
     if (t.kind === 'person') { const p = t.ref; people.wound(p, 999, null); try { people.knock(p, [ux * 16, 7, uz * 16], [[1, ux * 30, 10, uz * 30]], null, 2); } catch { /* not standing */ } sound.smack(8, true); if (p.cop) law?.wake(4); else law?.wake(3); return; }
     if (t.kind === 'soldier') { this.planet.down(t.ref, dir); this.C.effects.flash(t.x, t.y, t.z, 0.4); sound.smack(8, true); return; }
@@ -170,6 +176,7 @@ export class Legends {
   far(t) { const c = this.C.cam.position; return hyp(t.x - c.x, t.z - c.z); }
   /** An explosion: fire, sound, people and parked cars through the game's own blast, and the street's cars destroyed near it. */
   boomAt(x, y, z, k = 1.5, hurtMe = true, raze = false) {
+    if (!hurtMe) this.ownT = 1.5;
     const { effects, sound, cams } = this.C; effects.blast(x, y, z, k); sound.blast(hyp(x - this.C.cam.position.x, z - this.C.cam.position.z)); cams?.shake?.(clamp(0.5 - hyp(x - this.C.cam.position.x, z - this.C.cam.position.z) * 0.004, 0, 0.4));
     if (this.planet.on) this.planet.scatter(x, y, z, 7 * k); try { this.C.blastAt(x, y, z, k, hurtMe && !this.mighty); } catch { /* nothing near */ } if (hurtMe && this.mighty) { const b = this.C.player.body; if (hyp(b.x - x, b.z - z) < 8 * k) this.C.vitals.harm(8, 'You were caught in an explosion'); }
     if (this.depth > 2) return; this.depth = (this.depth || 0) + 1;
@@ -177,7 +184,7 @@ export class Legends {
   }
   /** A building comes down: it stops being solid, its tile is drawn again without it, and it falls as dust and rubble. */
   raze(i) {
-    if (this.razed.has(i)) return; this.razed.add(i); const { ground: g, w, world, effects, sound, chase } = this.C, b = w.buildings[i], r = b[6]; if (this.planet.on) this.altRazed.add([i, g.pass.has(i)]); g.pass.add(i); world.raze?.(i);
+    if (this.razed.has(i)) return; this.razed.add(i); this.ownT = 1.5; const { ground: g, w, world, effects, sound, chase } = this.C, b = w.buildings[i], r = b[6]; if (this.planet.on) this.altRazed.add([i, g.pass.has(i)]); g.pass.add(i); world.raze?.(i);
     let x = 0, z = 0, x0 = 1e9, x1 = -1e9; for (let k = 0; k < r.length; k += 2) { x += r[k]; z += r[k + 1]; x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); } x /= (r.length / 2) * 10; z /= (r.length / 2) * 10; const size = clamp((x1 - x0) / 20, 3, 40), h = b[1] / 10 || 6, y = terrain(w, x, z);
     effects.blast(x, y + h * 0.5, z, clamp(size / 4, 1.5, 5)); effects.smoke(x, y + h * 0.3, z, 26, size * 0.6, '#6b665f'); this.debris.burst(x, y, z, { n: Math.round(clamp(size * 5, 30, 120)), size: clamp(size / 8, 0.5, 2.4), speed: 8, up: 9, spread: size * 0.8, h, life: 12 }); sound.blast(this.far({ x, z }) * 0.5); sound.crash?.(14, this.far({ x, z }));
     this.fires.push({ x, y, z, r: size * 0.6, t: 0 }); chase?.law?.wake(5); this.C.cams?.shake?.(0.3);
@@ -223,25 +230,26 @@ export class Legends {
   handAt() { const F = this.C.player.figure; return F.arms[1].hand.getWorldPosition(new THREE.Vector3()); }
   throwHammer(charge = 0.4) {
     if (this.thrown) return; const power = clamp(charge, 0.4, 1.6); const a = this.aim(150), from = this.handAt(), d = new THREE.Vector3(a.p[0] - from.x, a.p[1] - from.y, a.p[2] - from.z).normalize(); this.C.scene.attach(this.hammer); this.hammer.position.copy(from);
-    this.thrown = { p: from, v: d.multiplyScalar(55 + power * 40), t: 0, back: false, seen: new Set(), power }; if (power > 1) this.bolts.strike([from.x, from.y + 60, from.z], [from.x, from.y, from.z]); this.C.player.walker.h = Math.atan2(d.x, d.z); this.C.sound.swish?.('kick'); this.C.sound.burst('bandpass', 300, 1400, 1.2, 0.35, 0.4);
+    this.play('throw'); this.thrown = { p: from, v: d.multiplyScalar(55 + power * 40), t: 0, back: false, seen: new Set(), power }; if (power > 1) this.bolts.strike([from.x, from.y + 60, from.z], [from.x, from.y, from.z]); this.C.player.walker.h = Math.atan2(d.x, d.z); this.C.sound.swish?.('kick'); this.C.sound.burst('bandpass', 300, 1400, 1.2, 0.35, 0.4);
   }
   stepHammer(dt) {
     const h = this.thrown; if (!h) return; h.t += dt; const a = [h.p.x, h.p.y, h.p.z];
     if (!h.back) { h.p.addScaledVector(h.v, dt); if (h.t > 1.5) h.back = true; if (h.p.y < this.floorAt(h.p.x, h.p.z, h.p.y)) { h.back = true; this.boomAt(h.p.x, h.p.y + 0.5, h.p.z, 0.6 + h.power * 0.5, false); if (h.power > 1) this.bolts.strike([h.p.x, h.p.y + 120, h.p.z], [h.p.x, h.p.y, h.p.z]); } }
-    else { const to = this.handAt(), d = to.sub(h.p), L = d.length(); if (L < 1.8 || h.t > 6) { this.thrown = null; this.dress(); this.C.sound.thud(3); return; } h.p.addScaledVector(d.normalize(), Math.min(L, 85 * dt)); }
+    else { const to = this.handAt(), d = to.sub(h.p), L = d.length(); if (L < 1.8 || h.t > 6) { this.thrown = null; this.dress(); this.play('catch'); this.C.sound.thud(3); return; } h.p.addScaledVector(d.normalize(), Math.min(L, 85 * dt)); }
     this.smash(a, [h.p.x, h.p.y, h.p.z], 1 + h.power, h.seen); if (h.power > 1 && Math.random() < dt * 8) this.bolts.strike([h.p.x + (Math.random() - 0.5) * 6, h.p.y + 4, h.p.z + (Math.random() - 0.5) * 6], [h.p.x, h.p.y, h.p.z]); this.hammer.position.copy(h.p); this.hammer.rotation.x += dt * 24; if (Math.random() < dt * 30) this.C.effects.puff(h.p.x, h.p.y, h.p.z, { r: 0.15, grow: 0.5, life: 0.35, c: '#bfe3ff', glow: true });
   }
   lightning() {
-    if (this.cool.bolt > 0) return; this.cool.bolt = 0.9; const a = this.aim(400), [x, y, z] = a.p; this.bolts.strike([x + (Math.random() - 0.5) * 20, y + 160, z + (Math.random() - 0.5) * 20], [x, y, z]); this.bolts.strike([this.handAt().x, this.handAt().y + 30, this.handAt().z], [this.handAt().x, this.handAt().y, this.handAt().z]);
+    if (this.cool.bolt > 0) return; this.cool.bolt = 0.9; this.play('bolt'); const a = this.aim(400), [x, y, z] = a.p; this.bolts.strike([x + (Math.random() - 0.5) * 20, y + 160, z + (Math.random() - 0.5) * 20], [x, y, z]); this.bolts.strike([this.handAt().x, this.handAt().y + 30, this.handAt().z], [this.handAt().x, this.handAt().y, this.handAt().z]);
     this.C.sound.crack?.(1); this.boomAt(x, y, z, 1.6, false, true); if (this.planet.on) { const n = this.planet.blast(x, y, z, 10); if (n) this.wraithDown(n); const [cx, cy, cz] = this.planet.coreAt; if (hyp(cx - x, cy - y, cz - z) < 20 && this.planet.hit(cx, cy, cz, 1) === 'core') this.coreHit(); }
     this.hammer.userData.rune.opacity = 1;
   }
   wraithDown() {}
+  play(name) { this.anim = { name, t: 0 }; }
   fwd() { const W = this.C.player.walker; this.C.cam.getWorldDirection(DIR); const h = Math.atan2(DIR.x, DIR.z); W.h = h; return [Math.sin(h), Math.cos(h)]; }
   /** A click: the hammer swung. Three in a row: a hook, a backhand, and an overhead that brings lightning down. */
   strike() {
     if (this.cool.swing > 0) return; const P = this.C.player, W = P.walker; this.combo = this.since < 0.9 ? (this.combo + 1) % 3 : 0; this.since = 0; this.cool.swing = 0.28; const [fx, fz] = this.fwd();
-    if (P.walking) this.C.punch?.start('fist'); this.C.sound.swish?.('haymaker'); this.C.sound.burst('bandpass', 500, 1600, 1.4, 0.25, 0.22); this.swings.push({ t: 0.12, n: this.combo, fx, fz }); this.hammer.userData.rune.opacity = 0.6 + this.combo * 0.2;
+    this.play(`swing${this.combo}`); this.C.sound.swish?.('haymaker'); this.C.sound.burst('bandpass', 500, 1600, 1.4, 0.25, 0.22); this.swings.push({ t: this.combo === 2 ? 0.13 : 0.12, n: this.combo, fx, fz }); this.hammer.userData.rune.opacity = 0.6 + this.combo * 0.2;
   }
   land_(s) {
     const W = this.C.player.walker, big = s.n === 2, reach = big ? 3.6 : 2.8, cx = W.x + s.fx * reach * 0.7, cz = W.z + s.fz * reach * 0.7, cy = W.y + 1; let hit = 0;
@@ -252,41 +260,51 @@ export class Legends {
     else for (let k = 0; k < 6; k++) this.C.effects.puff(cx, cy, cz, { r: 0.15, grow: 0.6, life: 0.3, c: '#bfe3ff', glow: true });
   }
   /** Right mouse while it is in the air: it turns and comes straight back, and lightning meets it on the way. */
-  recall() { const h = this.thrown; if (!h || h.back) return; h.back = true; h.power = Math.max(h.power, 1.2); this.bolts.strike([h.p.x, h.p.y + 100, h.p.z], [h.p.x, h.p.y, h.p.z]); this.boomAt(h.p.x, h.p.y, h.p.z, 1.2, false); this.C.sound.crack?.(1); }
+  recall() { const h = this.thrown; if (!h || h.back) return; h.back = true; this.play('reach'); h.power = Math.max(h.power, 1.2); this.bolts.strike([h.p.x, h.p.y + 100, h.p.z], [h.p.x, h.p.y, h.p.z]); this.boomAt(h.p.x, h.p.y, h.p.z, 1.2, false); this.C.sound.crack?.(1); }
   /** 8: Mjolnir into the ground. A ring of lightning and a shockwave that flattens everything round you. */
   thunderClap() {
     if (this.cool.clap > 0) { this.C.toast('Thunder clap: not ready yet'); return; } this.cool.clap = 4; const W = this.C.player.walker, y = this.floorAt(W.x, W.z, W.y + 1);
-    if (this.C.player.walking) this.C.punch?.start('fist'); this.boomAt(W.x, y + 0.3, W.z, 2.4, false); for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.283, x = W.x + Math.cos(a) * 12, z = W.z + Math.sin(a) * 12, gy = this.floorAt(x, z, y + 4); this.bolts.strike([x, gy + 90, z], [x, gy, z]); this.C.effects.blast(x, gy, z, 0.8); }
+    this.play('clap'); this.boomAt(W.x + Math.sin(W.h) * 2, y + 0.3, W.z + Math.cos(W.h) * 2, 1.4, false); for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.283, x = W.x + Math.cos(a) * 12, z = W.z + Math.sin(a) * 12, gy = this.floorAt(x, z, y + 4); this.bolts.strike([x, gy + 90, z], [x, gy, z]); if (k % 2) this.C.effects.blast(x, gy, z, 0.5); }
     for (const t of [...this.targets()]) if (hyp(t.x - W.x, t.z - W.z) < 18 + t.r && hyp(t.x - W.x, t.z - W.z) > 0.5) this.wreck(t, [t.x - W.x, 1.2, t.z - W.z]);
     this.ringWave(W.x, y + 0.4, W.z, '#bfe3ff'); this.debris.burst(W.x, y, W.z, { n: 50, speed: 14, up: 8, size: 0.4, spread: 4, colors: ['#6b665f', '#4d4a45', '#8a8478'] }); this.C.cams?.shake?.(0.5); this.C.sound.crack?.(1); this.C.chase?.law?.wake(3);
   }
   ringWave(x, y, z, c) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 6, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); this.C.scene.add(m); (this.waves ||= []).push({ m, t: 0 }); }
   /** 9: the sky opens. For five seconds lightning finds everything round you. */
-  callStorm() { if (this.cool.storm > 0) { this.C.toast(`The storm needs ${Math.ceil(this.cool.storm)} s more`); return; } this.cool.storm = 16; this.storm = { t: 5, next: 0 }; const W = this.C.player.walker; this.bolts.strike([W.x, W.y + 200, W.z], [this.handAt().x, this.handAt().y, this.handAt().z]); this.C.sound.crack?.(1); this.line('<b>Bring the storm.</b>', 2.5); }
+  callStorm() { if (this.cool.storm > 0) { this.C.toast(`The storm needs ${Math.ceil(this.cool.storm)} s more`); return; } this.cool.storm = 16; this.storm = { t: 5, next: 0 }; this.play('storm'); const W = this.C.player.walker; this.bolts.strike([W.x, W.y + 200, W.z], [this.handAt().x, this.handAt().y, this.handAt().z]); this.C.sound.crack?.(1); this.line('<b>Bring the storm.</b>', 2.5); }
   stepStorm(dt) {
     const s = this.storm; if (!s) return; s.t -= dt; if (s.t <= 0) { this.storm = null; return; } if ((s.next -= dt) > 0) return; s.next = 0.18; const W = this.C.player.walker, near = [...this.targets()].filter((t) => hyp(t.x - W.x, t.z - W.z) < 70 && hyp(t.x - W.x, t.z - W.z) > 2);
     const t = near.length ? near[Math.floor(Math.random() * near.length)] : null, a = Math.random() * 6.283, r = 10 + Math.random() * 50, x = t ? t.x : W.x + Math.cos(a) * r, z = t ? t.z : W.z + Math.sin(a) * r, y = t ? t.y : this.floorAt(x, z, W.y + 20);
     this.bolts.strike([x + (Math.random() - 0.5) * 30, y + 180, z + (Math.random() - 0.5) * 30], [x, y, z]); this.boomAt(x, y, z, 1.2, false, !t && Math.random() < 0.15); if (t) this.wreck(t, [t.x - W.x, 1, t.z - W.z]); if (Math.random() < 0.4) this.C.sound.crack?.(1);
   }
   takeOff() { const W = this.C.player.walker; if (!this.C.player.walking) return; this.flying = true; this.dive = false; this.v.set(W.vx, 12, W.vz); this.C.sound.burst('lowpass', 200, 900, 0.8, 0.5, 0.6); this.bolts.strike([W.x, W.y + 80, W.z], [W.x, W.y, W.z]); this.C.toast('Flying: Space climbs, Q drops, Shift is faster, Y comes down hard'); }
-  land(quiet) { if (!this.flying) return; this.flying = false; this.dive = false; if (!quiet) return; const P = this.C.player, F = P.figure; F.root.rotation.x = 0; }
-  /** One frame of flight, in place of walking. */
+  land(quiet) { this.C.player.walker.fly = false; if (!this.flying) return; this.flying = false; this.dive = false; if (!quiet) return; const P = this.C.player, F = P.figure; F.root.rotation.x = 0; }
+  /** One frame of flight, in place of walking. Shift is faster than anything else in the sky. */
   fly(dt, st) {
-    const P = this.C.player, W = P.walker, F = P.figure, keys = this.C.keys, fast = st.run, top = fast ? 75 : 26; if (this.C.vitals.dead) { this.land(true); P.update(dt, st); return; }
-    let up = (keys.has('Space') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0); if (this.dive) up = -4; const T = V.set(st.mx * top, up * (fast ? 40 : 18), st.mz * top), k = Math.min(1, dt * (this.dive ? 4 : 2.4)); this.v.lerp(T, k);
+    const P = this.C.player, W = P.walker, F = P.figure, keys = this.C.keys, fast = st.run, top = fast ? 160 : 34; if (this.C.vitals.dead) { this.land(true); P.update(dt, st); return; }
+    let up = (keys.has('Space') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0); if (this.dive) up = -4; const T = V.set(st.mx * top, up * (fast ? 70 : 20), st.mz * top), k = Math.min(1, dt * (this.dive ? 4 : fast ? 1.8 : 2.6)); this.v.lerp(T, k);
     const a = [W.x, W.y + 1, W.z]; let x = W.x + this.v.x * dt, y = W.y + this.v.y * dt, z = W.z + this.v.z * dt; const b = this.C.w.bounds; x = clamp(x, b[0] + 6, b[2] - 6); z = clamp(z, b[1] + 6, b[3] - 6);
-    const sp = this.v.length(); if (!this.planet.on) { const i = this.buildingAt(x, z, y + 1); if (i >= 0) { if (sp > 24) this.raze(i); else { x = W.x; z = W.z; this.v.x = this.v.z = 0; } } }
+    const sp = this.v.length(); for (let s = 1; s <= 3; s++) { const q = s / 3, i = this.buildingAt(W.x + (x - W.x) * q, W.z + (z - W.z) * q, W.y + (y - W.y) * q + 1); if (i < 0) continue; if (sp > 24) this.raze(i); else { x = W.x; z = W.z; this.v.x = this.v.z = 0; } break; }
     if (sp > 16) this.smash(a, [x, y + 1, z], 1.2, this.flown ||= new Set(), [this.v.x, 0, this.v.z]); else this.flown = null;
     const fl = this.floorAt(x, z, y);
-    let ground = false; if (y <= fl) { y = fl; ground = true; if (this.v.y < -20 || this.dive) this.slam(x, y, z, Math.min(2.4, -this.v.y / 22 + (this.dive ? 0.6 : 0))); this.v.y = Math.max(0, this.v.y); if (this.dive) { this.flying = this.dive = false; W.place(x, z, W.h, y); F.root.rotation.x = 0; return; } }
-    W.x = x; W.y = y; W.z = z; W.vx = this.v.x; W.vz = this.v.z; W.vy = 0; W.air = !ground; W.landed = 0; const hs = hyp(this.v.x, this.v.z); if (hs > 1) W.h += wrap(Math.atan2(this.v.x, this.v.z) - W.h) * Math.min(1, dt * 6);
-    F.pose(dt, { speed: ground ? hs : 0, air: !ground }); F.root.position.set(x, y - 0.07, z); F.root.rotation.y = W.h; F.root.rotation.x = ground ? 0 : clamp(hs / 45, 0, 1.25); F.root.rotation.z = 0; if (!ground && Math.random() < dt * (fast ? 25 : 6)) this.C.effects.puff(x, y + 1, z, { r: 0.2, grow: 0.8, life: 0.5, vy: 0, c: '#d8eeff', glow: fast });
+    // touching down ends the flight: hard and you hit the ground like a hammer, softly and you just stand
+    if (y <= fl && up <= 0) { const hard = this.dive || this.v.y < -18 || sp > 30; if (hard) this.slam(x, fl, z, clamp(sp / 40 + (this.dive ? 0.6 : 0), 0.5, 2.4)); this.flying = this.dive = false; W.fly = false; this.v.set(0, 0, 0); W.place(x, z, W.h, fl); W.vx = W.vz = W.vy = 0; F.root.rotation.x = F.root.rotation.z = 0; this.pitch = 0; return; }
+    if (y < fl) { y = fl; this.v.y = Math.max(0, this.v.y); }
+    W.x = x; W.y = y; W.z = z; W.vx = this.v.x; W.vz = this.v.z; W.vy = 0; W.air = true; W.fly = true; W.landed = 0; const hs = hyp(this.v.x, this.v.z);
+    if (hs > 3) W.h += wrap(Math.atan2(this.v.x, this.v.z) - W.h) * Math.min(1, dt * 6); else { this.C.cam.getWorldDirection(DIR); W.h += wrap(Math.atan2(DIR.x, DIR.z) - W.h) * Math.min(1, dt * 4); }
+    // the body lies along the way it is going once it is going fast: upright when climbing, flat when level, head first in a dive
+    const go = clamp((sp - 7) / 24, 0, 1), want = clamp(go * Math.atan2(hs, this.v.y), 0, 2.75) + (1 - go) * clamp(hs / 50, 0, 0.25); this.pitch += (want - this.pitch) * Math.min(1, dt * 5);
+    const pose = flyPose(go, clamp(this.pitch, 0, 1.6) * 0.75, this.t); F.P.set(pose); F.set(turns(pose, F.q), pose);
+    const c = 1.0, ps = Math.sin(this.pitch), pc = Math.cos(this.pitch), bob = Math.sin(this.t * 2.1) * 0.07 * (1 - go); F.root.position.set(x - Math.sin(W.h) * c * ps, y - 0.07 + c - c * pc + bob, z - Math.cos(W.h) * c * ps); F.root.rotation.set(this.pitch, W.h, 0);
+    if (Math.random() < dt * (fast ? 25 : 6)) this.C.effects.puff(x, y + 1, z, { r: 0.2, grow: 0.8, life: 0.5, vy: 0, c: '#d8eeff', glow: fast });
   }
   /** Coming down hard: everything round the landing is thrown. */
   slam(x, y, z, k) { if (k < 0.4) return; this.boomAt(x, y + 0.3, z, k, false); this.bolts.strike([x, y + 120, z], [x, y, z]); this.debris.burst(x, y, z, { n: 30, speed: 10 * k, up: 6, size: 0.35, colors: ['#6b665f', '#4d4a45'] }); this.C.cams?.shake?.(0.35); }
 
   // ---------------------------------------------------------------- the law against somebody who cannot be held
   wrapLaw() {
+    const { vitals, player } = this.C, vharm = vitals.harm.bind(vitals), vfall = player.fall.bind(player); this.ownT = 0;
+    vitals.harm = (n, why, ...a) => { if (this.ownT > 0 && /explosion|exploded/.test(why || '')) return; if (this.mighty && why !== 'You were shot') n *= 0.25; return vharm(n, why, ...a); };
+    player.fall = (...a) => { if (this.ownT > 0 && player.walking) return; return vfall(...a); };
     const { chase, people } = this.C, law = chase.law, caught = law.caught.bind(law); law.caught = (p) => { if (!this.mighty) return caught(p); law.boxed = 0; const b = this.C.player.body; this.boomAt(b.x, b.y + 0.5, b.z, 1.4, false); this.bolts.strike([b.x, b.y + 100, b.z], [b.x, b.y, b.z]); this.C.toast('They tried to cuff you. They could not'); };
     if (chase.officers) { const tackle = chase.officers.on.tackle; chase.officers.on.tackle = (o, dx, dz) => { if (!this.mighty) return tackle(o, dx, dz); try { people.knock(o, [-dx * 9, 4, -dz * 9], [], null, 2); } catch { /* not standing */ } this.C.sound.smack(7, true); return false; }; }
     const hit = people.on?.hitPlayer; if (hit) people.on.hitPlayer = (p, ...a) => { if (this.mighty) return undefined; if (p && !p.cop && !p.ghost) this.attacked(p); return hit(p, ...a); };
@@ -373,9 +391,39 @@ export class Legends {
     this.C.toast('AN INCURSION IS HAPPENING'); this.line('<b>A hole has opened in the sky.</b> Another world is pressing against this one. Fly through and stop it before the clock runs out.', 8); this.C.sound.blast(200); this.C.chase?.forgive?.();
     if (!this.mighty) { const gx = b.x + Math.sin(h) * 14, gz = b.z + Math.cos(h) * 14; this.dropped = { x: gx, z: gz, y: this.C.ground.height(gx, gz, 1e4), t: 0, down: false, p: new THREE.Vector3(px, py, pz) }; this.C.scene.attach(this.hammer); this.hammer.position.copy(this.dropped.p); }
   }
+  /** What to do now, under the clock, and a marker on the screen at the place to do it. */
+  objective() {
+    const P = this.planet, live = this.C.playing(); let text = '', sub = '', at = null, tag = '';
+    if (this.ending || !live) text = '';
+    else if (P.on && P.broken) { text = 'Their world is coming apart'; sub = 'Hold on'; }
+    else if (P.on && P.bomb) { text = `Get clear of the tower: ${Math.ceil(this.bombT)} s`; sub = 'Fly away, anywhere'; }
+    else if (P.on && this.planting !== null) { text = 'Planting the bomb'; sub = 'Stay at the foot of the tower'; at = P.plantAt; tag = 'PLANT'; }
+    else if (P.on) { text = 'Plant the bomb at the foot of their tower'; sub = this.nearCore() ? 'Press E now' : 'Follow the gold marker, then press E'; at = P.plantAt; tag = 'PLANT THE BOMB'; }
+    else if (this.rift && !this.rift.closing && this.dropped && !this.mighty && !this.ascend) { text = 'Lift Mjolnir'; sub = 'Walk to it and press E'; at = [this.dropped.x, this.dropped.y + 1, this.dropped.z]; tag = 'MJOLNIR'; }
+    else if (this.rift && !this.rift.closing && this.mighty && !this.ascend) { text = 'Fly into the portal'; sub = 'Y to fly, Space to climb, Shift to go faster'; at = [this.rift.x, this.rift.y, this.rift.z]; tag = 'PORTAL'; }
+    const g = this.el.goal; if (text !== this.goalText) { this.goalText = text; g.innerHTML = text ? `${text}<small>${sub}</small>` : ''; } else if (text) g.querySelector('small').textContent = sub; g.style.display = text ? 'block' : 'none';
+    const m = this.el.mark; if (!at) { m.style.display = 'none'; return; } const c = this.C.cam, v = V2.set(at[0], at[1], at[2]).project(c), W = innerWidth, H = innerHeight, behind = v.z > 1; let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H; if (behind) { x = W - x; y = H - 30; }
+    const off = behind || x < 40 || x > W - 40 || y < 120 || y > H - 40; x = clamp(x, 40, W - 40); y = clamp(y, 140, H - 40); const d = hyp(at[0] - c.position.x, at[1] - c.position.y, at[2] - c.position.z);
+    m.style.display = 'block'; m.classList.toggle('off', off); m.style.left = `${x}px`; m.style.top = `${y}px`; m.textContent = `${tag} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}`;
+  }
+  /** Lifting Mjolnir: you crouch and take hold, raise it, the sky answers, and the armour comes on piece by piece. */
   lift() {
-    const d = this.dropped; this.dropped = null; this.data.mighty = true; this.keep(); this.hand = 'hands'; this.dress(); const W = this.C.player.walker; for (let i = 0; i < 3; i++) this.bolts.strike([W.x + (Math.random() - 0.5) * 30, W.y + 140, W.z + (Math.random() - 0.5) * 30], [W.x, W.y + 1.8, W.z]); this.boomAt(d.x, d.y, d.z, 1.2, false); this.C.vitals.reset?.();
-    this.C.toast('You are worthy. Mjolnir is yours for the rest of this run'); this.line('<b>Y</b> to fly. Fly up into the portal. <b>Left mouse</b> throws the hammer, <b>right mouse</b> calls lightning.', 9);
+    const d = this.dropped; this.dropped = null; const W = this.C.player.walker; this.ascend = { t: 0, x: W.x, y: W.y, z: W.z, h: W.h, d, shown: 0 }; this.play('grab'); W.h = Math.atan2(d.x - W.x, d.z - W.z); this.line('<b>Worthy.</b>', 3);
+    this.C.sound.burst('lowpass', 120, 600, 2.2, 0.6, 1.2);
+  }
+  pieces() { const K = this.kit; return [K.greaves[0], K.greaves[1], K.belt, K.bracers[0], K.bracers[1], K.chest, K.shoulders[0], K.shoulders[1], this.cape, K.helm]; }
+  stepAscend(dt) {
+    const A = this.ascend; if (!A) return; const was = A.t; A.t += dt; const t = A.t, P = this.C.player, W = P.walker, F = P.figure, up = t < 0.6 ? 0 : t < 1.4 ? ease((t - 0.6) / 0.8) * 1.4 : t < 2.9 ? 1.4 + Math.sin(t * 3) * 0.06 : Math.max(0, 1.4 * (1 - (t - 2.9) / 0.25));
+    W.x = A.x; W.z = A.z; W.h = A.h; W.vx = W.vz = W.vy = 0; W.y = A.y + up; W.air = false; F.root.position.set(A.x, A.y + up - 0.07, A.z); F.root.rotation.y = A.h;
+    if (was < 0.6 && t >= 0.6) { // it comes up
+      this.data.mighty = true; this.keep(); this.hand = 'hands'; this.dress(); this.armour(F); for (const o of this.pieces()) { o.userData.s0 ??= o.scale.x; o.scale.setScalar(0.001); } this.play('raise'); this.hammer.userData.rune.opacity = 1;
+      const h = this.handAt(); this.bolts.strike([h.x, h.y + 160, h.z], [h.x, h.y, h.z]); this.C.sound.crack?.(1); this.C.cams?.shake?.(0.3); this.ringWave(A.x, A.y + 0.2, A.z, '#bfe3ff');
+    }
+    if (t > 0.6 && t < 2.9) { this.hammer.userData.rune.opacity = 1; if ((A.zap = (A.zap || 0) - dt) < 0) { A.zap = 0.13 + Math.random() * 0.1; const h = this.handAt(); this.bolts.strike([h.x + (Math.random() - 0.5) * 40, h.y + 120 + Math.random() * 60, h.z + (Math.random() - 0.5) * 40], [h.x, h.y + 0.3, h.z]); if (Math.random() < 0.4) this.C.sound.crack?.(1); } if (Math.random() < dt * 30) { const h = this.handAt(); this.C.effects.puff(h.x, h.y, h.z, { r: 0.25, grow: 1.4, life: 0.4, c: '#bfe3ff', glow: true }); } }
+    // the armour: each piece grows out of the light where it is worn
+    const list = this.pieces(); list.forEach((o, i) => { const at = 1.25 + i * 0.16, u = clamp((t - at) / 0.28, 0, 1); if (t < 0.6) return; const s0 = o.userData.s0 ?? 1, pop = u < 1 ? Math.sin(u * Math.PI) * 0.25 + u : 1; o.scale.setScalar(Math.max(0.001, s0 * pop)); if (was < at && t >= at) { const p = o.getWorldPosition(V2); this.C.effects.flash(p.x, p.y, p.z, 0.12); for (let k = 0; k < 5; k++) this.C.effects.puff(p.x, p.y, p.z, { r: 0.1, grow: 0.7, life: 0.35, c: '#ffe6a8', glow: true }); this.C.sound.thud(2); } });
+    if (was < 2.9 && t >= 2.9) { this.boomAt(A.x, A.y + 0.3, A.z, 1.5, false); this.ringWave(A.x, A.y + 0.3, A.z, '#bfe3ff'); for (let i = 0; i < 6; i++) this.bolts.strike([A.x + (Math.random() - 0.5) * 50, A.y + 160, A.z + (Math.random() - 0.5) * 50], [A.x, A.y + 0.2, A.z]); this.C.cams?.shake?.(0.5); this.C.sound.crack?.(1); }
+    if (t >= 3.2) { for (const o of list) o.scale.setScalar(o.userData.s0 ?? 1); this.ascend = null; W.place(A.x, A.z, A.h, A.y); this.C.vitals.reset?.(); this.C.toast('You are worthy. Mjolnir is yours for the rest of this run'); this.line('<b>Y</b> to fly. Fly up into the portal. <b>Click</b> swings the hammer, hold and let go to throw it, <b>right mouse</b> calls lightning. Tab shows every key.', 9); }
   }
   stepRift(dt) {
     const r = this.rift; if (!r) return; r.t += dt; const s = Math.min(1, r.t / 3); r.m.scale.setScalar(r.closing ? Math.max(0.01, 1 - (r.t - r.closing) / 3) : s); r.m.userData.disc.rotation.z += dt * 1.2; r.m.userData.ring.rotation.z -= dt * 0.4; if (Math.random() < dt * 0.8) this.bolts.strike([r.x + (Math.random() - 0.5) * 50, r.y, r.z + (Math.random() - 0.5) * 50], [r.x + (Math.random() - 0.5) * 200, this.C.ground.height(r.x, r.z, 1e4), r.z + (Math.random() - 0.5) * 200]);
@@ -389,7 +437,7 @@ export class Legends {
     // the other Bothell: the key place furthest from here, and an open clearing near it for their tower
     const keys = (this.C.keyPlaces || []).filter((k) => k.x > w.bounds[0] + 300 && k.x < w.bounds[2] - 300 && k.z > w.bounds[1] + 300 && k.z < w.bounds[3] - 300), cs = w.buildings.map((b) => [b[6][0] / 10, b[6][1] / 10]), busy = (k) => cs.reduce((n, c) => n + (hyp(c[0] - k.x, c[1] - k.z) < 260), 0), far = keys.find((k) => /McMenamins|Library/.test(k.name)) || keys.map((k) => [k, busy(k)]).sort((a, b) => b[1] - a[1])[0]?.[0] || { x: r.x + 900, z: r.z };
     let spot = null; for (let i = 0; i < 260 && !spot; i++) { const a = i * 2.399, d = 20 + i * 1.6, x = far.x + Math.cos(a) * d, z = far.z + Math.sin(a) * d, y = g.height(x, z, terrain(w, x, z)); let open = !g.hit(x, z, 16, y); for (let k = 0; k < 12 && open; k++) { const q = (k / 12) * 6.283; if (this.buildingAt(x + Math.cos(q) * 18, z + Math.sin(q) * 18, y + 1) >= 0) open = false; } if (open) spot = { x, z }; } spot ||= { x: far.x, z: far.z };
-    const fires = []; for (const [i, b] of w.buildings.entries()) { if (fires.length > 16) break; const p = b[6]; const bx = p[0] / 10, bz = p[1] / 10, d = hyp(bx - spot.x, bz - spot.z); if (d > 60 && d < 420 && (i * 7919) % 5 === 0) fires.push({ x: bx, z: bz, y: terrain(w, bx, bz) + Math.max(3, b[1] / 10), r: 4 }); }
+    const fires = []; for (const [i, b] of w.buildings.entries()) { if (fires.length > 9) break; const p = b[6]; const bx = p[0] / 10, bz = p[1] / 10, d = hyp(bx - spot.x, bz - spot.z); if (d > 60 && d < 420 && (i * 7919) % 5 === 0) fires.push({ x: bx, z: bz, y: terrain(w, bx, bz) + Math.max(3, b[1] / 10), r: 4 }); }
     const arrive = this.planet.open(spot.x, spot.z, fires), W = this.C.player.walker; this.moving = true; W.x = arrive.x; W.y = arrive.y; W.z = arrive.z; W.h = Math.atan2(spot.x - arrive.x, spot.z - arrive.z); this.v.set(0, 0, 0); cams?.reset?.(W, false); this.moving = false;
     chase?.forgive?.(); traffic.max = 0; traffic.list = []; people.max = 0; people.list = []; this.sun = scene.children.find((o) => o.isDirectionalLight); this.hemi = scene.children.find((o) => o.isHemisphereLight); this.el.rim.style.opacity = 1;
     this.planet.fate = 'destroy'; this.planting = null; this.bombT = 0;
@@ -404,9 +452,9 @@ export class Legends {
   outcome(fate) { this.data.planet = fate; this.keep(); const reward = 25000; this.pay(reward); this.C.toast(`The other Earth is gone, and ours is safe. ${money(reward)}`); }
   pay(n) { const s = this.C.save; if (s.mode === 'campaign') s.slot.career.cash += n; else s.slot.purse = (s.slot.purse || 0) + n; s.write(); }
   stepPlanet(dt) {
-    const P = this.planet; if (!P.on) return; const W = this.C.player.walker; if (!this.flying) { this.flying = true; this.v.set(0, 0, 0); }
-    if (this.C.chase?.law.stars) this.C.chase.forgive(); P.update(dt, W, this.C.cam, { fire: (f) => { const a = Math.random() * 6.283, r = Math.random() * f.r; this.C.effects.puff(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r, Math.random() < 0.45 ? { r: 1.2, grow: 2.5, life: 1.1, vy: 3, c: ['#ffb347', '#ff7a2a', '#ff5a1a'][Math.floor(Math.random() * 3)], glow: true } : { r: 2, grow: 7, life: 5, vy: 4, c: '#2e2a28' }); }, bolt: (a, b, me) => { this.C.effects.shot(a, b, '#ff2a4a', 0.07); this.C.effects.flash(b[0], b[1], b[2], 0.45); this.C.sound.shot(hyp(a[0] - W.x, a[2] - W.z), true); if (me) { this.C.vitals.harm(this.mighty ? 3 : 8, 'The other Earth fought back'); this.C.sound.smack(3); } else this.C.effects.puff(b[0], b[1], b[2], { r: 0.6, grow: 1.6, life: 0.8, c: '#ff4060', glow: true }); } });
-    if (this.planting !== null && !P.bomb) { if (!this.nearCore()) { this.planting = null; this.line('Stay at the core to plant the bomb', 2); } else { this.planting += dt; const k = Math.min(1, this.planting / 2.5); this.line(`Planting <b>${'■'.repeat(Math.round(k * 10))}${'□'.repeat(10 - Math.round(k * 10))}</b>`, 0.4); W.vx = W.vz = 0; this.v.multiplyScalar(0.8); if (k >= 1) { P.plant(); this.planting = null; this.bombT = 45; P.home.visible = true; this.C.cams?.shake?.(0.2); this.C.sound.bell?.(1); this.line('<b>Bomb planted. 45 seconds.</b> The portal home is at the edge of the island. GO!', 6); } } }
+    const P = this.planet; if (!P.on) return; const W = this.C.player.walker;
+    if (this.C.chase?.law.stars) this.C.chase.forgive(); P.update(dt, W, this.C.cam, { fire: (f) => { const a = Math.random() * 6.283, r = Math.random() * f.r; this.C.effects.puff(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r, Math.random() < 0.45 ? { r: 1.2, grow: 2.5, life: 1.1, vy: 3, c: ['#ffb347', '#ff7a2a', '#ff5a1a'][Math.floor(Math.random() * 3)], glow: true } : { r: 2, grow: 7, life: 5, vy: 4, c: '#2e2a28' }); }, bolt: (a, b, me) => { this.C.effects.shot(a, b, '#ff2a4a', 0.07); this.C.effects.flash(b[0], b[1], b[2], 0.45); this.C.sound.shot(hyp(a[0] - W.x, a[2] - W.z), true); if (me) { this.C.vitals.harm(this.mighty ? 2 : 5, 'The other Earth fought back'); this.C.sound.smack(3); } else this.C.effects.puff(b[0], b[1], b[2], { r: 0.6, grow: 1.6, life: 0.8, c: '#ff4060', glow: true }); } });
+    if (this.planting !== null && !P.bomb) { if (!this.nearCore()) { this.planting = null; this.line('Stay at the foot of the tower to plant the bomb', 2); } else { this.planting += dt; const k = Math.min(1, this.planting / 2.5); this.line(`Planting <b>${'■'.repeat(Math.round(k * 10))}${'□'.repeat(10 - Math.round(k * 10))}</b>`, 0.4); W.vx = W.vz = 0; this.v.multiplyScalar(0.8); if (k >= 1) { P.plant(); this.planting = null; this.bombT = 45; P.home.visible = true; this.C.cams?.shake?.(0.2); this.C.sound.bell?.(1); this.line('<b>Bomb planted. 45 seconds.</b> Get clear of the tower!', 6); } } }
     if (P.bomb && !P.broken && (this.bombT -= dt) <= 0) { const [cx, cy, cz] = P.coreAt; P.breakUp(); this.flashOut(); this.C.sound.blast(0); this.C.sound.blast(40); this.C.cams?.shake?.(0.7); this.boomAt(cx + 15, cy, cz, 4, false); for (let i = 0; i < 6; i++) this.bolts.strike([cx + (Math.random() - 0.5) * 80, cy + 400, cz + (Math.random() - 0.5) * 80], [cx, cy + 60, cz]); this.outcome('destroyed'); this.doom = 7; this.line('<b>The tower is coming down.</b> Their world is coming apart.', 6); }
     if (P.broken) { this.C.cams?.shake?.(0.05); if (Math.random() < dt * 5) { const a = Math.random() * 6.283, r = 40 + Math.random() * 300, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, y = this.C.ground.height(x, z, 1e4); this.C.effects.blast(x, y, z, 3); this.C.sound.blast(r * 0.6); } if ((this.doom -= dt) < 0) { this.C.toast('Their world folded up and threw you home'); this.home(); return; } }
     const h = P.homeAt; if (P.home.visible && hyp(W.x - h[0], W.y - h[1], W.z - h[2]) < 26) { if (!P.broken) { this.away = this.bombT; } this.home(); }
@@ -509,19 +557,19 @@ export class Legends {
   stepRocket(r, dt) {
     r.t += dt; const a = [r.p.x, r.p.y, r.p.z]; r.v.y -= dt * 1.5; r.p.addScaledVector(r.v, dt); r.mesh.position.copy(r.p); r.mesh.lookAt(V2.copy(r.p).add(r.v)); if (Math.random() < dt * 50) this.C.effects.puff(a[0], a[1], a[2], { r: 0.2, grow: 1.2, life: 1.2, vy: 0.2, c: '#bdb8b0' });
     const W = this.C.player.walker, hit = this.along(a, [r.p.x, r.p.y, r.p.z], 0.6).filter((t) => hyp(t.x - W.x, t.z - W.z) > 2)[0], fl = this.floorAt(r.p.x, r.p.z, r.p.y), bd = this.buildingAt(r.p.x, r.p.z, r.p.y);
-    if (hit || r.p.y < fl + 0.2 || bd >= 0 || r.t > 6) { r.gone = true; r.mesh.removeFromParent(); const at = hit ? [hit.x, hit.y, hit.z] : [r.p.x, Math.max(fl, r.p.y), r.p.z]; if (hit) this.wreck(hit, [r.v.x, r.v.y, r.v.z]); this.boomAt(at[0], at[1], at[2], 1.9, true, true); if (bd >= 0) this.raze(bd); if (this.planet.on) { const n = this.planet.blast(at[0], at[1], at[2], 8); if (n) this.wraithDown(n); const [cx, cy, cz] = this.planet.coreAt; if (hyp(cx - at[0], cy - at[1], cz - at[2]) < 16 && this.planet.hit(cx, cy, cz, 1) === 'core') this.coreHit(); } this.C.chase?.law?.wake(4); }
+    if (hit || r.p.y < fl + 0.2 || bd >= 0 || r.t > 6) { r.gone = true; r.mesh.removeFromParent(); const at = hit ? [hit.x, hit.y, hit.z] : [r.p.x, Math.max(fl, r.p.y), r.p.z]; if (hit) this.wreck(hit, [r.v.x, r.v.y, r.v.z]); this.boomAt(at[0], at[1], at[2], 1.9, false, true); if (bd >= 0) this.raze(bd); if (this.planet.on) { const n = this.planet.blast(at[0], at[1], at[2], 8); if (n) this.wraithDown(n); const [cx, cy, cz] = this.planet.coreAt; if (hyp(cx - at[0], cy - at[1], cz - at[2]) < 16 && this.planet.hit(cx, cy, cz, 1) === 'core') this.coreHit(); } this.C.chase?.law?.wake(4); }
   }
 
   // ---------------------------------------------------------------- every frame
   /** Game time: called from the game's step. */
   update(dt) {
-    this.t += dt; this.place(); for (const k in this.cool) this.cool[k] = Math.max(0, this.cool[k] - dt); if ((this.nameT -= dt) < 0) { this.nameT = 1; this.checkName(false); }
+    this.t += dt; this.place(); for (const k in this.cool) this.cool[k] = Math.max(0, this.cool[k] - dt); this.ownT = Math.max(0, this.ownT - dt); if ((this.nameT -= dt) < 0) { this.nameT = 1; this.checkName(false); }
     if (this.reload > 0 && (this.reload -= dt) <= 0) { const id = this.hand, w = WEAPONS[id], g = this.data.guns[id]; if (w && g) { const n = Math.min(w.mag - g.mag, g.ammo); g.mag += n; g.ammo -= n; this.keep(); } }
     if (this.held && this.C.player.walking) this.trigger(false);
     this.since += dt; if (this.charging !== null) { this.charging += dt; this.hammer.userData.rune.opacity = Math.min(1, this.charging); if (this.charging > 1 && Math.random() < dt * 6) { const h = this.handAt(); this.bolts.strike([h.x + (Math.random() - 0.5) * 3, h.y + 3, h.z + (Math.random() - 0.5) * 3], [h.x, h.y, h.z]); } if (!this.mighty || this.thrown) this.charging = null; }
-    for (const s of this.swings) if ((s.t -= dt) <= 0) this.land_(s); this.swings = this.swings.filter((s) => s.t > 0); this.stepStorm(dt);
+    this.stepAscend(dt); for (const s of this.swings) if ((s.t -= dt) <= 0) this.land_(s); this.swings = this.swings.filter((s) => s.t > 0); this.stepStorm(dt);
     for (const w of this.waves || []) { w.t += dt; w.m.scale.setScalar(1 + w.t * 60); w.m.material.opacity = Math.max(0, 1 - w.t * 1.6); if (w.t > 0.7) { w.m.removeFromParent(); w.m.geometry.dispose(); w.m.material.dispose(); } } if (this.waves) this.waves = this.waves.filter((w) => w.t <= 0.7);
-    if (!this.data.rift && !this.rift && !this.planet.on && this.C.playing()) { if ((this.rollT += dt) >= 1) { this.rollT = 0; if (rollIncursion() || (this.forced && this.t > 6)) { this.forced = false; this.startRift(); } } }
+    if ((!this.data.rift || this.forced) && !this.rift && !this.planet.on && !this.ending && this.C.playing()) { if ((this.rollT += dt) >= 1) { this.rollT = 0; if (rollIncursion() || (this.forced && this.t > 6)) { this.forced = false; this.startRift(); } } }
     if (this.C.vitals.dead && this.flying) this.land(true);
     if (this.rift && !this.rift.closing && !this.planet.bomb && !this.ending && (this.doomsday -= dt) <= 0) this.earthEnd(); safely(() => this.stepEnding(dt)); safely(() => this.stepHammer(dt)); safely(() => this.stepRift(dt)); safely(() => this.stepPlanet(dt)); safely(() => this.stepAir(dt)); safely(() => this.stepTraps(dt)); safely(() => this.stepTryout(dt)); safely(() => this.stepMission(dt)); safely(() => this.stepAssaults(dt));
     for (const f of this.fires) { f.t += dt; if (f.t < 40 && Math.random() < dt * 6) { const a = Math.random() * 6.283, r = Math.random() * f.r; this.C.effects.puff(f.x + Math.cos(a) * r, f.y + 0.5, f.z + Math.sin(a) * r, Math.random() < 0.4 ? { r: 0.8, grow: 2, life: 1, vy: 2.4, c: ['#ffb347', '#ff7a2a'][Math.floor(Math.random() * 2)], glow: true } : { r: 1, grow: 4, life: 4, vy: 3, c: '#3f3c39' }); } } this.fires = this.fires.filter((f) => f.t < 40);
@@ -529,12 +577,14 @@ export class Legends {
   /** Drawing: every frame, playing or not. */
   draw(dt, live) {
     this.debris.update(dt, this.C.ground); this.bolts.update(dt); const P = this.C.player, F = P.figure; this.hammer.userData.rune.opacity = Math.max(0, this.hammer.userData.rune.opacity - dt * 2);
-    if (this.mighty) { if (this.worn !== F.mesh.geometry || this.cape.parent !== F.joints[1]) this.armour(F); const k = clamp((this.flying ? this.v.length() : P.walker.speed) / 22, 0.1, 1); shapes.flutter(this.cape, this.t, k); this.cape.rotation.x = 0.08 + k * k * 1.15; }
+    if (this.mighty) { if (this.worn !== F.mesh.geometry || this.cape.parent !== F.joints[1]) this.armour(F); const k = clamp((this.flying ? this.v.length() : P.walker.speed) / 22, 0.1, 1); shapes.flutter(this.cape, this.t, k); this.cape.rotation.x = (0.08 + k * k * 1.15) * (this.flying ? clamp(1 - this.pitch / 1.35, 0.08, 1) : 1); }
     for (const n of [this.jsn, this.agent, ...this.assaults.map((q) => q.cop)]) if (n) { n.F.root.visible = true; if (n.act) { n.act.t += dt; if (n.act.t > 1) n.act = null; } n.F.pose(dt, { speed: n.speed || 0, air: false, act: n.act }); n.F.root.position.set(n.x, n.y - 0.07, n.z); }
     if (this.agent && (this.agent.t -= dt) < 0) { this.drop(this.agent); this.agent = null; }
     if (this.planet.on) this.planetSky();
+    if ((this.mighty || this.ascend) && (P.walking || this.flying) && !this.C.vitals.dead) { let name = null, t = 0, w = 1; if (this.anim) { this.anim.t += dt; if (this.anim.t > LEN[this.anim.name]) this.anim = null; else ({ name, t } = this.anim); } if (!name && this.charging !== null) { name = 'wind'; w = clamp(this.charging * 5, 0, 1); } if (name) { const Q = (this.QP ||= new Float32Array(28)); Q.set(F.P); overlay(Q, name, t, !this.flying, w); F.set(turns(Q, F.q), Q); } }
     const show = live && P.walking, aiming = show && (this.hand !== 'hands' || this.mighty) && !!document.pointerLockElement; this.el.x.style.display = aiming ? 'block' : 'none'; this.root.style.display = live || this.el.panel.style.display === 'block' ? 'block' : 'none';
     let arms = ''; if (show && this.hand !== 'hands') { const w = weaponFor(this.hand, this.tiger), g = this.data.guns[this.hand]; arms = `${w.name}  ${w.endless ? '∞' : `${g?.mag ?? 0} / ${g?.ammo ?? 0}`}${this.reload > 0 ? '  reloading' : ''}`; } else if (show && this.mighty) arms = `Mjolnir${this.thrown ? '  (in the air)' : ''}${this.flying ? '  flying' : ''}`; if (P.driving && P.car?.spec.gadgets) arms = '1 missile  2 mine  3 spikes  4 smoke'; this.el.arms.textContent = arms;
+    this.objective();
     const ck = this.el.clock, sec = this.planet.bomb && !this.planet.broken ? this.bombT : this.rift && !this.rift.closing && !this.ending && !this.planet.broken ? this.doomsday : -1; if (sec >= 0) { const m = Math.floor(sec / 60), s2 = Math.floor(sec % 60); ck.innerHTML = `${m}:${String(s2).padStart(2, '0')}<small>${this.planet.bomb ? 'UNTIL THE BOMB GOES OFF' : 'UNTIL THE WORLD ENDS'}</small>`; ck.style.display = 'block'; } else ck.style.display = 'none';
     if (this.say && (this.say.t -= dt) < 0) { this.say = null; this.el.say.style.display = 'none'; }
   }

@@ -2,6 +2,18 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.24 – JSN update v2 (28 December 2026)
+
+- **Lifting Mjolnir:** you crouch, take hold and raise it, lightning strikes it, and the armour comes on piece by piece.
+- **Flying:** hovering and flying poses, with the body lying along the way you fly and the cape trailing behind. Shift flies at 160 m/s, faster than the police helicopter. Touching the ground lands you, hard or soft, instead of running along it. The camera stays close at speed.
+- **Hammer moves:** each swing, the throw, lightning, the thunder clap and the storm have their own animation. The shield throw is gone.
+- **Tougher Thor:** a quarter of the usual damage, your own blasts and wrecks no longer hurt you or knock you down, and soldiers on the other Earth shoot less often and less well.
+- **The mission:** the goal is always shown under the clock, a gold marker on the screen points to the next place, and a column of gold light stands where the bomb goes.
+- **Keys:** Tab lists Thor's keys on foot and in the air.
+- **Smoother incursions:** the other Earth no longer adds lights, which made the game stall while it compiled again, and it has fewer fires and less ash.
+- **BoyTiger:** only the name in Friends and the campaign file's name count, not the login.
+- **`?incursion`** starts one even on a save that has had one before.
+
 ## 2.23 – THE JSN UPDATE (28 December 2026)
 
 - **Guns:** Northshore Arms on campus and downtown sells a pistol, SMG, shotgun, rifle and RPG. Keys 1–6 switch between them.
