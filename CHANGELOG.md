@@ -2,6 +2,12 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.25 – JSN update v2.1 (28 December 2026)
+
+- **Join Bothell Police (campaign):** talk to Sgt. Okafor outside the police department and pass the academy exam (5 of 6, with a clean record). Each patrol shift gives you a car and a uniform and three calls from dispatch: emergency calls against the clock, suspects on foot to chase and arrest, and traffic stops. Calls and shifts pay by rank, and points take you from Officer to Corporal, Sergeant, Lieutenant, Captain and Chief of Police. Nobody chases you while you are on duty.
+- **Secret Service assignments (campaign):** once you have the badge, Agent Reyes at the Cascadia wall hands out work: protect a VIP from hostiles for a minute, carry a case from a dead drop to a handover in time, or follow a target without being seen. Ranks go from Agent to Director, and pay rises with each.
+- **Earths drawing together:** while an incursion is open, the other Earth hangs burning in our sky beyond the portal, and ours hangs in theirs. Both grow closer as the clock runs down.
+
 ## 2.24 – JSN update v2 (28 December 2026)
 
 - **Lifting Mjolnir:** you crouch, take hold and raise it, lightning strikes it, and the armour comes on piece by piece.

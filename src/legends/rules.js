@@ -52,9 +52,34 @@ export const madeTeam = (caught) => caught >= TRYOUT.need;
 
 // ------------------------------------------------------------ what is kept, per mode and per campaign file
 export const slotKey = (mode, file) => (mode === 'campaign' ? `campaign:${file?.made || file?.name || 0}` : mode);
-export const freshLegend = () => ({ mighty: false, rift: false, planet: '', guns: {}, agent: 0, team: false, tried: 0 });
+/** Ranks in the campaign careers: points needed, pay for a shift or an assignment, and what the boss says on the day. */
+export const COP_RANKS = [
+  { name: 'Officer', xp: 0, pay: 260, note: 'Patrol, calls, traffic.' }, { name: 'Corporal', xp: 300, pay: 330, note: 'You lead on the street now.' }, { name: 'Sergeant', xp: 800, pay: 420, note: 'A squad of your own.' },
+  { name: 'Lieutenant', xp: 1600, pay: 540, note: 'You run the shift.' }, { name: 'Captain', xp: 3000, pay: 700, note: 'A whole division answers to you.' }, { name: 'Chief of Police', xp: 5000, pay: 950, note: 'The department is yours.' },
+];
+export const SS_RANKS = [
+  { name: 'Agent', xp: 0, pay: 900, note: '' }, { name: 'Special Agent', xp: 400, pay: 1250, note: 'Harder assignments, better pay.' }, { name: 'Senior Special Agent', xp: 1000, pay: 1700, note: 'You train the new ones.' },
+  { name: 'Assistant Director', xp: 2000, pay: 2400, note: 'The field office is yours.' }, { name: 'Director', xp: 3500, pay: 3400, note: 'You run the Service.' },
+];
+export const rankFor = (ranks, xp) => { let r = 0; for (let i = 0; i < ranks.length; i++) if (xp >= ranks[i].xp) r = i; return r; };
+/** The academy exam: simplified for the game, not legal advice. right: the index of the right answer. */
+export const EXAM = [
+  { q: 'A driver will not stop for your lights and siren. What comes first?', a: ['Ram the car at once', 'Call it in and follow at a safe distance', 'Let it go and tell nobody'], right: 1 },
+  { q: 'Before you question someone you have arrested, you tell them...', a: ['Their rights, including the right to stay silent', 'Nothing until the trial', 'That talking gets them a lighter sentence'], right: 0 },
+  { q: 'Speed limit on a residential street in Bothell unless signed?', a: ['25 mph', '45 mph', '60 mph'], right: 0 },
+  { q: 'A school bus has its red lights flashing and stop arm out. You...', a: ['Pass slowly on the left', 'Stop until the lights go off', 'Honk so the children hurry'], right: 1 },
+  { q: 'At a crash, what do you do first?', a: ['Write the tickets', 'Make the scene safe and check for injuries', 'Move the cars before anyone looks'], right: 1 },
+  { q: 'You may search a car without a warrant when...', a: ['You are curious', 'The driver agrees, or there is probable cause', 'It is an expensive car'], right: 1 },
+  { q: 'Somebody is hurt and calls for help. You...', a: ['Give first aid and call for medics', 'Wait for them to stand up', 'Take a statement first'], right: 0 },
+  { q: 'Force you use must be...', a: ['As much as you like', 'Reasonable for the threat in front of you', 'Always the most you have'], right: 1 },
+  { q: 'A driver at a stop is calm and polite. You...', a: ['Keep it calm, explain the stop and let them go when done', 'Draw your weapon', 'Tow the car anyway'], right: 0 },
+];
+export const PASS = 5;
+export const freshLegend = () => ({ mighty: false, rift: false, planet: '', guns: {}, agent: 0, team: false, tried: 0, cop: { rank: -1, xp: 0 }, ss: { rank: 0, xp: 0 } });
 export function cleanLegend(o) {
   const f = freshLegend(); if (!o || typeof o !== 'object') return f; const guns = {};
   for (const k of Object.keys(WEAPONS)) { const g = o.guns?.[k]; if (g && typeof g === 'object') guns[k] = { ammo: Math.max(0, Math.min(9999, Math.floor(+g.ammo || 0))), mag: Math.max(0, Math.min(WEAPONS[k].mag, Math.floor(+g.mag || 0))) }; }
-  return { mighty: !!o.mighty, rift: !!o.rift, planet: o.planet === 'saved' || o.planet === 'destroyed' ? o.planet : '', guns, agent: [0, 1, 2].includes(o.agent) ? o.agent : 0, team: !!o.team, tried: Math.max(0, Math.floor(+o.tried || 0)) };
+  return { mighty: !!o.mighty, rift: !!o.rift, planet: o.planet === 'saved' || o.planet === 'destroyed' ? o.planet : '', guns, agent: [0, 1, 2].includes(o.agent) ? o.agent : 0, team: !!o.team, tried: Math.max(0, Math.floor(+o.tried || 0)), cop: track(o.cop, COP_RANKS, -1), ss: track(o.ss, SS_RANKS, 0) };
 }
+
+function track(t, ranks, none) { const xp = Math.max(0, Math.min(1e7, Math.floor(+t?.xp || 0))), hired = Number.isInteger(t?.rank) && t.rank >= 0; return { rank: none < 0 && !hired ? -1 : Math.min(rankFor(ranks, xp), ranks.length - 1), xp }; }

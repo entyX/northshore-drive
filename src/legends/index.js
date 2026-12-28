@@ -20,9 +20,10 @@ import { anyLook } from '../looks.js';
 import { isBoyTiger, rollIncursion, WEAPONS, SLOTS, weaponFor, scramble, press, solved, cipher, answers, TRYOUT, madeTeam, slotKey, cleanLegend, freshLegend } from './rules.js';
 import * as shapes from './shapes.js';
 import { Debris, Bolts, Anthem } from './havoc.js';
-import { Mirror } from './mirror.js';
+import { Mirror, globe } from './mirror.js';
 import { flyPose, overlay, LEN } from './moves.js';
 import { turns } from '../rig.js';
+import { Careers } from './careers.js';
 
 const STORE = 'northshore-drive.legends', ease = (t) => t * t * (3 - 2 * t), hyp = Math.hypot, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), DIR = new THREE.Vector3();
@@ -37,7 +38,7 @@ export class Legends {
     this.hammer = shapes.hammer(); this.kit = shapes.armour(); this.cape = this.kit.cape; this.worn = null; this.guns = {}; this.hand = 'hands'; this.flying = false; this.v = new THREE.Vector3(); this.thrown = null; this.cool = { fire: 0, bolt: 0, gadget: 0, badge: 0, clap: 0, storm: 0, swing: 0 }; this.charging = null; this.anim = null; this.pitch = 0; this.combo = 0; this.since = 9; this.swings = []; this.storm = null; this.reload = 0;
     this.jets = []; this.missiles = []; this.rockets = []; this.traps = []; this.fires = []; this.razed = new Set(); this.five = 0; this.jetT = 0; this.rollT = 0; this.nameT = 0; this.t = 0; this.held = false; this.placed = false; this.assaults = []; this.rift = null; this.planting = null; this.ending = null; this.tryout = null; this.mission = null; this.say = null;
     this.forced = typeof location !== 'undefined' && /incursion/i.test(location.search + location.hash);
-    this.dom(); this.wrapLaw(); this.mouse();
+    this.dom(); this.wrapLaw(); this.mouse(); this.careers = new Careers(this);
     events.on('start', () => this.load()); events.on('mode', () => this.load()); events.on('step', ({ dt }) => this.update(dt));
     events.on('state', ({ to }) => { if (to !== 'walking') this.land(true); }); events.on('teleport', () => { if (!this.moving) this.land(true); });
     this.load();
@@ -146,6 +147,7 @@ export class Legends {
     for (const v of fleet?.list || []) if (v !== own && v.sim) yield { kind: 'car', ref: v, x: v.sim.x, y: v.sim.y + 0.8, z: v.sim.z, r: 2.2 };
     for (const q of chase?.sky.list || []) yield { kind: 'heli', ref: q, x: q.x, y: q.y, z: q.z, r: 6 };
     for (const j of this.jets) yield { kind: 'jet', ref: j, x: j.p.x, y: j.p.y, z: j.p.z, r: 9 };
+    yield* this.careers.targets();
     if (this.planet.on) { for (const q of this.planet.soldiers) if (!q.dead) { const [x, y, z] = this.planet.soldierAt(q); yield { kind: 'soldier', ref: q, x, y, z, r: 0.7 }; } for (const w of this.planet.alive()) { const [x, y, z] = this.planet.wraithAt(w); yield { kind: 'wraith', ref: w, x, y, z, r: 3.6 }; } const [x, y, z] = this.planet.coreAt; if (this.planet.core > 0) yield { kind: 'core', ref: null, x, y, z, r: 13 }; }
   }
   /** Things within r of the segment a-b, nearest to a first. */
@@ -164,6 +166,7 @@ export class Legends {
     this.ownT = 1.5;
     const { people, effects, sound, chase, traffic } = this.C, l = hyp(...dir) || 1, ux = dir[0] / l, uz = dir[2] / l, law = chase?.law;
     if (t.kind === 'person') { const p = t.ref; people.wound(p, 999, null); try { people.knock(p, [ux * 16, 7, uz * 16], [[1, ux * 30, 10, uz * 30]], null, 2); } catch { /* not standing */ } sound.smack(8, true); if (p.cop) law?.wake(4); else law?.wake(3); return; }
+    if (t.kind === 'hostile') { this.careers.takeDown(t.ref); return; }
     if (t.kind === 'soldier') { this.planet.down(t.ref, dir); this.C.effects.flash(t.x, t.y, t.z, 0.4); sound.smack(8, true); return; }
     if (t.kind === 'wraith' || t.kind === 'core') { this.planet.hit(t.x, t.y, t.z, 1); effects.blast(t.x, t.y, t.z, t.kind === 'core' ? 3 : 1.6); this.debris.burst(t.x, t.y, t.z, { n: 18, colors: t.kind === 'core' ? ['#9ff8ff', '#4fe0ff'] : ['#2a0d2e', '#ff2440', '#140818'], speed: 14, size: 0.7 }); sound.blast(this.far(t)); if (t.kind === 'core') this.coreHit(); return; }
     this.boomAt(t.x, t.y, t.z, t.kind === 'heli' || t.kind === 'jet' ? 2 : 1.3, false);
@@ -210,7 +213,7 @@ export class Legends {
   bullet(t, dmg, dir) {
     const { people, effects } = this.C; effects.flash(t.x, t.y, t.z, 0.12);
     if (t.kind === 'person') { const p = t.ref, dead = people.wound(p, dmg, null); if (dead || Math.random() < 0.35) try { people.knock(p, [dir.x * 3, 1, dir.z * 3], [[1, dir.x * 12, 2, dir.z * 12]], null, 1.2); } catch { /* down already */ } this.C.chase?.law?.wake(p.cop ? 4 : 3); return; }
-    if (t.kind === 'wraith' || t.kind === 'soldier') { t.ref.hp = (t.ref.hp ?? 100) - dmg; if (t.ref.hp <= 0) this.wreck(t, [dir.x, dir.y, dir.z]); return; } if (t.kind === 'core') { if (Math.random() < 0.08) this.wreck(t); return; }
+    if (t.kind === 'hostile') { this.careers.takeDown(t.ref); return; } if (t.kind === 'wraith' || t.kind === 'soldier') { t.ref.hp = (t.ref.hp ?? 100) - dmg; if (t.ref.hp <= 0) this.wreck(t, [dir.x, dir.y, dir.z]); return; } if (t.kind === 'core') { if (Math.random() < 0.08) this.wreck(t); return; }
     const hp = { traffic: 160, police: 260, car: 1e9, heli: 700, jet: 500 }[t.kind] || 1e9; t.ref.hp = (t.ref.hp ?? hp) - dmg; effects.puff(t.x, t.y, t.z, { r: 0.1, grow: 0.3, life: 0.4, c: '#ffd27a', glow: true }); if (t.ref.hp <= 0) this.wreck(t, [dir.x, dir.y, dir.z]);
   }
   missileMesh() { const m = shapes.missile(); this.C.scene.add(m); return m; }
@@ -349,6 +352,7 @@ export class Legends {
   /** The word on the screen for E. */
   prompt() {
     const P = this.C.player; if (!P.walking) return null;
+    const cp = this.careers.prompt(); if (cp) return cp;
     if (this.nearCore()) return { key: 'E', text: this.planting !== null ? 'Planting...' : 'Plant the bomb', sub: 'Then get to the portal before it goes off' };
     if (this.dropped?.down && this.near(this.dropped, 3)) return { key: 'E', text: 'Lift Mjolnir', sub: 'Whoever holds this hammer, if they be worthy...' };
     const u = this.stealable(); if (u) return { key: 'E', text: `Steal the ${u.what}`, sub: 'The police will not like it' };
@@ -360,6 +364,7 @@ export class Legends {
   }
   down() {
     const P = this.C.player; if (!P.walking) return false;
+    if (this.careers.down()) return true;
     if (this.nearCore()) { if (this.planting === null) { this.planting = 0; this.C.sound.burst('bandpass', 600, 1800, 2, 0.3, 0.3); } return true; }
     if (this.dropped?.down && this.near(this.dropped, 3)) { this.lift(); return true; }
     const u = this.stealable(); if (u) { this.steal(u); return true; }
@@ -391,6 +396,12 @@ export class Legends {
     this.C.toast('AN INCURSION IS HAPPENING'); this.line('<b>A hole has opened in the sky.</b> Another world is pressing against this one. Fly through and stop it before the clock runs out.', 8); this.C.sound.blast(200); this.C.chase?.forgive?.();
     if (!this.mighty) { const gx = b.x + Math.sin(h) * 14, gz = b.z + Math.cos(h) * 14; this.dropped = { x: gx, z: gz, y: this.C.ground.height(gx, gz, 1e4), t: 0, down: false, p: new THREE.Vector3(px, py, pz) }; this.C.scene.attach(this.hammer); this.hammer.position.copy(this.dropped.p); }
   }
+  /** The two Earths drawing together: theirs, burning, in our sky beyond the portal while the rift is open, and ours in theirs. Both grow as the clock runs down. */
+  skies() {
+    const open = !!this.rift && !this.rift.closing, k = open ? clamp(1 - this.doomsday / 300, 0, 1) : 0; this.planet.nearness = k;
+    const show = open && !this.planet.on && !this.ending; if (show && !this.theirs) { this.theirs = globe(true); this.C.scene.add(this.theirs); } if (!this.theirs) return; this.theirs.visible = show; if (!show) return;
+    const c = this.C.cam.position, r = this.rift, dx = r.x - c.x, dz = r.z - c.z, l = hyp(dx, dz) || 1, far = 2800 - k * 900; this.theirs.scale.setScalar(200 + k * 480); this.theirs.position.set(c.x + (dx / l) * far, c.y + 1100 - k * 350, c.z + (dz / l) * far); this.theirs.userData.ball.rotation.y += dt_(this) * 0.02;
+  }
   /** What to do now, under the clock, and a marker on the screen at the place to do it. */
   objective() {
     const P = this.planet, live = this.C.playing(); let text = '', sub = '', at = null, tag = '';
@@ -400,10 +411,11 @@ export class Legends {
     else if (P.on && this.planting !== null) { text = 'Planting the bomb'; sub = 'Stay at the foot of the tower'; at = P.plantAt; tag = 'PLANT'; }
     else if (P.on) { text = 'Plant the bomb at the foot of their tower'; sub = this.nearCore() ? 'Press E now' : 'Follow the gold marker, then press E'; at = P.plantAt; tag = 'PLANT THE BOMB'; }
     else if (this.rift && !this.rift.closing && this.dropped && !this.mighty && !this.ascend) { text = 'Lift Mjolnir'; sub = 'Walk to it and press E'; at = [this.dropped.x, this.dropped.y + 1, this.dropped.z]; tag = 'MJOLNIR'; }
+    else if (!this.rift && !P.on) { const g = this.careers.goal(); if (g) ({ text, sub, at = null, tag = '' } = g); }
     else if (this.rift && !this.rift.closing && this.mighty && !this.ascend) { text = 'Fly into the portal'; sub = 'Y to fly, Space to climb, Shift to go faster'; at = [this.rift.x, this.rift.y, this.rift.z]; tag = 'PORTAL'; }
     const g = this.el.goal; if (text !== this.goalText) { this.goalText = text; g.innerHTML = text ? `${text}<small>${sub}</small>` : ''; } else if (text) g.querySelector('small').textContent = sub; g.style.display = text ? 'block' : 'none';
     const m = this.el.mark; if (!at) { m.style.display = 'none'; return; } const c = this.C.cam, v = V2.set(at[0], at[1], at[2]).project(c), W = innerWidth, H = innerHeight, behind = v.z > 1; let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H; if (behind) { x = W - x; y = H - 30; }
-    const off = behind || x < 40 || x > W - 40 || y < 120 || y > H - 40; x = clamp(x, 40, W - 40); y = clamp(y, 140, H - 40); const d = hyp(at[0] - c.position.x, at[1] - c.position.y, at[2] - c.position.z);
+    const off = behind || x < 40 || x > W - 40 || y < 175 || y > H - 40; x = clamp(x, 40, W - 40); y = clamp(y, 175, H - 40); const d = hyp(at[0] - c.position.x, at[1] - c.position.y, at[2] - c.position.z);
     m.style.display = 'block'; m.classList.toggle('off', off); m.style.left = `${x}px`; m.style.top = `${y}px`; m.textContent = `${tag} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}`;
   }
   /** Lifting Mjolnir: you crouch and take hold, raise it, the sky answers, and the armour comes on piece by piece. */
@@ -567,7 +579,7 @@ export class Legends {
     if (this.reload > 0 && (this.reload -= dt) <= 0) { const id = this.hand, w = WEAPONS[id], g = this.data.guns[id]; if (w && g) { const n = Math.min(w.mag - g.mag, g.ammo); g.mag += n; g.ammo -= n; this.keep(); } }
     if (this.held && this.C.player.walking) this.trigger(false);
     this.since += dt; if (this.charging !== null) { this.charging += dt; this.hammer.userData.rune.opacity = Math.min(1, this.charging); if (this.charging > 1 && Math.random() < dt * 6) { const h = this.handAt(); this.bolts.strike([h.x + (Math.random() - 0.5) * 3, h.y + 3, h.z + (Math.random() - 0.5) * 3], [h.x, h.y, h.z]); } if (!this.mighty || this.thrown) this.charging = null; }
-    this.stepAscend(dt); for (const s of this.swings) if ((s.t -= dt) <= 0) this.land_(s); this.swings = this.swings.filter((s) => s.t > 0); this.stepStorm(dt);
+    safely(() => this.careers.update(dt)); this.stepAscend(dt); for (const s of this.swings) if ((s.t -= dt) <= 0) this.land_(s); this.swings = this.swings.filter((s) => s.t > 0); this.stepStorm(dt);
     for (const w of this.waves || []) { w.t += dt; w.m.scale.setScalar(1 + w.t * 60); w.m.material.opacity = Math.max(0, 1 - w.t * 1.6); if (w.t > 0.7) { w.m.removeFromParent(); w.m.geometry.dispose(); w.m.material.dispose(); } } if (this.waves) this.waves = this.waves.filter((w) => w.t <= 0.7);
     if ((!this.data.rift || this.forced) && !this.rift && !this.planet.on && !this.ending && this.C.playing()) { if ((this.rollT += dt) >= 1) { this.rollT = 0; if (rollIncursion() || (this.forced && this.t > 6)) { this.forced = false; this.startRift(); } } }
     if (this.C.vitals.dead && this.flying) this.land(true);
@@ -581,6 +593,7 @@ export class Legends {
     for (const n of [this.jsn, this.agent, ...this.assaults.map((q) => q.cop)]) if (n) { n.F.root.visible = true; if (n.act) { n.act.t += dt; if (n.act.t > 1) n.act = null; } n.F.pose(dt, { speed: n.speed || 0, air: false, act: n.act }); n.F.root.position.set(n.x, n.y - 0.07, n.z); }
     if (this.agent && (this.agent.t -= dt) < 0) { this.drop(this.agent); this.agent = null; }
     if (this.planet.on) this.planetSky();
+    safely(() => this.careers.draw(dt)); this.skies();
     if ((this.mighty || this.ascend) && (P.walking || this.flying) && !this.C.vitals.dead) { let name = null, t = 0, w = 1; if (this.anim) { this.anim.t += dt; if (this.anim.t > LEN[this.anim.name]) this.anim = null; else ({ name, t } = this.anim); } if (!name && this.charging !== null) { name = 'wind'; w = clamp(this.charging * 5, 0, 1); } if (name) { const Q = (this.QP ||= new Float32Array(28)); Q.set(F.P); overlay(Q, name, t, !this.flying, w); F.set(turns(Q, F.q), Q); } }
     const show = live && P.walking, aiming = show && (this.hand !== 'hands' || this.mighty) && !!document.pointerLockElement; this.el.x.style.display = aiming ? 'block' : 'none'; this.root.style.display = live || this.el.panel.style.display === 'block' ? 'block' : 'none';
     let arms = ''; if (show && this.hand !== 'hands') { const w = weaponFor(this.hand, this.tiger), g = this.data.guns[this.hand]; arms = `${w.name}  ${w.endless ? '∞' : `${g?.mag ?? 0} / ${g?.ammo ?? 0}`}${this.reload > 0 ? '  reloading' : ''}`; } else if (show && this.mighty) arms = `Mjolnir${this.thrown ? '  (in the air)' : ''}${this.flying ? '  flying' : ''}`; if (P.driving && P.car?.spec.gadgets) arms = '1 missile  2 mine  3 spikes  4 smoke'; this.el.arms.textContent = arms;
@@ -590,4 +603,5 @@ export class Legends {
   }
   drop(n) { n.F.root.removeFromParent(); n.F.dispose(); n.tag.removeFromParent(); n.tag.material.map.dispose(); }
 }
+function dt_(L) { const t = L.t, d = t - (L.skyT ?? t); L.skyT = t; return d; }
 function safely(f) { try { f(); } catch (e) { if (!safely.told) { safely.told = true; console.error('legends', e); } } }

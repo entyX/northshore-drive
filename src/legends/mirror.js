@@ -13,12 +13,18 @@ import { terrain } from '../data.js';
 export const SOLDIERS = 22, WRAITHS = 8, TALL = 140;
 const hyp = Math.hypot;
 
-/** Our Earth, seen from theirs: oceans, land and cloud painted on a canvas. */
-function earthTexture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#123f7a'; g.fillRect(0, 0, 1024, 512); let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 46; i++) { const x = r() * 1024, y = 90 + r() * 330, R = 30 + r() * 90; g.fillStyle = ['#3d6b2f', '#55803a', '#8a7a4a', '#6f8a46'][i % 4]; g.beginPath(); for (let a = 0; a < 6.3; a += 0.3) { const k = R * (0.6 + r() * 0.5); g.lineTo(x + Math.cos(a) * k * 1.4, y + Math.sin(a) * k); } g.fill(); }
-  g.fillStyle = '#eef4f7'; g.fillRect(0, 0, 1024, 34); g.fillRect(0, 486, 1024, 26); g.globalAlpha = 0.55; for (let i = 0; i < 90; i++) { g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(r() * 1024, r() * 512, 20 + r() * 70, 5 + r() * 12, r() * 0.6, 0, 6.3); g.fill(); }
+/** An Earth painted on a canvas: ours, blue and green under white cloud, or theirs, burning: dark seas, black land split by fire, smoke for cloud. */
+export function earthTexture(burning = false) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = burning ? '#3a0c08' : '#123f7a'; g.fillRect(0, 0, 1024, 512); let s = burning ? 23 : 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) { const x = r() * 1024, y = 90 + r() * 330, R = 30 + r() * 90; g.fillStyle = burning ? ['#1a1210', '#24160f', '#2e1a10', '#140c0a'][i % 4] : ['#3d6b2f', '#55803a', '#8a7a4a', '#6f8a46'][i % 4]; g.beginPath(); for (let a = 0; a < 6.3; a += 0.3) { const k = R * (0.6 + r() * 0.5); g.lineTo(x + Math.cos(a) * k * 1.4, y + Math.sin(a) * k); } g.fill(); }
+  if (burning) { g.strokeStyle = '#ff6a1a'; g.lineWidth = 2; g.shadowColor = '#ffb040'; g.shadowBlur = 8; for (let i = 0; i < 70; i++) { let x = r() * 1024, y = 80 + r() * 350; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 50; y += (r() - 0.5) * 30; g.lineTo(x, y); } g.stroke(); } g.shadowBlur = 0; }
+  g.fillStyle = burning ? '#5a4a44' : '#eef4f7'; g.fillRect(0, 0, 1024, 34); g.fillRect(0, 486, 1024, 26); g.globalAlpha = burning ? 0.35 : 0.55; for (let i = 0; i < 90; i++) { g.fillStyle = burning ? '#3a3430' : '#ffffff'; g.beginPath(); g.ellipse(r() * 1024, r() * 512, 20 + r() * 70, 5 + r() * 12, r() * 0.6, 0, 6.3); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** A whole planet with its halo, for hanging in a sky. */
+export function globe(burning = false) {
+  const g = new THREE.Group(), ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshBasicMaterial({ map: earthTexture(burning), fog: false })); ball.rotation.z = 0.4; ball.renderOrder = 5; g.add(ball); g.userData.ball = ball;
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.08, 32, 16), new THREE.MeshBasicMaterial({ color: burning ? '#ff6a2a' : '#8fc6ff', transparent: true, opacity: burning ? 0.3 : 0.22, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.renderOrder = 6; g.add(halo); g.frustumCulled = false; return g;
 }
 
 export class Mirror {
@@ -39,8 +45,7 @@ export class Mirror {
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 4000, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#ff6a3a', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.beam.position.y = TALL + 2000; tower.add(this.beam);
     this.glow = { intensity: 0 }; // no lights of its own: a new light makes every material in the town compile again
     // our Earth in their sky, with a thin blue halo
-    this.earth = new THREE.Group(); const ball = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 24), new THREE.MeshBasicMaterial({ map: earthTexture(), fog: false })); ball.rotation.z = 0.4; this.earth.add(ball); this.ball = ball; ball.renderOrder = 5; this.sky = [1500, 1500];
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(560, 32, 16), new THREE.MeshBasicMaterial({ color: '#8fc6ff', transparent: true, opacity: 0.22, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.renderOrder = 6; this.earth.add(halo); g.add(this.earth);
+    this.earth = globe(false); this.ball = this.earth.userData.ball; this.sky = [1500, 1500]; this.nearness = 0; g.add(this.earth);
     // ash and embers round the camera
     const n = 600, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * 120, Math.random() * 60, (Math.random() - 0.5) * 120], i * 3); const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.ash = new THREE.Points(ag, new THREE.PointsMaterial({ color: '#ffb070', size: 0.08, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); this.ash.frustumCulled = false; g.add(this.ash);
     // their soldiers: dark armour, a red visor, a blaster
@@ -65,7 +70,7 @@ export class Mirror {
   /** Each frame. me: the player's body; cam: the camera; on.bolt(a, b, atMe). */
   update(dt, me, cam, on) {
     if (!this.on) return; this.t += dt; const T = this.t;
-    this.earth.position.set(cam.position.x + this.sky[0], cam.position.y + 1100, cam.position.z + this.sky[1]); this.ball.rotation.y += dt * 0.01;
+    const k = this.nearness || 0, far = 1 - k * 0.3; this.earth.scale.setScalar(260 + k * 420); this.earth.position.set(cam.position.x + this.sky[0] * far, cam.position.y + 1300 * far, cam.position.z + this.sky[1] * far); this.ball.rotation.y += dt * 0.01;
     this.ash.position.set(cam.position.x, cam.position.y - 20, cam.position.z); const ap = this.ash.geometry.attributes.position; for (let i = 0; i < ap.count; i++) { let y = ap.getY(i) + dt * (0.6 + (i % 7) * 0.15); if (y > 60) y -= 60; ap.setY(i, y); ap.setX(i, ap.getX(i) + Math.sin(T + i) * dt * 0.3); } ap.needsUpdate = true;
     if (!this.broken) { this.rings.forEach((r, i) => { r.rotation.z += dt * (0.3 + i * 0.25) * (i % 2 ? -1 : 1); r.position.y = TALL * [0.35, 0.6, 0.82][i] + Math.sin(T * 0.8 + i) * 2; }); this.crystal.rotation.y += dt * 0.7; this.crystal.material.emissiveIntensity = 2.2 + 0.6 * Math.sin(T * 3); this.beam.material.opacity = 0.3 + 0.12 * Math.sin(T * 5); }
     if (this.mark.visible) { this.markRing.scale.setScalar(1 + Math.sin(T * 4) * 0.12); this.markRing.rotation.z += dt; }

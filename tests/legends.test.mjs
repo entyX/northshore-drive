@@ -19,3 +19,9 @@ test('the tryout needs five of seven', () => { assert.equal(TRYOUT.throws, 7); a
 test('an incursion is one in a million', () => { assert.equal(INCURSION_ODDS, 1e-6); assert.ok(!rollIncursion(() => 0.5)); assert.ok(rollIncursion(() => 1e-7)); });
 test('what is kept is cleaned', () => { const l = cleanLegend({ mighty: 1, guns: { pistol: { ammo: -5, mag: 99 }, laser: { ammo: 3 } }, agent: 7, planet: 'eaten' }); assert.equal(l.mighty, true); assert.deepEqual(l.guns, { pistol: { ammo: 0, mag: 12 } }); assert.equal(l.agent, 0); assert.equal(l.planet, ''); });
 test('bumping into somebody on a bike or in a slow car is not a crime', async () => { const { bump } = await import('../src/law.js'); assert.ok(bump({ bike: true, speed: 30 })); assert.ok(bump({ speed: 6 })); assert.ok(!bump({ speed: 18 })); });
+test('police and Secret Service ranks climb with points, and careers survive a save', async () => {
+  const { COP_RANKS, SS_RANKS, rankFor, EXAM, PASS, cleanLegend } = await import('../src/legends/rules.js');
+  assert.equal(rankFor(COP_RANKS, 0), 0); assert.equal(rankFor(COP_RANKS, 799), 1); assert.equal(rankFor(COP_RANKS, 1e6), COP_RANKS.length - 1); assert.equal(rankFor(SS_RANKS, 1000), 2);
+  for (const q of EXAM) assert.ok(q.right >= 0 && q.right < q.a.length); assert.ok(EXAM.length >= 6 && PASS <= 6);
+  assert.deepEqual(cleanLegend({}).cop, { rank: -1, xp: 0 }); assert.deepEqual(cleanLegend({ cop: { rank: 0, xp: 900 } }).cop, { rank: 2, xp: 900 }); assert.deepEqual(cleanLegend({ ss: { rank: 9, xp: -5 } }).ss, { rank: 0, xp: 0 });
+});
