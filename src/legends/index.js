@@ -95,7 +95,7 @@ export class Legends {
   }
   /** A key while playing. True when it was used here. */
   key(k) {
-    const P = this.C.player, d = /^Digit([0-9])$/.exec(k), n = d ? +d[1] : -1;
+    const P = this.C.player, d = /^(?:Digit|Numpad)([0-9])$/.exec(k), n = d ? +d[1] : -1;
     if (P.driving && P.car?.spec.gadgets && n >= 1 && n <= 4) { this.gadget(n); return true; }
     if (!P.walking) return false;
     if (n >= 1 && n <= 6) { this.pick(SLOTS[n - 1]); return true; }

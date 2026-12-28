@@ -5,7 +5,7 @@ import { Labels } from './labels.js';
 import { arrow, bay, carMark, friendArrow, pointTo, rim } from './maps.js';
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), v3 = new THREE.Vector3();
 const KEYS = {
-  thor: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use, get in'], ['Click', 'swing Mjolnir'], ['Hold', 'throw (let go)'], ['Right-click', 'lightning, or call it back'], ['Y', 'fly'], ['8', 'thunder clap'], ['9', 'storm'], ['1-6', 'hammer, guns'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']],
+  thor: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'use, get in'], ['Click', 'swing Mjolnir'], ['Hold', 'throw (let go)'], ['Right-click', 'lightning, or call it back'], ['Y', 'fly'], ['8', 'thunder clap'], ['9', 'storm'], ['6', 'RPG'], ['1', 'back to the hammer'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']],
   thorfly: [['W A S D', 'fly'], ['Shift', 'faster'], ['Space', 'climb'], ['Q', 'drop'], ['Y', 'come down hard'], ['Click', 'swing Mjolnir'], ['Hold', 'throw (let go)'], ['Right-click', 'lightning'], ['8', 'thunder clap'], ['9', 'storm'], ['C', 'camera'], ['Esc', 'menu']],
   bike: [['W', 'pedal'], ['S', 'brake'], ['A D', 'steer'], ['Shift', 'sprint'], ['Space', 'hop'], ['F', 'get off'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']], bikepad: [['RT', 'pedal'], ['LT', 'brake'], ['B', 'sprint'], ['A', 'hop'], ['X', 'get off'], ['Y', 'camera'], ['Back', 'map'], ['Start', 'menu']],
   foot: [['W A S D', 'walk'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'open a car'], ['P', 'punch'], ['K', 'kick'], ['Q', 'block'], ['X', 'dive'], ['N', 'address'], ['M', 'map'], ['C', 'camera'], ['Esc', 'menu']],
