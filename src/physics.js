@@ -161,7 +161,7 @@ export class CarSim {
   /** One implicit step of body and wheel speeds. Wheel speeds are kept as rim speed in m/s. */
   solve(dt, mu, peak, Nf, Nr, a, b, Df, Dr, Bf, Br, me, esc, thr) {
     const c = this.spec, md = c.mass / dt, J = this.inertia, cs = Math.cos(this.steer), sn = Math.sin(this.steer), mw = c.mass * 0.012, mf = (mw + me * c.bias) / dt, mr = (mw + me * (1 - c.bias)) / dt, wf0 = this.wf + Df / mf, wr0 = this.wr + Dr / mr, v0 = this.vf, l0 = this.vl;
-    const drag = 0.42 * (c.bus ? 5 : c.roof > 1.7 ? 1.5 : 1) * this.speed; // air drag acts along the path
+    const drag = 0.42 * (c.rider ? 0.55 : c.bus ? 5 : c.roof > 1.7 ? 1.5 : 1) * this.speed; // air drag acts along the path
     const gf = this.air ? 0 : -c.mass * G * Math.sin(this.pitch), gl = this.air ? 0 : c.mass * G * Math.sin(clamp(this.roll, -0.3, 0.3)); let vf = this.vf, vl = this.vl, r = this.r, wf = this.wf, wr = this.wr, gr = (1 + ((c.rear || 1) - 1) / (1 + this.sR * this.sR * 0.3)) * (1 - 0.12 * this.onIce), Kf = 0, Kr = 0, lockR = false;
     for (let pass = 0; pass < 2; pass++) {
       const fl = vl + a * r, fx = vf * cs + fl * sn, fy = fl * cs - vf * sn, rl = vl - b * r;
@@ -199,7 +199,7 @@ export class CarSim {
     const q = this.r * dt, cq = Math.cos(q), sq = Math.sin(q), f = this.vf; this.h += q; this.vf = f * cq + this.vl * sq; this.vl = this.vl * cq - f * sq;
     const t = this.g.height(this.x, this.z, this.y); this.vy -= G * dt; this.y += this.vy * dt; const was = this.air;
     if (this.y <= t + (was ? 0 : 0.1 + sp * 0.002)) { if (was && this.vy < -3) this.impact = Math.max(this.impact, -this.vy * 0.7); const v = clamp((t - oy) / dt, -30, 14); this.vy = was ? Math.max(0, -this.vy * 0.08) : v * 0.35 + this.vy * 0.65; if (!was) this.vy = clamp(this.vy, v - 3, v + 0.3); this.y = t; this.air = false; } else this.air = true; if (this.body) { this.spin += (this.wf / c.r) * dt; this.spinR += (this.wr / c.r) * dt; this.lastVf = this.vf; return; }
-    const rad = c.W * 0.5, reach = c.L / 2 - rad, m = Math.max(2, Math.ceil((reach * 2) / (rad * 1.7)) + 1); for (let i = 0; i < m; i++) { const o = -reach + (2 * reach * i) / (m - 1), hx = this.x + Math.sin(this.h) * o, hz = this.z + Math.cos(this.h) * o, k = this.g.hit(hx, hz, rad, this.y); if (k && !this.smash(k[3])) this.bump(k[0], k[1], k[2], o, 0.22); this.knock(hx, hz, rad, o); }
+    const rad = c.W * 0.5, reach = c.L / 2 - rad, m = Math.max(2, Math.ceil((reach * 2) / (rad * 1.7)) + 1); for (let i = 0; i < m; i++) { const o = (c.mid || 0) - reach + (2 * reach * i) / (m - 1), hx = this.x + Math.sin(this.h) * o, hz = this.z + Math.cos(this.h) * o, k = this.g.hit(hx, hz, rad, this.y); if (k && !this.smash(k[3])) this.bump(k[0], k[1], k[2], o, 0.22); this.knock(hx, hz, rad, o); }
     this.spin += (this.wf / c.r) * dt; this.spinR += (this.wr / c.r) * dt; this.lastVf = this.vf;
   }
   rail(x, z, y) { let b = null, bd = 1e9; for (const s of this.g.decks.get(`${Math.floor(x / 40)},${Math.floor(z / 40)}`) || []) { const t = clamp(((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2, 0, 1), px = x - s.ax - s.dx * t, pz = z - s.az - s.dz * t, d = Math.hypot(px, pz); if (Math.abs(s.ha + (s.hb - s.ha) * t - y) < 2 && d < bd) { const l = Math.sqrt(s.l2); bd = d; b = [s.dx / l, s.dz / l, px / (d || 1), pz / (d || 1)]; } } return b; }
@@ -215,8 +215,15 @@ export class CarSim {
     vx -= nx * n * (1 + rest); vz -= nz * n * (1 + rest); const f = 0.97; vx *= f; vz *= f; this.vf = vx * fx + vz * fz; this.vl = vx * fz - vz * fx; this.r += clamp((-n * arm * (fz * nx - fx * nz)) / (this.spec.wb * 5), -1.6, 1.6); this.impact = Math.max(this.impact, -n); this.blow = Math.max(this.blow || 0, -n); return -n; // blow: what the car drove into by itself
   }
   /** Ground slope under the wheels, and a body on four springs above it. */
+  /** Two wheels: it leans into a bend, dips and rises on its fork, and lifts its front under hard power. */
+  poseTwo(dt) {
+    const c = this.spec, a = c.wb / 2, fx = Math.sin(this.h), fz = Math.cos(this.h), at = (o) => { const h = this.g.height(this.x + fx * o, this.z + fz * o, this.y); return Math.abs(h - this.y) > 1.3 ? this.y : h; }, k = 1 - Math.exp(-dt * 14);
+    if (!this.air) this.pitch += (Math.atan2(at(a) - at(-a), c.wb) - this.pitch) * k; else this.pitch += (-0.1 - this.pitch) * dt * 0.5; this.roll += (0 - this.roll) * k;
+    const go = this.air ? 0 : clamp(this.af, -12, 12), up = go > 5.2 ? Math.min(0.24, (go - 5.2) * 0.07) : clamp(go * 0.0045, -0.045, 0.03), want = this.speed < 0.7 && this.ctl.throttle < 0.05 ? (this.stand ? 0.2 : 0.03) : -clamp(Math.atan2(this.vf * this.r, G), -0.92, 0.92);
+    this.lean += (want - this.lean) * (1 - Math.exp(-dt * 8)); this.sq += (up - this.sq) * (1 - Math.exp(-dt * 6)); this.heave = Math.max(0, this.sq) * a - 0.01 * Math.min(1, Math.abs(this.lean)); this.susp.fill(0); this.rpm = clamp(this.engineRpm / c.redline, 0.1, 1);
+  }
   pose(dt) {
-    const c = this.spec, S = this.sus, fx = Math.sin(this.h), fz = Math.cos(this.h), a = c.wb / 2, b = c.W / 2, g = [0, 0, 0, 0]; let p = this.pitch, q = this.roll;
+    if (this.spec.class === 'moto') { this.poseTwo(dt); return; } const c = this.spec, S = this.sus, fx = Math.sin(this.h), fz = Math.cos(this.h), a = c.wb / 2, b = c.W / 2, g = [0, 0, 0, 0]; let p = this.pitch, q = this.roll;
     if (!this.air) {
       for (let i = 0; i < 4; i++) { const o = i < 2 ? a : -a, s = i & 1 ? -b : b, h = this.g.height(this.x + fx * o + fz * s, this.z + fz * o - fx * s, this.y); g[i] = Math.abs(h - this.y) > 1.3 ? this.y : h; }
       p = Math.atan2((g[0] + g[1] - g[2] - g[3]) / 2, c.wb); q = Math.atan2((g[1] + g[3] - g[0] - g[2]) / 2, c.W); const k = 1 - Math.exp(-dt * 14); this.pitch += (p - this.pitch) * k; this.roll += (q - this.roll) * k;

@@ -41,7 +41,7 @@ const hold = (key, s) => { kept.set(key, s); if (kept.size > KEEP) { const [old,
 const inPage = typeof Worker === 'undefined' || typeof document === 'undefined';
 /** True once a car can be put on screen without a pause. Until then the shape is being made, and asking again costs nothing. */
 export function ready(c, level = 0) {
-  if (typeof level === 'number') scanReady(c, !level);
+  if (typeof level === 'number') { const s = scanReady(c, !level); if (c.only) return s; } else if (c.only) return true;
   if (inPage) return true; const key = keyOf(c, level); if (kept.has(key)) return true; if (asked.has(key)) return false; asked.add(key);
   if (!worker) { worker = new Worker(new URL('./body-worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { if (!data.shape) return; asked.delete(data.key); if (!kept.has(data.key)) hold(data.key, unpack(data.shape)); }; worker.onerror = (e) => console.error('car shape worker', e.message); }
   worker.postMessage({ key, level, spec: JSON.parse(JSON.stringify(c)) }); return false;
@@ -51,12 +51,17 @@ export function shapes(c, level) { const key = keyOf(c, level), s = kept.get(key
 /** Takes a single-geometry shape (near, mid or tiny) out of the cache for good, so nothing else throws it away. */
 export function take(c, level) { const key = keyOf(c, level), s = kept.get(key) || shapeOf(c, level); kept.delete(key); return s.geo.all; }
 
+/** What a vehicle with only a realistic body starts from, before that is here. */
+const BARE = { geo: {}, axles: null, cabin: null }, NONE = new THREE.BufferGeometry();
+/** Where the eyes of a rider are. */
+const headOf = (R) => { const T = R.lean * 1.3 + 0.12; return [0, R.seat[0] + 0.145 + 0.62 * Math.cos(T), R.seat[1] + 0.62 * Math.sin(T) + 0.1]; };
+
 /**
  * A car to look at closely. level 0 is the player's car, 1 is for others nearby; police cars take 1 unless told otherwise.
  * Ten draw calls: six materials and four wheels. Colour comes from c.color and finish from c.finish.
  */
 export function buildCar(c, env, level = c.level ?? (c.police ? 1 : 0)) {
-  c = styled(c); const S = shapes(c, level), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  c = styled(c); const S = c.only ? BARE : shapes(c, level), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const std = (o) => new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 0.8, ...o });
   const mats = {
     paint: new THREE.MeshPhysicalMaterial({ color: c.color, vertexColors: true, envMap: env, envMapIntensity: 0.8 }),
@@ -68,9 +73,9 @@ export function buildCar(c, env, level = c.level ?? (c.police ? 1 : 0)) {
   };
   setFinish(mats, c.finish || 'metallic');
   for (const k of DRAWN) if (S.geo[k]) { const m = new THREE.Mesh(S.geo[k], mats[k]); m.name = k; m.castShadow = k === 'paint' || (k === 'trim' && !level); m.receiveShadow = k === 'paint' || k === 'trim'; if (k === 'glass') m.renderOrder = 2; body.add(m); }
-  const wm = std({ vertexColors: true, roughness: 0.48, metalness: 0.35 }), wheels = [];
-  for (const [i, z] of [1, -1].entries()) for (const s of [1, -1]) { const steer = new THREE.Group(), side = s > 0 ? 'left' : 'right', m = new THREE.Mesh((i && S.geo[`${side}2`]) || S.geo[side], wm); m.castShadow = !level; steer.position.set(s * S.axles[i].x, c.r, (z * c.wb) / 2); steer.add(m); root.add(steer); wheels.push({ steer, spin: m, front: z > 0 }); }
+  const wm = std({ vertexColors: true, roughness: 0.48, metalness: 0.35 }), wheels = [], two = c.class === 'moto'; // two wheels lean with the rest
+  for (const [i, z] of [1, -1].entries()) for (const s of [1, -1]) { const steer = new THREE.Group(), side = s > 0 ? 'left' : 'right', m = new THREE.Mesh((i && S.geo[`${side}2`]) || S.geo[side] || NONE, wm); if (two && s < 0) continue; m.castShadow = !level; steer.position.set(two ? 0 : s * (S.axles?.[i].x ?? c.W / 2 - 0.15), c.r, (z * c.wb) / 2); steer.add(m); (two ? body : root).add(steer); wheels.push({ steer, spin: m, front: z > 0 }); }
   // Shared shapes stay; only what this car changed or owns goes, such as dented copies.
-  const vis = { root, body, wheels, cabin: S.cabin, helm: S.geo.helm, mats, spec: c, dispose() { body.traverse((o) => { if (o.userData.own) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); wm.dispose(); } };
+  const vis = { root, body, wheels, cabin: c.only ? { eye: c.eye || headOf(c.rider) } : S.cabin, helm: S.geo.helm, mats, spec: c, dispose() { body.traverse((o) => { if (o.userData.own) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); wm.dispose(); } };
   dress(vis, c); return vis;
 }

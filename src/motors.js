@@ -3,7 +3,8 @@
  * this week, what a repair costs, and what a damaged car is still worth. The prices are made up for the game.
  */
 import { ALL_CARS, HAND_CARS, isFree, rankOf, specOf, title } from './cars.js';
-import { RARE, RANKS } from './catalog.js';
+import { MOTOS, RARE, RANKS, TRUCKS } from './catalog.js';
+import { lacks } from './licence.js';
 import { arriveOnFoot } from './arrive.js';
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), hyp = Math.hypot;
@@ -14,14 +15,17 @@ export const DEALERS = [
   { id: 'flamingo', name: 'Flamingo Motors', sub: 'Cheap cars, sold as they stand', at: [-4508, 264], range: [200, 9500], cheap: 8 },
   { id: 'gallery', name: 'Best Gallery Auto', sub: 'Used cars for every budget', at: [-4363, 1059], range: [4000, 32000], cheap: 1 },
   { id: 'buttera', name: 'Buttera Motors', sub: 'Newer cars, trucks and performance', at: [-1246, 3516], range: [28000, 140000], cheap: 0 },
+  { id: 'ride', name: 'Ride Motorsports', sub: 'Motorcycles and quads', at: [2688, -679], range: [300, 1e9], cheap: 3, sells: 'moto' },
+  { id: 'sunbelt', name: 'Sunbelt Rentals', sub: 'Vans, trucks and buses, sold after their rental years', at: [2762, -914], range: [9000, 1e9], cheap: 0, sells: 'work' },
   { id: 'exotic', name: 'Sports Cars International', sub: 'Exotics and collector cars', at: [-1564, 421], range: [90000, 1e9], cheap: 0 },
 ];
 export const MECHANICS = [
   ['Midas', -1532, 643], ['Carstar', -3828, 391], ['Gerber Collision & Glass', 3120, -507], ['R&G Auto Body', 2852, -906], ['K&M Automotive', 2846, -1003], ['F&F Auto Clinic', -1221, -6696], ['Northwest Automotive', -1111, -7015], ['Bothell Toyota Specialists', -1096, -5744], ['Best Auto Repair', -1148, -6732], ['Kenmore Automotive', -5193, 185], ['Automotive Inc', -3583, 463], ['Sunset Transmission', -4343, 1054], ['Woodinville Sports Car Service', 1445, 342], ['Jiffy Lube', 2446, 607],
 ].map(([name, x, z], i) => ({ id: `fix${i}`, name, at: [x, z] }));
-const EACH = 26, SELLABLE = ALL_CARS.filter((c) => !c.bus && !c.police);
+const EACH = 26, POOLS = { cars: ALL_CARS.filter((c) => !c.bus && !c.police && !c.only), moto: [...MOTOS, ...TRUCKS.filter((c) => c.type === 'quad' || c.type === 'utv')].filter((c) => !c.badge), work: TRUCKS.filter((c) => !c.badge && !/^(quad|utv)$/.test(c.type)) };
 /** What a dealer has in a given week, cheapest first. The same for everybody in that week. */
 export function stockOf(d, week) {
+  const SELLABLE = POOLS[d.sells || 'cars'];
   const k = (c) => hash(`${d.id}/${week}/${c.id}`), pick = (l, n) => l.map((c) => [k(c), c]).sort((a, b) => a[0] - b[0]).slice(0, n).map((q) => q[1]); const fit = SELLABLE.filter((c) => c.price >= d.range[0] && c.price <= d.range[1]), low = d.cheap ? SELLABLE.filter((c) => c.price < (d.range[0] < 1000 ? 1000 : d.range[0] * 1.6) && c.price >= Math.min(d.range[0], 300)) : [];
   // spread over the ranks, so one week is not all one kind
   const by = new Map(); for (const c of fit) { const r = rankOf(c); if (!by.has(r)) by.set(r, []); by.get(r).push(c); } const each = Math.ceil((EACH - d.cheap) / by.size), out = new Set(pick(low, d.cheap)); for (const l of by.values()) for (const c of pick(l, each)) out.add(c); return [...out].slice(0, EACH + 6).sort((a, b) => a.price - b.price);

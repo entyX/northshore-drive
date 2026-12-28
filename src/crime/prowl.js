@@ -55,11 +55,11 @@ export class Prowl {
   // ---------------------------------------------------------- cars for Dell
   get order() { const q = this.c?.order; if (q && (q.by < this.C.minute || !known(q.car))) this.c.order = null; return this.c?.order || null; }
   /** Stolen cars standing near him. */
-  get car() { const D = this.C.dell, id = this.order?.car, l = this.C.fleet.list.filter((v) => v.stolen && !v.keepsake && v !== this.C.player.car && hyp(v.sim.x - D.x, v.sim.z - D.z) < 28); return l.find((v) => v.spec.id === id) || l[0] || null; }
+  get car() { const D = this.C.dell, id = this.order?.car, l = this.C.fleet.list.filter((v) => v.stolen && !v.keepsake && v.spec.class !== 'work' && v !== this.C.player.car && hyp(v.sim.x - D.x, v.sim.z - D.z) < 28); return l.find((v) => v.spec.id === id) || l[0] || null; }
   worth(v) { return carPays(v.spec.price, condition(hurtOf(v)), this.order?.car === v.spec.id); }
   /** A car that really stands in some parking space, some way off. */
   find() {
-    const F = this.C.fleet, D = this.C.dell, top = trust(this.c.cars), fit = (s, k) => { const x = s[0] / 10, z = s[1] / 10, d = hyp(x - D.x, z - D.z); if (d < 500 || d > 6500 || !F.parked(k)) return null; const spec = F.specAt(s), t = rankOf(spec); return t <= top && t >= Math.max(0, top - 3) && !spec.bus && !spec.police ? { car: spec.id, x: Math.round(x), z: Math.round(z), t } : null; };
+    const F = this.C.fleet, D = this.C.dell, top = trust(this.c.cars), fit = (s, k) => { const x = s[0] / 10, z = s[1] / 10, d = hyp(x - D.x, z - D.z); if (d < 500 || d > 6500 || !F.parked(k)) return null; const spec = F.specAt(s), t = rankOf(spec); return t <= top && t >= Math.max(0, top - 3) && !spec.bus && !spec.police && !spec.only ? { car: spec.id, x: Math.round(x), z: Math.round(z), t } : null; };
     if (top >= 12) { const l = [...F.rare.keys()].map((k) => fit(F.byStall.get(k), k)).filter((q) => q?.t >= 12); if (l.length) return l[Math.floor(Math.random() * l.length)]; } const all = [...F.byStall]; for (let n = 0; n < 400; n++) { const [k, s] = all[Math.floor(Math.random() * all.length)], q = fit(s, k); if (q) return q; } return null;
   }
   /** What Dell adds to his list of answers. pay(n): hands over money. */

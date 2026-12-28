@@ -129,3 +129,5 @@ dialog{width:min(430px,94vw);border:0;border-radius:16px;padding:14px;background
 .tag.wide b{width:130px;height:13px}
 
 #s-rank{margin:-6px 0 8px;font-weight:700}#cars small u,#s-rank{text-decoration:none}#cars small u{display:inline-block;min-width:24px;margin-right:7px;padding:0 5px;border-radius:4px;background:#5a646b;color:#fff;font-weight:700;text-align:center}#cars small u[data-rank=S]{background:#f2b01e;color:#14201c}#cars small u[data-rank=A]{background:#b3261e}#cars small u[data-rank=B]{background:#2f5fa8}#cars small u[data-rank=C]{background:#00634a}#cars small u[data-rank=D]{background:#6a5a3c}#besttest{width:100%;margin:8px 0 4px}#sellcar{width:100%}
+
+#sheet-body .course{display:block;width:100%;border:2px solid #fff;border-radius:6px;cursor:crosshair;touch-action:none}#sheet:has(.course) .card{width:min(660px,96vw)}

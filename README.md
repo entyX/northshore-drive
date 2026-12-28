@@ -31,6 +31,7 @@ You start on foot on campus. Walk up to a car and get in, or choose one at a dea
 | P / K | Punch / kick | |
 | R | Back to a clear spot | Repair, and back to the road |
 | L / H | | Lights / horn |
+| U | | Siren, in a vehicle that has one |
 
 | Key | Anywhere |
 | --- | --- |
@@ -47,6 +48,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 ## Cars, garage and saves
 
 - There are 27 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
+- Motorcycles that lean and throw you off, and more than 100 work vehicles, from vans to fire engines, at real depots. In the campaign some need a licence.
 - More than 2,000 cars, ranked from F- to S+. Outside the campaign, cars up to B+ are free: pick one at a dealer, or find one waiting at a bay marked **G** on campus and at each high school.
 - In the campaign, boats, jet skis and helicopters are rented for a day or bought: walk up to one and press **E**. In the other modes they are free.
 - Andy, at Bicycle Centers of Bothell, pays for adventures in the campaign. Ask for work, then ride a trail, run the rapids or jump out of a helicopter.

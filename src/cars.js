@@ -26,9 +26,11 @@ export const rankName = (c) => RANKS[rankOf(c)][0];
 export const known = (id) => BY_ID.has(id);
 export const specOf = (id) => BY_ID.get(id) || CARS[0];
 /** What to call a car on screen. Saves and rules use `id`, never this. */
-export const title = (c, year = false) => { if (c.maker === 'Generic') return c.bus ? 'City bus' : c.model; if (!c.maker || !c.model) return c.name; return `${(year || NAMES.get(`${c.maker} ${c.model}`) > 1) && c.year ? `${c.year} ` : ''}${c.maker} ${c.model}`; };
+export const title = (c, year = false) => { if (c.maker === 'Generic') return c.only ? c.model : c.bus ? 'City bus' : c.model; if (!c.maker || !c.model) return c.name; return `${(year || NAMES.get(`${c.maker} ${c.model}`) > 1) && c.year ? `${c.year} ` : ''}${c.maker} ${c.model}`; };
 /** Lent out in Freeplay and Driving. */
-export const isFree = (c) => rankOf(c) < RARE;
+export const isFree = (c) => rankOf(c) < RARE && !c.badge;
+/** How hard it is to break into: a work vehicle has a plain lock whatever it cost. */
+export const lockRank = (c) => (c.class === 'work' ? Math.min(rankOf(c), 6 + Math.round((c.heat || 0) / 2)) : rankOf(c));
 /** The timing challenge for a rank: one easy pin on a rusty F-, seven fast and narrow ones on an S+. */
 export const lockOf = (rank) => { const k = Math.min(1, Math.max(0, rank / 17)); return { pins: 1 + Math.round(k * 6), gap: 0.27 - 0.195 * k ** 0.85, speed: 0.55 + 1.2 * k }; };
 
@@ -40,7 +42,7 @@ const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h =
 /** How many of each rank from A- up stand somewhere on the map. */
 export const RARE_COUNT = { 12: 26, 13: 18, 14: 10, 15: 5, 16: 3, 17: 2 };
 /** Which rare cars this world has. */
-function rareCars(seed) { const out = {}; for (const r in RARE_COUNT) { const l = ALL_CARS.filter((c) => rankOf(c) === +r && !c.bus && !c.police).map((c) => [hash(`${seed}/${c.id}`), c.id]).sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(l.length, RARE_COUNT[r]); i++) out[l[i][1]] = 1; } return out; }
+function rareCars(seed) { const out = {}; for (const r in RARE_COUNT) { const l = ALL_CARS.filter((c) => rankOf(c) === +r && !c.bus && !c.police && c.class !== 'work' && !c.badge).map((c) => [hash(`${seed}/${c.id}`), c.id]).sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(l.length, RARE_COUNT[r]); i++) out[l[i][1]] = 1; } return out; }
 /** Same rare cars in the same stalls for everybody in a world: a fixed number, favouring big, busy lots. */
 export function rareStalls(w, counts = null, seed = '') {
   counts ||= rareCars(seed);
@@ -64,7 +66,7 @@ export function makeBays(w, ground, places) {
 }
 
 /** A car seen from above as a row of [x, z, radius] discs. */
-const discs = (x, z, h, c) => { const n = Math.max(3, Math.ceil(c.L / 1.4)), r = c.W / 2, reach = c.L / 2 - r; return Array.from({ length: n }, (_, i) => { const d = -reach + (2 * reach * i) / (n - 1); return [x + Math.sin(h) * d, z + Math.cos(h) * d, r]; }); };
+const discs = (x, z, h, c) => { const n = Math.max(3, Math.ceil(c.L / 1.4)), r = c.W / 2, reach = c.L / 2 - r, m = c.mid || 0; return Array.from({ length: n }, (_, i) => { const d = m - reach + (2 * reach * i) / (n - 1); return [x + Math.sin(h) * d, z + Math.cos(h) * d, r]; }); };
 const overlaps = (a, b) => a.some((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] + q[2] + 0.1));
 
 /** A real car: physics, mesh and ownership. */
@@ -122,7 +124,7 @@ export class Fleet {
   show(k) { if (this.rare.has(k)) { this.block(k, true); this.stamp++; return; } this.hidden.delete(k); this.block(k, true); for (const t of this.world.tiles.values()) if (t.near) t.near.userData.stamp = -1; this.stamp++; }
   /** Add or remove the collision circles physics.js keeps for a parked car. */
   block(k, on) {
-    const s = this.byStall.get(k); if (!s || !s[3]) return; const a = s[2] / 100; for (const d of [-1.35, 0, 1.35]) this.circle(s[0] / 10 + Math.sin(a) * d, s[1] / 10 + Math.cos(a) * d, on);
+    const s = this.byStall.get(k); if (!s || !s[3]) return; const a = s[2] / 100, slim = on !== false && this.specAt(s).class === 'moto'; for (const d of [-1.35, 0, 1.35]) { const x = s[0] / 10, z = s[1] / 10; this.circle(x + Math.sin(a) * d, z + Math.cos(a) * d, on && !slim); this.circle(x + Math.sin(a) * d * 0.55, z + Math.cos(a) * d * 0.55, on && slim, 0.38); }
   }
   circle(x, z, on, r = 0.92) { const k = `${Math.floor(x / 20)},${Math.floor(z / 20)}`, S = this.ground.solid, l = S.get(k) || S.set(k, []).get(k), i = l.findIndex((q) => Math.abs(q[0] - x) < 0.01 && Math.abs(q[1] - z) < 0.01 && Math.abs(q[2] - r) < 0.01 && q[3] === 1.5); if (on && i < 0) l.push([x, z, r, 1.5]); else if (!on && i >= 0) l.splice(i, 1); }
   /** Tiles arrive with every parked car in place, so hidden ones are shrunk to nothing once per tile load. */
@@ -153,9 +155,9 @@ export class Fleet {
   add(spec, color, x, z, h, o = {}) {
     const sim = new CarSim(this.ground); sim.spec = spec; sim.place(x, z, h, o.y ?? terrain(this.w, x, z)); const v = new Vehicle({ spec, color: color || spec.color, sim, ...o }); v.vis = buildCar({ ...spec, color: v.color }, this.env()); restyle(v.vis.root); this.scene.add(v.vis.root); sim.setOptions(this.options); this.clear(v); this.list.push(v); this.park(v); this.pose(v); return v;
   }
-  /** Only a drawn car: for patrol cars, which police.js drives. */
   /** Another graphics level: real cars change their bodies too. */
   redress() { for (const v of this.list) { const old = v.vis, shown = old.root.visible; v.vis = buildCar({ ...v.spec, color: v.color }, this.env()); restyle(v.vis.root); this.scene.add(v.vis.root); v.vis.root.visible = shown; this.scene.remove(old.root); old.dispose(); v.crumple = null; v.peeled = null; this.pose(v); } }
+  /** Only a drawn car: for patrol cars, which police.js drives. */
   model(spec, color) { const vis = buildCar({ ...spec, color }, this.env()); restyle(vis.root); this.scene.add(vis.root); return vis; }
   tint(c) { return new THREE.Color(c).toArray(); }
   unmodel(vis) { this.scene.remove(vis.root); vis.dispose(); }
@@ -163,8 +165,8 @@ export class Fleet {
   repaint(v, color) { v.color = color; v.vis.mats.paint.color.set(color); }
   setEnv(tex) { crowdOf(this.scene).setEnv(tex); for (const v of this.list) for (const m of Object.values(v.vis.mats)) { m.envMap = tex; m.needsUpdate = true; } }
   /** A parked vehicle is solid for walkers and other cars; the one being driven is not. */
-  park(v) { if (v.solid) return; v.solid = discs(v.sim.x, v.sim.z, v.sim.h, v.spec); for (const [a, b, c] of v.solid) this.circle(a, b, true, c); v.sim.vf = v.sim.vl = v.sim.r = 0; }
-  unpark(v) { if (!v.solid) return; for (const [a, b, c] of v.solid) this.circle(a, b, false, c); v.solid = null; }
+  park(v) { if (v.solid) return; v.solid = discs(v.sim.x, v.sim.z, v.sim.h, v.spec); for (const [a, b, c] of v.solid) this.circle(a, b, true, c); v.sim.vf = v.sim.vl = v.sim.r = 0; v.sim.stand = 1; }
+  unpark(v) { v.sim.stand = 0; if (!v.solid) return; for (const [a, b, c] of v.solid) this.circle(a, b, false, c); v.solid = null; }
   /** Swap a parked instance for a real car in the same spot. */
   wake(s) { const k = stallKey(s), old = this.list.find((v) => v.stall === k); if (old) return old; this.hide(k); return this.add(this.specAt(s), this.colorAt(s), s[0] / 10, s[1] / 10, s[2] / 100, { stall: k, locked: true }); }
   sleep(v) { const k = v.stall; this.remove(v); this.giveBack(k); }
@@ -178,11 +180,11 @@ export class Fleet {
   update(dt, x, z, active, busy) {
     this.sweep(); if ((this.t -= dt) > 0) return; this.t = 0.5; this.at = [x, z]; for (const k of [...this.away]) this.giveBack(k); this.stock(x, z, active);
     // Put untouched parked cars back, and forget abandoned ones once they are far away.
-    for (const v of [...this.list]) { if (v === active || v === busy || v.keepsake) continue; const d = Math.hypot(v.sim.x - x, v.sim.z - z); if (v.locked && v.alarm <= 0 && d > 40) this.sleep(v); else if (!v.free && !v.locked && d > 700) v.stall ? this.sleep(v) : this.remove(v); else if (v.free && !v.bay && d > 300) this.remove(v); }
+    for (const v of [...this.list]) { if (v === active || v === busy || v.keepsake || v.depot) continue; const d = Math.hypot(v.sim.x - x, v.sim.z - z); if (v.locked && v.alarm <= 0 && d > 40) this.sleep(v); else if (!v.free && !v.locked && d > 700) v.stall ? this.sleep(v) : this.remove(v); else if (v.free && !v.bay && d > 300) this.remove(v); }
     for (const v of this.list) if (v !== active && !v.settled) { this.settle(v); }
   }
   /** Follow the slope a parked car stands on. */
-  settle(v) { v.settled = true; for (let i = 0; i < 20; i++) v.sim.pose(0.1); v.sim.sq = v.sim.lean = 0; this.pose(v); }
+  settle(v) { v.settled = true; for (let i = 0; i < 20; i++) v.sim.pose(0.1); if (v.spec.class !== 'moto') v.sim.sq = v.sim.lean = 0; this.pose(v); }
 
   /** Closest car a walker could open: { v } for a real one, { s } for a parked instance. */
   closest(x, z, y, h, reach = 1.5) {

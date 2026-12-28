@@ -8,6 +8,8 @@ import { CARS } from './vehicles.js';
 import { MORE_CARS } from './fleet.js';
 import { EXTRA } from './rare-cars.js';
 import { KINDS, MAKES, ROWS } from './catalog-data.js';
+import { SIZES } from './body-sizes.js';
+import { BUSES, MOTO, SIREN, WORK, eyeOf, openBack, rideOf } from './work-types.js';
 
 /** Ranks from worst to best, and the price each one starts at. */
 export const RANKS = [['F-', 0], ['F', 1000], ['F+', 2000], ['D-', 3500], ['D', 6000], ['D+', 10000], ['C-', 15000], ['C', 22000], ['C+', 30000], ['B-', 40000], ['B', 55000], ['B+', 75000], ['A-', 100000], ['A', 150000], ['A+', 250000], ['S-', 500000], ['S', 1000000], ['S+', 2000000]];
@@ -54,9 +56,22 @@ const slug = (make, model, year) => { const t = `${make}-${model}`.normalize('NF
 const NOTES = { c: 'A collector\'s car. The right buyer pays more every year.', b: 'It has had a hard life, and it shows.', h: 'Holds its value better than most.', w: 'Built to work, not to impress.', e: 'Electric: one gear, no noise.' };
 const PAINT = ['#d8d8d2', '#23272b', '#7d8a94', '#a9b0b4', '#3a5a8c', '#8f1d1d', '#2f5d62', '#e8e4da', '#4b4f52'], LOUD = ['#b3261e', '#e0a52a', '#1f4fa3', '#e8e4da', '#23272b', '#3f7d3a', '#d8641e'];
 
+/** What a class asks of whoever drives it. */
+export const LICENCES = { moto: 'motorcycle endorsement', cdl: 'commercial licence', badge: 'badge' };
+/** A motorcycle or a work vehicle. Its body fixes the size; the engine is lent by one of the hand-made cars and scaled. */
+function makeWork(year, maker, model, type, kind, price, hp1, flags, id) {
+  const two = MOTO[type], h = seedOf(id), scan = two ? two[0][(h >>> 9) % two[0].length] : type, [L, W, H, r, wb, mid] = SIZES[scan], [eng, kg, hp0, mu, fast, common] = two ? ['civic16', two[1], two[2], two[3], two[4], two[6]] : WORK[type], volt = /^electric/i.test(kind) || type === 'golfcart' || type === 'evvan' || type === 'melectric' || flags.includes('e'), D = LEND.get(volt ? 'model3' : eng), S = LEND.get(two || type === 'quad' ? 'wren' : 'hauler');
+  const old = two ? clamp((2022 - year) / 60, 0, 0.5) : 0, hp = Math.round(+hp1 || hp0 * (1 + ((h % 101) / 50 - 1) * 0.08) * (1 - old)), kw = Math.max(5, Math.round(hp * 0.7457)), top = Math.round(clamp(fast * (+hp1 ? clamp((hp1 / hp0) ** (1 / 3), 0.7, 1.12) : 1) * (1 - old * 0.3), 8, 92)), rev = two ? two[5] : 1, k = kw / D.power / (volt ? 1 : rev), up = (r / D.r) * (D.top / top), tall = !two && H > 2.45 && !openBack.has(type), lic = two ? 'moto' : flags.includes('c') ? 'cdl' : undefined, badge = flags.includes('b') || undefined, heat = +(/\d/.exec(flags) || [0])[0], nose = mid + L / 2, eye = two ? undefined : eyeOf(type, SIZES[scan]), belt = two ? 0.85 : tall ? 1.5 : r3(H * 0.6), rank = rankFor(price);
+  const [w0, w1, w2, w3] = tall ? [mid - L / 2 + 0.1, mid - L / 2 + 0.2, nose - 1, nose - 0.6] : two ? [-0.6, -0.4, 0.2, 0.4] : [(eye[2] - 1.1), (eye[2] - 0.9), eye[2] + 0.35, eye[2] + 0.9];
+  return { ...S, id, like: undefined, lent: volt ? undefined : eng, only: true, class: two ? 'moto' : 'work', scan, mid, eye, name: `${maker} ${model}`, maker, model, year, price, rank, type, tier: price < 15000 ? 1 : price < 55000 ? 2 : price < 150000 ? 3 : 4, kind, common, lic, badge, heat, siren: SIREN[type], bus: BUSES.has(type) || undefined, box: tall || undefined, bed: undefined, offroad: /^(quad|utv|mdirt|mdual|madventure|mscrambler|firebrush|ranger|plow)/.test(type) ? 1 : 0, rider: rideOf(scan), open: type === 'golfcart' || type === 'utv' || undefined,
+    note: badge ? 'It belongs to the city. Nobody sells one.' : two ? (rank > 8 ? 'Quick enough to get you into trouble before second gear.' : 'Two wheels and nothing around you.') : NOTES.w, L, W: two ? 0.8 : W, roof: H, r, wb, sill: two ? 0.3 : tall ? 0.5 : S.sill, belt, hood: two ? 0.85 : tall ? 1.3 : r3(H * 0.55), deck: belt, cabRoof: undefined, g: [w0, w1, w2, w3].map(r3),
+    mass: kg, power: kw, top, mu: r3(mu * (1 - old * 0.15)), bias: two ? 0 : D.bias && !volt ? D.bias : 0, drivetrain: two || !D.bias ? 'RWD' : D.bias === 1 ? 'FWD' : 'AWD', gears: D.gears, rear: two ? 1.1 : 1.06, cgf: two ? 0.5 : 0.45, cg: two ? 0.52 : r3(Math.min(1.35, H * 0.36)), tq: D.tq.map(([n, q]) => [Math.round(n * (volt ? 1 : rev)), Math.round(q * k)]), idling: Math.round(D.idling * (rev > 1.3 ? 1.5 : 1)), stall: Math.round(D.stall * (volt ? 1 : rev)), redline: Math.round(D.redline * (volt ? 1 : rev)), ratios: D.ratios, final: r3(D.final * up * (volt ? 1 : rev)), rratio: D.rratio, shift: two ? 0.12 : D.shift, ei: r3(D.ei * clamp(k, 0.1, 3) * (two ? 0.4 : 1)), electric: volt, classic: undefined,
+    color: two ? LOUD[(h >>> 5) % LOUD.length] : type === 'hearse' ? '#15171a' : '#ffffff', idle: two ? 44 : D.idle, zero60: undefined, simulated: true, source: 'Size from the body; the rest is estimated from the class.' };
+}
 /** One line of the list as a full specification, in the format of CARS in vehicles.js. */
 function make(line) {
-  const [y, m, model, type, kind, cost, power, flags] = line.split('|'), year = +y, maker = MAKES[parseInt(m, 36)], price = +cost, id = slug(maker, model, year), T = TYPES[type], [like, eng, L0, W0, H0, r0, kg, hp0, mu0, fast, , bodies, volt] = T, S = LEND.get(like), h = seedOf(id), v = (k, n) => 1 + (((h >>> k) % 101) / 50 - 1) * n;
+  const row = line.split('|'); if (!TYPES[row[3]]) { const mk = MAKES[parseInt(row[1], 36)]; return makeWork(+row[0], mk, row[2], row[3], KINDS[parseInt(row[4], 36)], +row[5], row[6], row[7], slug(mk, row[2], +row[0])); }
+  const [y, m, model, type, kind, cost, power, flags] = row, year = +y, maker = MAKES[parseInt(m, 36)], price = +cost, id = slug(maker, model, year), T = TYPES[type], [like, eng, L0, W0, H0, r0, kg, hp0, mu0, fast, , bodies, volt] = T, S = LEND.get(like), h = seedOf(id), v = (k, n) => 1 + (((h >>> k) % 101) / 50 - 1) * n;
   const electric = !!volt || type === 'ecity' || type === 'ehatch' || flags.includes('e'), D = LEND.get(electric && !LEND.get(eng).electric ? 'model3' : eng), old = type.startsWith('old'), age = clamp((2022 - year) / 42, 0, 1), dated = old ? 0 : age;
   const L = r3(L0 * v(0, 0.022) * (1 - dated * 0.04)), W = r3(W0 * v(7, 0.012) * (1 - dated * 0.06)), roof = r3(H0 * v(14, 0.015)), r = r3(r0 * (1 - dated * 0.09)), mass = Math.round(kg * v(3, 0.03) * (1 - dated * 0.2)), hp = Math.round(+power || hp0 * v(20, 0.1) * (1 - dated * 0.5)), kw = Math.round(hp * 0.7457);
   const sl = L / S.L, sh = roof / S.roof, drag = /pickup|van|box|offroad|suv/.test(type) ? 0.95 : type === 'hyper' || type === 'ehyper' ? 0.6 : 0.66, top = Math.round(clamp((kw * 780 / drag) ** (1 / 3), 32, +power ? Math.max(fast, Math.min(121, fast * 1.12)) : fast)), k = kw / D.power, up = (r / D.r) * (D.top / top);
@@ -68,7 +83,10 @@ const taken = new Set([...CARS, ...MORE_CARS, ...EXTRA].map((c) => `${c.year} ${
 /** Every car of the list that can be driven today. */
 export const CATALOG = ROWS.split('\n').map(make).filter((c, i, l) => !taken.has(`${c.year} ${c.name}`) && !taken.has(c.id) && taken.add(c.id));
 /** How many of these stand around compared with others: 0 for what has to be looked for. */
-const weigh = (c) => (c.rank >= RARE || c.type === 'box' ? 0 : TYPES[c.type][10] * (POPULAR[c.maker] || 0.6) * (c.year < 1990 ? 0.25 : c.year < 2005 ? 0.6 : 1));
+const weigh = (c) => (c.only || c.rank >= RARE || c.type === 'box' ? 0 : TYPES[c.type][10] * (POPULAR[c.maker] || 0.6) * (c.year < 1990 ? 0.25 : c.year < 2005 ? 0.6 : 1));
 const sums = SHARES.map((_, r) => CATALOG.reduce((n, c) => n + (c.rank === r ? weigh(c) : 0), 0) || 1);
 /** Share of car c among a hundred parked ones. */
 export const shareOf = (c) => (weigh(c) * SHARES[c.rank] || 0) / (sums[c.rank] || 1);
+
+/** Two wheels and work vehicles: shares among the parked ones of their own class, and among everything parked. */
+export const MOTOS = CATALOG.filter((c) => c.class === 'moto'), TRUCKS = CATALOG.filter((c) => c.class === 'work');

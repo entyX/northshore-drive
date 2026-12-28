@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CARS, ready, take } from './vehicles.js';
 import { MORE_CARS } from './fleet.js';
 import { EXTRA } from './rare-cars.js';
-import { CATALOG, shareOf } from './catalog.js';
+import { CATALOG, MOTOS, TRUCKS, shareOf } from './catalog.js';
 import { fit, nearBody, scans, setScanEnv } from './scans.js';
 import { U, propMaterial } from './materials.js';
 
@@ -25,12 +25,17 @@ const pickFrom = (list, share) => { const sums = []; let n = 0; for (const c of 
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), MIX = 0.3; // how much of all this is the hand-made cars
 const seedOf = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x5bd1e995) ^ (h >>> 13); return (h >>> 0) / 4294967296; };
 /** Those of the catalogue seen in traffic, the same ones for everybody: common ones mostly, with a few to turn your head. */
+const odd = (c) => (c.badge ? 0 : c.rank > 11 ? 0.05 : c.rank > 8 ? 0.5 : 1); // dear ones are seldom left standing about
 const PASSING = CATALOG.filter((c) => shareOf(c) > 0 && c.L < 5.4 && c.W < 2.01).map((c) => [seedOf(c.id) ** (1 / shareOf(c)), c]).sort((a, b) => b[0] - a[0]).slice(0, 130).map((q) => q[1]).concat(CATALOG.filter((c) => c.rank >= 12 && c.rank < 16).sort((a, b) => seedOf(a.id) - seedOf(b.id)).slice(0, 14));
 const mixed = (own, c) => (own[c.id] !== undefined ? (own[c.id] / sum(own)) * MIX : ((c.rank >= 12 ? 0.15 : shareOf(c)) / PASSING.reduce((n, q) => n + (q.rank >= 12 ? 0.15 : shareOf(q)), 0)) * (1 - MIX));
-/** Vehicles seen in traffic. Buses are last. */
-export const TRAFFIC = [...Object.keys(ROAD).filter((id) => !BUSES.includes(id)).map((id) => CAR.get(id)), ...PASSING, ...BUSES.map((id) => CAR.get(id))];
-const road = pickFrom(TRAFFIC, (c) => mixed(ROAD, c)), street = pickFrom(TRAFFIC.slice(0, -BUSES.length), (c) => mixed(ROAD, c));
-const lots = [...Object.keys(LOT).map((id) => CAR.get(id)), ...CATALOG.filter((c) => shareOf(c) > 0)], whole = CATALOG.reduce((n, c) => n + shareOf(c), 0), lot = pickFrom(lots, (c) => (LOT[c.id] ? (LOT[c.id] / sum(LOT)) * MIX : (shareOf(c) / whole) * (1 - MIX)));
+/** Work vehicles on the road, out of all traffic: [type, how many of a thousand]. The big ones keep to the bigger streets, like buses. */
+const AT_WORK = [['hivan', 9], ['ladderpickup', 8], ['taxi', 5], ['evvan', 4], ['stepvan', 3], ['mail', 3], ['utility', 3], ['boxtruck', 4], ['garbageside', 1.5], ['flatbed', 2], ['coach', 1]], atWork = new Map(AT_WORK.flatMap(([type, n]) => { const l = TRUCKS.filter((c) => c.type === type && !c.badge).slice(0, 2); return l.map((c) => [c, n / l.length / 1000]); })), LONG = 7, busy = [...atWork.values()].reduce((a, b) => a + b, 0);
+/** Vehicles seen in traffic. Long ones are last. */
+export const TRAFFIC = [...Object.keys(ROAD).filter((id) => !BUSES.includes(id)).map((id) => CAR.get(id)), ...PASSING, ...[...atWork.keys()].filter((c) => c.L < LONG), ...[...atWork.keys()].filter((c) => c.L >= LONG), ...BUSES.map((id) => CAR.get(id))];
+const share = (c) => atWork.get(c) ?? mixed(ROAD, c) * (1 - busy), long = BUSES.length + [...atWork.keys()].filter((c) => c.L >= LONG).length, road = pickFrom(TRAFFIC, share), street = pickFrom(TRAFFIC.slice(0, -long), share);
+/** Two in a hundred parked vehicles are motorcycles and two are work vehicles that fit a stall. */
+const PARKED = [[MOTOS.filter((c) => c.rank < 12), 0.02], [TRUCKS.filter((c) => c.rank < 12 && c.L < 6.5 && c.W < 2.25), 0.02]].map(([l, n]) => { const k = l.reduce((a, c) => a + c.common * odd(c), 0); return l.filter((c) => c.common && !c.badge).map((c) => [c, (c.common * odd(c) * n) / k]); }).flat(), parkedShare = new Map(PARKED);
+const lots = [...parkedShare.keys(), ...Object.keys(LOT).map((id) => CAR.get(id)), ...CATALOG.filter((c) => shareOf(c) > 0)], whole = CATALOG.reduce((n, c) => n + shareOf(c), 0), lot = pickFrom(lots, (c) => parkedShare.get(c) ?? 0.96 * (LOT[c.id] ? (LOT[c.id] / sum(LOT)) * MIX : (shareOf(c) / whole) * (1 - MIX)));
 /** Index into TRAFFIC for a number from 0 to 1. */
 export const pickTraffic = (t, noBus) => (noBus ? street(t) : road(t));
 /** North Creek and Canyon Park, with their offices and new houses, are full of Teslas: [x, z, how far]. */
@@ -79,13 +84,15 @@ class Pool {
   flush() { for (let l = 0; l < 3; l++) { const m = this.mesh[l], n = this.n[l]; this.n[l] = 0; if (!m) continue; m.visible = n > 0; m.count = n; if (!n) continue; for (const a of [m.instanceMatrix, m.instanceColor, ...(l ? [] : [m.geometry.attributes.lit])]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } } }
 }
 
+const NOWHERE = { pool: null, z: null }; // its body is still on the way
+
 export class Crowd {
   constructor(scene) { this.scene = scene; this.ledgers = []; this.pools = new Map(); this.kinds = new Map(); this.stamp = 0; this.plain = propMaterial({ key: 'car' }); this.close = closeMaterial(); this.reach = 40; this.seen = [0, 0, 0]; }
   /** A list to fill each frame: setMatrixAt, setColorAt and count, as for an InstancedMesh. */
   ledger(spec, max = 80) { const l = new Ledger(spec, max, this); this.ledgers.push(l); return l; }
   /** Where a kind of car is drawn, and how much its shape is stretched: { pool, z }. */
   pool(spec) {
-    let k = this.kinds.get(spec.id); if (k) return k; const scan = scans.on && scans.far?.[spec.scan] ? spec.scan : null, base = spec.like ? CAR.get(spec.like) || spec : spec, key = scan ? `scan/${scan}` : base.id; let p = this.pools.get(key); if (!p) this.pools.set(key, (p = new Pool(base, this, scan)));
+    let k = this.kinds.get(spec.id); if (k) return k; const scan = (scans.on || spec.only) && scans.far?.[spec.scan] ? spec.scan : null; if (spec.only && !scan) return NOWHERE; const base = spec.like ? CAR.get(spec.like) || spec : spec, key = scan ? `scan/${scan}` : base.id; let p = this.pools.get(key); if (!p) this.pools.set(key, (p = new Pool(base, this, scan)));
     k = { pool: p, z: scan ? fit(spec, scans.far[scan].ref) : base !== spec ? [spec.W / base.W, spec.roof / base.roof, spec.L / base.L] : null }; this.kinds.set(spec.id, k); return k;
   }
   /** Another graphics level: every shape is chosen again. */
@@ -98,8 +105,8 @@ export class Crowd {
   draw(cam, parked, { most = 12, night = 0, shade = 60 } = {}) {
     if (this.stamp !== scans.stamp) this.refresh(); cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, ex = e[12], ey = e[13], ez = e[14], all = !!cam.view?.enabled, ty = Math.tan((cam.fov * Math.PI) / 360) * 1.05, tx = ty * cam.aspect, sx = Math.hypot(1, tx) * 7, sy = Math.hypot(1, ty) * 7, R = U.uLook.value === 0 && most ? this.reach : 0, seen = [0, 0, 0, 0], lamps = night > 0.2 ? Math.max(0.5, night) : 0;
     const level = (x, y, z) => { const dx = x - ex, dy = y - ey, dz = z - ez, d = Math.hypot(dx, dy, dz); if (d > shade && !all) { const f = -(dx * e[8] + dy * e[9] + dz * e[10]); if (f < -7 || Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) > f * tx + sx || Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) > f * ty + sy) return -1; } return d < R && seen[0] < most ? 0 : d < FAR ? 1 : 2; };
-    for (const o of this.ledgers) { o.onBeforeRender(null, this.scene, cam); const A = o.instanceMatrix.array, P = o.count && this.pool(o.spec); for (let i = 0; i < o.count; i++) { const l = level(A[i * 16 + 12], A[i * 16 + 13], A[i * 16 + 14]); if (l >= 0) seen[P.pool.put(l, A, i * 16, o.instanceColor.array, i * 3, o.lit ? lamps : 0, P.z)]++; } }
-    for (const q of parked) { const m = q.m, l = level(m[12], m[13], m[14]); if (l >= 0) { const P = this.pool(q.spec); seen[P.pool.put(l, m, 0, q.c, 0, 0, P.z)]++; } }
+    for (const o of this.ledgers) { o.onBeforeRender(null, this.scene, cam); const A = o.instanceMatrix.array, P = o.count && this.pool(o.spec); for (let i = 0; i < o.count; i++) { const l = level(A[i * 16 + 12], A[i * 16 + 13], A[i * 16 + 14]); if (l >= 0 && P.pool) seen[P.pool.put(l, A, i * 16, o.instanceColor.array, i * 3, o.lit ? lamps : 0, P.z)]++; } }
+    for (const q of parked) { const m = q.m, l = level(m[12], m[13], m[14]); if (l >= 0) { const P = this.pool(q.spec); if (P.pool) seen[P.pool.put(l, m, 0, q.c, 0, 0, P.z)]++; } }
     for (const p of this.pools.values()) p.flush(); if (seen[0] >= most) this.reach = Math.max(8, this.reach * 0.96); else if (seen[0] < most - 1) this.reach = Math.min(55, this.reach * 1.02); this.seen = seen;
   }
 }

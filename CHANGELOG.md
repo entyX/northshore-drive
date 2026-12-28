@@ -2,6 +2,15 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.21 – Two Wheels and Heavy Loads (27 December 2026)
+
+- **Motorcycles:** 88 of them by make and model, from a $350 scooter to superbikes that beat almost any car to 60 mph. They lean into bends, lift the front wheel under hard power and rest on a stand. You sit on them, so hit something hard and you are thrown off. A few stand in every big lot, and Ride Motorsports in Woodinville sells them, with quads and side-by-sides.
+- **Work vehicles:** 109 vans, trucks and buses: box trucks, tow trucks, garbage trucks, food trucks, motorhomes, limousines and more. Some drive in traffic. Sunbelt Rentals sells them.
+- **Real depots:** fire engines at the fire stations, patrol cars at Bothell Police, school buses in the district yard, mail trucks at the post offices, and ambulances at the medical center.
+- **Licences in the campaign:** a motorcycle needs an endorsement, big trucks and buses a commercial licence. Answer five questions, then drive a short course seen from above with the mouse. Tests are at Worthington Licensing and the Cascadia College truck yard. Without one, an officer who sees you will pull you over.
+- **Sirens:** press U in a fire engine, an ambulance or a police car and traffic pulls over. Take one and the police know at once.
+- **All graphics levels:** these realistic bodies show on Low and Middle too.
+
 ## 2.20 – Two Thousand Cars (27 December 2026)
 
 - **Cars:** 2,060 cars and trucks by make, model and year, from a $300 junkyard project to hypercars worth millions. Each has its own size, weight, engine, price and a rank from F- to S+. Parking lots and streets are full of them.

@@ -24,8 +24,9 @@ export function carTurn(h, pitch, roll) { return qa.setFromEuler(ea.set(-pitch, 
 
 /** Body, cabin and four wheels, with the origin on the ground under the middle, like the drawn car. */
 export function carShape(R, c) {
-  const low = clamp(c.sill || 0.28, 0.2, 0.5), top = Math.max(c.belt, low + 0.3), g = c.g || [-c.L * 0.3, -c.L * 0.2, c.L * 0.1, c.L * 0.2], parts = [], tall = c.bus || c.box, cab0 = tall ? -c.L / 2 + 0.05 : (g[0] + g[1]) / 2, cab1 = tall ? c.L / 2 - 0.05 : (g[2] + g[3]) / 2, side = [0, 0, Math.SQRT1_2, Math.SQRT1_2];
-  parts.push([R.box(c.W / 2, (top - low) / 2, c.L / 2, 0.08), 0, (top + low) / 2, 0]); if (cab1 - cab0 > 0.4 && c.roof > top + 0.1) parts.push([R.box(c.W * 0.4, (c.roof - top) / 2, (cab1 - cab0) / 2, 0.08), 0, (c.roof + top) / 2, (cab0 + cab1) / 2]);
+  if (c.class === 'moto') { const flat = [0, 0, Math.SQRT1_2, Math.SQRT1_2]; return R.weighted([[R.box(0.15, 0.27, c.wb * 0.42, 0.05), 0, 0.62, -0.05], [R.box(0.36, 0.04, 0.05, 0.02), 0, Math.min(1.1, c.roof - 0.2), c.wb * 0.25], ...[1, -1].map((z) => [R.cylinder(0.08, c.r), 0, c.r, (z * c.wb) / 2, flat])], 0.45, `moto${c.scan}${c.L}`); }
+  const low = clamp(c.sill || 0.28, 0.2, 0.5), top = Math.max(c.belt, low + 0.3), g = c.g || [-c.L * 0.3, -c.L * 0.2, c.L * 0.1, c.L * 0.2], parts = [], tall = c.bus || c.box, m = c.mid || 0, cab0 = tall ? m - c.L / 2 + 0.05 : (g[0] + g[1]) / 2, cab1 = tall ? m + c.L / 2 - 0.05 : (g[2] + g[3]) / 2, side = [0, 0, Math.SQRT1_2, Math.SQRT1_2];
+  parts.push([R.box(c.W / 2, (top - low) / 2, c.L / 2, 0.08), 0, (top + low) / 2, m]); if (cab1 - cab0 > 0.4 && c.roof > top + 0.1) parts.push([R.box(c.W * 0.4, (c.roof - top) / 2, (cab1 - cab0) / 2, 0.08), 0, (c.roof + top) / 2, (cab0 + cab1) / 2]);
   for (const x of [1, -1]) for (const z of [1, -1]) parts.push([R.cylinder(0.11, c.r), x * (c.W / 2 - 0.13), c.r, z * c.wb / 2, side]); return R.weighted(parts, clamp(c.cg || 0.55, 0.4, 1.1), `car${c.id}`);
 }
 /** Skin that can tear off: [name, change of speed it takes, which corners belong to it]. */

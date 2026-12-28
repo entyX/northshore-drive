@@ -1,6 +1,7 @@
 /**
  * The realistic car bodies of the High graphics level. Files come from scripts/build-cars.mjs and are fetched when a car needs
  * them: <id>.car for the one being looked at closely, <id>.near for those around it, far.car for everything further away.
+ * Motorcycles and work vehicles (`only`) have no other body, so they wear theirs at every level; work.car is their far.car.
  * Models by Mint (mint.gg), CC0 1.0. Until a file is here, or when it cannot be had, the drawn shapes of bodies.js are used.
  */
 import * as THREE from 'three';
@@ -51,24 +52,27 @@ function drop(e) { for (const t of Object.values(e.maps)) { t.dispose(); t.image
 function tidy(kind) { const M = files[kind]; if (M.size <= MOST[kind]) return; for (const [id, e] of M) { if (M.size <= MOST[kind]) break; if (e.ready && !e.users) { M.delete(id); drop(e); } } }
 const when = (kind, id, fn) => { const e = get(kind, id); if (e) return fn(e); const k = `${kind}/${id}`; if (!files[kind].get(id)?.failed) (waiting.get(k) || waiting.set(k, new Set()).get(k)).add(fn); };
 
-export function setScans(on) { if (scans.on === on) return; scans.on = on; scans.stamp++; if (on && !scans.far) read('far.car').then(({ head, blob }) => { const far = {}; for (const id in head) far[id] = { ref: head[id].ref, mid: geometry(head[id].mid, blob, true), tiny: geometry(head[id].tiny, blob, true) }; scans.far = far; scans.stamp++; }).catch((e) => console.warn('car bodies', e.message)); }
+const asked = new Set();
+/** The shapes for a distance: far.car or work.car. */
+function distant(name) { if (asked.has(name)) return; asked.add(name); read(name).then(({ head, blob }) => { const far = { ...scans.far }; for (const id in head) far[id] = { ref: head[id].ref, mid: geometry(head[id].mid, blob, true), tiny: geometry(head[id].tiny, blob, true) }; scans.far = far; scans.stamp++; }).catch((e) => { asked.delete(name); console.warn('car bodies', e.message); }); }
+export function setScans(on) { distant('work.car'); if (scans.on === on) return; scans.on = on; scans.stamp++; if (on) distant('far.car'); }
 export function setScanEnv(tex) { env = tex; for (const e of files.near.values()) if (e.material) { e.material.envMap = tex; e.material.needsUpdate = true; } }
 /** The body for cars around the player: { all, material, ref }, or null while it loads. */
 export const nearBody = (id) => get('near', id);
 /** Starts loading what buildCar will want. True when it is there. */
-export const scanReady = (c, close = true) => !scans.on || !c.scan || !!get(close ? 'car' : 'near', c.scan) || !!files[close ? 'car' : 'near'].get(c.scan)?.failed;
+export const scanReady = (c, close = true) => !(scans.on || c.only) || !c.scan || typeof document === 'undefined' || !!get(close ? 'car' : 'near', c.scan) || !!files[close ? 'car' : 'near'].get(c.scan)?.failed;
 
 /** How much a body is stretched to the size of car c. */
-export const fit = (c, ref) => [c.W / ref.W, c.roof / ref.H, c.L / ref.L];
+export const fit = (c, ref) => (c.only ? [c.L / ref.L, c.roof / ref.H, c.L / ref.L] : [c.W / ref.W, c.roof / ref.H, c.L / ref.L]);
 
 /** Dresses a car made by buildCar in its realistic body once that is here. vis.seat(true) shows the drawn cabin again, for the driver's eyes. */
 export function dress(vis, c) {
-  if (!c.scan || !scans.on) return; let dead = false, used = null; const old = vis.dispose; vis.dispose = () => { dead = true; if (used) { used.users--; for (const o of own) o.dispose(); } old(); }; const own = [], wells = [];
+  if (!c.scan || !(scans.on || c.only) || typeof document === 'undefined') return; let dead = false, used = null; const old = vis.dispose; vis.dispose = () => { dead = true; if (used) { used.users--; for (const o of own) o.dispose(); } old(); }; const own = [], wells = [];
   when('car', c.scan, (e) => {
-    if (dead || !scans.on) return; used = e; e.users++; const [sx, sy, sz] = fit(c, e.ref), g = e.body.clone(), P = g.attributes.position.array, N = g.attributes.normal.array; for (let i = 0; i < P.length; i += 3) { P[i] *= sx; P[i + 1] *= sy; P[i + 2] *= sz; const a = N[i] / sx, b = N[i + 1] / sy, d = N[i + 2] / sz, l = Math.hypot(a, b, d) || 1; N[i] = a / l; N[i + 1] = b / l; N[i + 2] = d / l; }
+    if (dead || !(scans.on || c.only)) return; used = e; e.users++; const [sx, sy, sz] = fit(c, e.ref), g = e.body.clone(), P = g.attributes.position.array, N = g.attributes.normal.array; for (let i = 0; i < P.length; i += 3) { P[i] *= sx; P[i + 1] *= sy; P[i + 2] *= sz; const a = N[i] / sx, b = N[i + 1] / sy, d = N[i + 2] / sz, l = Math.hypot(a, b, d) || 1; N[i] = a / l; N[i + 1] = b / l; N[i + 2] = d / l; }
     const paint = vis.mats.paint, m = patch(new THREE.MeshPhysicalMaterial({ map: e.maps.base, roughnessMap: e.maps.data, metalnessMap: e.maps.data, normalMap: e.maps.bump, envMap: paint.envMap || env, envMapIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03 })), k = FLAKE[c.finish] || FLAKE.metallic; m.userData = { paint: { value: paint.color }, lamps: { value: new THREE.Vector2() }, metal: { value: k[0] }, flake: { value: k[1] } }; if (c.finish === 'matte') m.clearcoat = 0;
     const skin = new THREE.Mesh(g, m); skin.name = 'paint'; skin.castShadow = skin.receiveShadow = true; skin.onBeforeRender = () => { m.userData.lamps.value.set(Math.max(0, vis.mats.head.emissiveIntensity - 0.15), Math.max(0, vis.mats.tail.emissiveIntensity - 0.1)); }; const drawn = vis.body.children.filter((o) => o.isMesh); own.push(g, m); vis.mats.skin = m; vis.body.add(skin);
-    const well = new THREE.Mesh(WELL, DARK); well.scale.set(c.W * 0.8, 1, 1); vis.wheels.forEach((w, i) => { const q = e.ref.wheels[i], ry = c.r / q[3], h = e.wheels[i].clone().scale(sx, ry, ry); own.push(h); w.spin.geometry = h; w.spin.material = m; w.steer.position.set(q[0] * sx, c.r, q[2] * sz); for (const o of w.steer.children) if (o !== w.spin) o.visible = false; if (!(i % 2)) { const t = well.clone(); t.scale.set(c.W * 0.78, c.r * 0.96, c.r * 0.96); t.position.set(0, c.r, q[2] * sz); vis.root.add(t); wells.push(t); } });
+    const well = new THREE.Mesh(WELL, DARK); well.scale.set(c.W * 0.8, 1, 1); vis.wheels.forEach((w, i) => { const q = e.ref.wheels[i], ry = c.r / q[3], h = e.wheels[i].clone().scale(sx, ry, ry); own.push(h); w.spin.geometry = h; w.spin.material = m; w.steer.position.set(q[0] * sx, c.r, q[2] * sz); for (const o of w.steer.children) if (o !== w.spin) o.visible = false; if (!(i % 2) && vis.wheels.length > 2 && !c.rider && !c.open) { const t = well.clone(); t.scale.set(c.W * 0.78, c.r * 0.96, c.r * 0.96); t.position.set(0, c.r, q[2] * sz); vis.root.add(t); wells.push(t); } });
     vis.seat = (on) => { vis.sat = on; for (const o of drawn) o.visible = on; skin.visible = !on; for (const o of wells) o.visible = !on; }; vis.seat(false); restyle(vis.root); vis.scan = e;
   });
 }

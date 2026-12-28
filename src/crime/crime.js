@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { terrain } from '../data.js';
 import { arriveOnFoot } from '../arrive.js';
 import { dollars } from '../career.js';
+import { lacks } from '../licence.js';
 import { PARTS } from '../looks.js';
 import { hourOf, dayOf, dateText } from '../life-sim/clock.js';
 import { wallNear, behind } from '../inside/visit.js';
@@ -153,6 +154,6 @@ export class Crime {
   update(dt, going, live = going) {
     this.clock = (this.clock || 0) + dt; const c = this.c; this.group.visible = !!c && !this.camp.inside?.on; this.mask.visible = !!c?.masked; if (!c) { this.court.mark.visible = false; return; } if (!going || this.on) return; this.court.update(dt, live && !this.talk.on); const b = this.player.body, L = this.law; this.phone(dt); if (this.talk.on && (this.talk.who === this || this.calls.includes(this.talk.who))) { const o = this.talk.who === this ? this.dell : this.talk.who.p; if (hyp(o.x - b.x, o.z - b.z) > 4) this.talk.end(); }
     if ((this.t -= dt) > 0) return; this.t = 0.5; cool(c, this.minute); if (this.camp.inside?.on) return; this.survey(b); const o = L.eye, d = o ? hyp(o.x - b.x, o.z - b.z) : 1e9; if (L.stars || d > 1e8) return;
-    if (this.player.driving && this.player.car.stolen && this.player.car.reported && d < 60) { L.told = this.now(); this.proof('officer', 'theft', this.id(d), this.street(b.x, b.z)); L.commit('theft', 'stolen plate', true); L.wake(4); } else if (c.file.warrant && d < (c.masked ? 9 : this.player.driving ? 22 : 40) * (this.night ? 0.7 : 1)) { L.told = this.now(); L.commit('warrant', '', true); }
+    if (this.player.driving && this.player.car.stolen && this.player.car.reported && d < 60) { L.told = this.now(); this.proof('officer', 'theft', this.id(d), this.street(b.x, b.z)); L.commit('theft', 'stolen plate', true); L.wake(4); } else if (this.player.driving && d < 45 && b.speed > 3 && !(this.asked > this.now()) && lacks(this.camp.c.licence, this.player.car.spec)) { this.asked = this.now() + 240; L.told = this.now(); L.commit('licence', '', true); L.wake(1); } else if (c.file.warrant && d < (c.masked ? 9 : this.player.driving ? 22 : 40) * (this.night ? 0.7 : 1)) { L.told = this.now(); L.commit('warrant', '', true); }
   }
 }

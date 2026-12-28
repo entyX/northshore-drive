@@ -14,11 +14,14 @@ export const ENGINES = {
   truck8: { fire: [1, 0.6, 0.66, 0.97, 0.62, 1, 0.68, 0.58], pipe: 92, rasp: 0.4, vol: 0.95 },
   diesel4: { fire: [1, 0.93, 0.98, 0.92], pipe: 88, rasp: 0.6, clatter: 0.8, vol: 0.95 },
   diesel6: { fire: [1, 0.95, 0.98, 0.94, 0.99, 0.96], pipe: 74, rasp: 0.5, clatter: 0.65, vol: 1 },
+  twin: { fire: [1, 0.86], late: [0, 0.24], pipe: 78, rasp: 0.85, vol: 1.05, pops: 0.7 }, // a big V-twin: two beats close together, then a gap
+  screamer: { fire: [1, 0.95, 0.98, 0.93], pipe: 270, rasp: 0.95, vol: 0.95, pops: 0.4 }, twin2: { fire: [1, 0.92], pipe: 150, rasp: 0.6, vol: 0.85 }, single: { fire: [1], pipe: 125, rasp: 0.7, vol: 0.75 },
   electric: { fire: [], pipe: 0, rasp: 0, vol: 0.35 },
 };
 const LAYOUT = { impreza12: 'flat4', outback18: 'flat4', wrx18: 'flat4', heron: 'v8', camaro16: 'v8', corvette20: 'v8', marlow: 'bigv8', charger69: 'bigv8', hauler: 'truck8', crestline: 'truck8', cascade: 'v6', ranger10: 'v6', rx350: 'v6', transit15: 'v6', m3: 'six', osprey: 'flat6', npr: 'diesel4', shuttle: 'diesel6', schoolbus: 'diesel6', model3: 'electric', modely: 'electric', models: 'electric', modelx: 'electric', cybertruck: 'electric' };
+const TWO = { mcruiser: 'twin', mmuscle: 'twin', mtouring: 'twin', msport: 'screamer', msuper: 'screamer', mhyper: 'screamer', mnaked: 'screamer', madventure: 'twin2', mretro: 'twin2', mscrambler: 'twin2', mstreet: 'twin2', mpolice: 'twin2', mdual: 'single', mdirt: 'single', mvespa: 'single', mscooter: 'single', mmini: 'single', quad: 'single', utv: 'twin2' };
 /** The kind of engine in a vehicle; most ordinary cars have four cylinders in a row. */
-export const engineOf = (c) => LAYOUT[c.lent || c.id] || (c.electric ? 'electric' : 'four');
+export const engineOf = (c) => (c.only && !c.electric && TWO[c.type]) || LAYOUT[c.lent || c.id] || (c.electric ? 'electric' : 'four');
 /** The three engine speeds the loops are made at. */
 export const speedsOf = (c) => { const lo = Math.max(500, c.idling || 700), hi = c.redline * 0.8; return [lo, Math.sqrt(lo * hi), hi]; };
 /** Firings per second at an engine speed: each cylinder fires every second turn. */
@@ -28,7 +31,7 @@ export const firing = (kind, rpm) => (ENGINES[kind].fire.length * rpm) / 120;
 export function loop(kind, rpm, pull, rate) {
   const E = ENGINES[kind], r = dice(17 + Math.round(rpm) + pull * 7);
   if (kind === 'electric') { const n = Math.round(rate / (rpm / 60 / 4)), out = new Float32Array(n); for (const [m, v] of [[12, 1], [24, 0.35], [36, 0.3], [32, 0.12 + 0.2 * pull]]) for (let i = 0; i < n; i++) out[i] += v * Math.sin((i / n) * 6.2832 * m); return level(out, 0.16); }
-  const cycle = 120 / rpm, turns = Math.max(3, Math.ceil(0.32 / cycle)), n = Math.round(cycle * turns * rate), out = new Float32Array(n), N = E.fire.length, gap = n / (turns * N), w = (6.2832 * E.pipe) / rate, bright = 0.25 + 0.75 * pull;
+  const cycle = 120 / rpm, turns = Math.max(3, Math.ceil(0.32 / cycle), Math.ceil(12 / E.fire.length)), n = Math.round(cycle * turns * rate), out = new Float32Array(n), N = E.fire.length, gap = n / (turns * N), w = (6.2832 * E.pipe) / rate, bright = 0.25 + 0.75 * pull;
   const ring = rate * (0.011 + 0.006 * (1 - pull)), last = Math.min(n - 1, Math.ceil(ring * 5)), hiss = rate * 0.0035 * (1 + pull), short = Math.min(last, Math.ceil(hiss * 5)), note = new Float32Array(last); // the ringing pipe is the same for every firing; only the hiss differs
   for (let i = 0; i < last; i++) note[i] = Math.min(1, i / (rate * 0.0009)) * Math.exp(-i / ring) * (Math.sin(w * i) + 0.5 * bright * Math.sin(w * 2.03 * i + 0.4) + 0.42 * bright * Math.sin(w * 3.1 * i + 1.1) + 0.26 * pull * Math.sin(w * 5.2 * i)) + (E.clatter ? E.clatter * (0.55 + 0.25 * pull) * Math.exp(-i / (rate * 0.0011)) * Math.sin((6.2832 * 1900 * i) / rate + r() * 0.7) : 0);
   const fade = new Float32Array(short).map((_, i) => E.rasp * (0.12 + 0.75 * pull) * Math.exp(-i / hiss));

@@ -6,6 +6,7 @@ import { PatrolView, Siren } from './patrol.js';
 import { SkyUnits } from './skyunit.js';
 import { Gun } from './arms.js';
 import { carMark } from './maps.js';
+import * as THREE from 'three';
 const $ = (s) => document.querySelector(s);
 
 export class Chase {
@@ -40,11 +41,20 @@ export class Chase {
 
   step(dt, p) {
     this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.mode(); const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb, half: v ? v.spec.L / 2 : 0, down: p.state === 'fallen' }; const eyes = [...(this.officers?.eyes || []), ...this.sky.eyes, ...this.traffic.ghosts.filter((c) => c.police)]; this.law.tick(dt, this.p, eyes.length ? [...this.police.officers, ...eyes] : this.police.officers, this.traffic.t, this.traffic); this.team(dt, this.p); // police of a friend have eyes too
-    this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); if (this.law.on) { this.sky.update(dt, this.police.tier, this.p, this.law.seen, this.law.last); this.turrets(dt, this.p); } this.traffic.sirens = [...this.police.units.filter((u) => u.lights).map((u) => u.sim), ...this.traffic.ghosts.filter((q) => q.lights)]; // other drivers pull over
+    this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); if (this.law.on) { this.sky.update(dt, this.police.tier, this.p, this.law.seen, this.law.last); this.turrets(dt, this.p); } this.traffic.sirens = [...this.police.units.filter((u) => u.lights).map((u) => u.sim), ...this.traffic.ghosts.filter((q) => q.lights), ...(this.wailing(p) ? [p.car.sim] : [])]; // other drivers pull over
+  }
+  /** Is the player's own siren on? */
+  wailing(p) { const v = p.onFoot ? null : p.car; if (this.wail && this.wail !== v) this.wail = null; return !!v && this.wail === v; }
+  /** U in a vehicle that has one. */
+  sirenKey(v) { if (!v?.spec.siren) return false; this.wail = this.wail === v ? null : v; return true; }
+  /** The light bar of a vehicle with its siren on: two lamps that take turns. */
+  beacon(v, on) {
+    let b = v.beacon; if (!on) { if (b) b.visible = false; return; } const c = v.spec, two = c.class === 'moto', root = v.vis.body; if (!b || b.parent !== root) { b = v.beacon = new THREE.Group(); const g = new THREE.BoxGeometry(two ? 0.08 : 0.34, 0.09, 0.12); for (const x of [1, -1]) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff' })); m.position.set(x * (two ? 0.2 : 0.42), two ? 0.95 : c.roof + 0.02, two ? c.wb / 2 - 0.1 : Math.max(0, (c.eye?.[2] || 1) - 0.4)); b.add(m); } root.add(b); }
+    b.visible = true; const k = Math.floor(this.clock * 7) % 4, blue = c.siren === 'police'; b.children.forEach((m, i) => m.material.color.set(k === i * 2 ? (i && blue ? '#2f6bff' : '#ff2a1a') : k === i * 2 + 1 ? '#ffffff' : '#3a0d0d').multiplyScalar(k >> 1 === i ? 2.4 : 1));
   }
   /** Every drawn frame, playing or not. */
   draw(dt, live) {
-    const { law, police } = this, p = this.p || this.game.you, night = this.night(); this.view3d.update(dt, police, this.traffic, p, { night, stars: law.stars, seen: law.seen, spikes: police.spikes, ground: this.ground }); this.siren.update(dt, [...police.units, ...this.traffic.ghosts.filter((q) => q.lights).map((q) => ({ lights: true, sim: q }))], p, this.view(), live);
+    const { law, police } = this, p = this.p || this.game.you, night = this.night(); this.view3d.update(dt, police, this.traffic, p, { night, stars: law.stars, seen: law.seen, spikes: police.spikes, ground: this.ground }); const own = this.wailing(p) ? p.car : null; if (this.lit && this.lit !== own) this.beacon(this.lit, false); if (own) this.beacon(own, true); this.lit = own; this.siren.update(dt, [...police.units, ...(own ? [{ lights: true, sim: own.sim, own: true }] : []), ...this.traffic.ghosts.filter((q) => q.lights).map((q) => ({ lights: true, sim: q }))], p, this.view(), live);
     const key = `${law.stars}${law.seen}`; if (key !== this.stars) { this.stars = key; const e = $('#stars'); e.hidden = !law.stars; e.classList.toggle('lost', !law.seen); e.setAttribute('aria-label', `${law.stars} of 5 stars, ${law.seen ? 'police can see you' : 'police are searching'}`); [...e.children].forEach((s, i) => s.classList.toggle('on', i < law.stars)); }
   }
   /** Search area and patrol cars on a map. at(x, z) gives canvas pixels, s is pixels per metre. */
