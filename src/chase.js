@@ -41,7 +41,7 @@ export class Chase {
 
   step(dt, p) {
     this.clock += dt; if (this.until && this.clock > this.until) this.hide(); this.mode(); const v = p.onFoot ? null : p.car; this.p = { ...p, sim: v?.sim, wheelbase: v?.spec.wb, half: v ? v.spec.L / 2 : 0, down: p.state === 'fallen' }; const eyes = [...(this.officers?.eyes || []), ...this.sky.eyes, ...this.traffic.ghosts.filter((c) => c.police)]; this.law.tick(dt, this.p, eyes.length ? [...this.police.officers, ...eyes] : this.police.officers, this.traffic.t, this.traffic); this.team(dt, this.p); // police of a friend have eyes too
-    this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); if (this.law.on) { this.sky.update(dt, this.police.tier, this.p, this.law.seen, this.law.last); this.turrets(dt, this.p); } this.traffic.sirens = [...this.police.units.filter((u) => u.lights).map((u) => u.sim), ...this.traffic.ghosts.filter((q) => q.lights), ...(this.wailing(p) ? [p.car.sim] : [])]; // other drivers pull over
+    this.police.update(dt, this.p, { wet: this.wet() }); this.officers?.update(dt, this.p); if (this.law.on) { this.sky.update(dt, this.police.tier || (this.law.stars >= 4 ? 1 : 0), this.p, this.law.seen, this.law.last); this.turrets(dt, this.p); } this.traffic.sirens = [...this.police.units.filter((u) => u.lights).map((u) => u.sim), ...this.traffic.ghosts.filter((q) => q.lights), ...(this.wailing(p) ? [p.car.sim] : [])]; // other drivers pull over
   }
   /** Is the player's own siren on? */
   wailing(p) { const v = p.onFoot ? null : p.car; if (this.wail && this.wail !== v) this.wail = null; return !!v && this.wail === v; }

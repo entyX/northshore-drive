@@ -85,6 +85,13 @@ export class World {
   signs() { const out = []; for (const t of this.tiles.values()) if (t.signs) out.push(...t.signs); return out; }
   dropNear(t) { if (!t.near) return; t.g.remove(t.near); this.free(t.near); t.near = t.detail = t.signs = null; if (t.far) t.far.visible = true; if (t.b) t.b.visible = true; }
   drop(t) { t.dead = true; this.scene.remove(t.g); this.free(t.g); }
+  /** A building stands again: the workers draw it once more. */
+  unraze(i) { this.raze(i, true); }
+  /** A building is gone: the workers leave it out from now on, and the tile it stands on is built again. */
+  raze(i, back = false) {
+    const r = this.w.buildings[i]?.[6]; if (!r) return; let x = 0, z = 0; for (let k = 0; k < r.length; k += 2) { x += r[k]; z += r[k + 1]; } x /= (r.length / 2) * 10; z /= (r.length / 2) * 10;
+    for (const k of this.workers) k.postMessage(back ? { unrazed: [i] } : { razed: [i] }); const key = Math.floor(x / this.C) * 4096 + Math.floor(z / this.C), t = this.tiles.get(key); if (t) { this.drop(t); this.tiles.delete(key); }
+  }
   /** True once the ground under and around the point is fully loaded. */
   settled(x, z) { const C = this.C, t = this.tiles.get(Math.floor(x / C) * 4096 + Math.floor(z / C)); return !!(t?.near && this.back); }
 }

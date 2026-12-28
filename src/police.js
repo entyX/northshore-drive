@@ -22,7 +22,7 @@ export const HEAVY = [
 ];
 const RANK = { patrol: 0, swat: 1, guard: 2 }, corpsOf = (u) => u.sim.spec.corps || 'patrol';
 export const GUARD_AFTER = 600; // seconds at five stars
-const WANT = [0, 1, 2, 4, 6, 8], MOST = 8, PATROLS = 2, SKILL = [0.85, 0.9, 1, 1.06, 1.12, 1.18];
+const WANT = [0, 1, 3, 5, 8, 11], MOST = 11, PATROLS = 2, SKILL = [0.85, 0.92, 1.02, 1.1, 1.18, 1.28]; // more stars, more of them, and harder
 const SLOTS = [[-5.6, 0], [0.5, 2.5], [6.4, 0.4], [0.5, -2.5], [-11, 1.2], [-11, -1.4], [-16.5, 0], [-22, 0.8]]; // behind, left, ahead, right, then a queue
 
 const AROUND = [[-6.4, 0], [6.8, 0], [0.6, 3.2], [0.6, -3.2], [-7, 3.6], [7.4, -3.6], [-13, 0.4], [13.4, 0]]; // places around a stopped car
@@ -119,6 +119,7 @@ export class Police {
   steer(u, dt, p, stars, wet) {
     const s = u.sim, law = this.law, skill = SKILL[stars], d = Math.hypot(p.x - s.x, p.z - s.z); u.lights = u.mode !== 'return'; if (u.mode === 'down' || u.crew) { u.inp.throttle = u.inp.steer = 0; u.inp.brake = 1; s.step(dt, u.inp, wet); return; } if (u.mode === 'block') { u.inp.throttle = u.inp.steer = 0; u.inp.brake = 0; u.inp.hand = true; s.step(dt, u.inp, wet); const past = Math.cos(Math.atan2(s.x - p.x, s.z - p.z) - p.h) < -0.2 && d > 12 && p.speed > 3; if (past || !law.seen || u.age > 45) { u.mode = 'pursue'; u.age = 0; } return; }
     if (u.mode === 'return') { if (u.path.length < 2 || u.i >= u.path.length - 3) { const a = Math.atan2(s.x - p.x, s.z - p.z) + (this.random() - 0.5) * 1.6; this.plan(u, s.x + Math.sin(a) * 500, s.z + Math.cos(a) * 500); } u.along(dt, 13, wet); return; }
+    if (this.ram(u, dt, p, stars, d, wet)) return;
     if (p.onFoot && this.brakesFor(s, p)) { u.inp.throttle = u.inp.steer = 0; u.inp.brake = 1; u.inp.hand = false; s.step(dt, u.inp, wet); return; }
     let block = 1e9; for (const o of this.units) if (o !== u) { const dx = o.sim.x - s.x, dz = o.sim.z - s.z, f = dx * Math.sin(s.h) + dz * Math.cos(s.h), r = Math.abs(dx * Math.cos(s.h) - dz * Math.sin(s.h)); if (f > 0 && f < 6 + s.speed && r < 1.9) block = Math.min(block, Math.max(0, o.sim.vf) + (f - 7) * 0.8); }
     u.idle = s.speed < 1 && d > 40 ? (u.idle || 0) + dt : 0; if (u.idle > 2.5) block = 1e9; block = Math.min(block, this.ease?.(s, u) ?? 1e9); // near crowds and schools they ease off, whatever the player does
@@ -145,6 +146,12 @@ export class Police {
         if (end && k === 'cut') { const q = u.path[u.path.length - 1]; u.aim(dt, q[0] + Math.sin(s.h) * 4, q[1] + Math.cos(s.h) * 4, 0, wet); u.idle = 0; return; } if (!end) { u.along(dt, Math.min(want, block), wet); return; } u.planAt = Math.min(u.planAt, this.clock); } }
     if (!u.path.length || this.clock > (u.planAt || 0) && (seen || !u.search) || u.i >= u.path.length - 3) { if (!seen && Math.hypot(goal.x - s.x, goal.z - s.z) < 60 || u.search) { const a = this.random() * 6.283, r = Math.max(50, law.area) * Math.sqrt(this.random()); if (this.plan(u, goal.x + Math.sin(a) * r, goal.z + Math.cos(a) * r)) u.search = true; } else this.plan(u, goal.x, goal.z); } if (seen) u.search = false;
     u.along(dt, Math.min(u.search ? 15 : top, block), wet);
+  }
+  /** SWAT and the Guard drive straight into the player: from four stars in a car, at five on foot too. Bursts of a few seconds with a breather between. */
+  ram(u, dt, p, stars, d, wet) {
+    const s = u.sim, heavy = corpsOf(u) !== 'patrol'; if (!this.law.seen || d > 70 || stars < 4 || (!heavy && stars < 5) || (p.onFoot && (!heavy || stars < 5))) { u.ramT = 0; return false; }
+    u.ramT = (u.ramT || 0) + dt; const cycle = u.ramT % 7; if (cycle > 4.2) return false; const t = Math.min(1.2, d / (s.speed + 6)), x = p.x + Math.sin(p.h) * p.speed * t, z = p.z + Math.cos(p.h) * p.speed * t;
+    if (cycle < dt * 1.5 && d < 45) this.say(heavy ? 'Ramming!' : 'Taking them out!'); u.aim(dt, x, z, s.spec.top, wet); u.path = []; u.place = undefined; return true;
   }
   /** From three stars: a unit alongside the rear wheel turns in and spins the car round. */
   pit(u, dt, p, stars, d, wet) {

@@ -4,7 +4,7 @@ import { CELL_ID, SIGN, BLADE_H, bladeWidth, panels, signTop } from './signs.js'
 import { prepare, far, near, aprons } from './buildings.js';
 import { prepareRoads, dense, roads, decks, onStreet } from './roadmesh.js';
 
-let w, C; const chunks = new Map();
+let w, C; const chunks = new Map(); const razed = new Set(); // buildings knocked down in play
 const lin = (h) => [16, 8, 0].map((s) => { const c = ((h >> s) & 255) / 255; return Math.round((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * 255); });
 const PAL = {
   house: [0xd9d4c7, 0xb9c0bd, 0x8d9a94, 0x6f7f86, 0xc9b99c, 0xa39a86, 0x7d6a55, 0xe6e2d8, 0x596a5f, 0x8a4f3f, 0x9fb0b8, 0x4f5a63],
@@ -100,6 +100,7 @@ const slab = (B, a, b, c, d, col, style, ext) => { tri(B, a, b, c, col, style, e
 const wall = (B, ax, az, bx, bz, y0, y1, base, col, style, ext) => { const l = Math.hypot(bx - ax, bz - az); if (l < 0.05) return; const n = [(bz - az) / l, 0, -(bx - ax) / l]; quad(B, [ax, y0, az], [ax, y1, az], [bx, y1, bz], [bx, y0, bz], n, col, [0, y0 - base, l, style, 0, y1 - base, l, style, l, y1 - base, l, style, l, y0 - base, l, style], ext); };
 function box(B, x, z, a, sx, sz, y0, y1, col, style, ext) { const c = Math.cos(a), s = Math.sin(a), P = [[-sx, -sz], [sx, -sz], [sx, sz], [-sx, sz]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]); for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; wall(B, p[0], p[1], q[0], q[1], y0, y1, y0, col, style, ext); } slab(B, [P[0][0], y1, P[0][1]], [P[3][0], y1, P[3][1]], [P[2][0], y1, P[2][1]], [P[1][0], y1, P[1][1]], col, style, ext); }
 function buildings(cx, cz, src, detail, signs, eaves) {
+  if (razed.size) src = { ...src, b: src.b.filter((i) => !razed.has(i)) };
   const B = new Geo(['color', 'bd', 'be']), T = new Geo(['color', 'bd', 'be']), size = { color: 3, bd: 4, be: 2 }; if (detail) near(B, T, src.b, cx * C, cz * C, signs, eaves); else far(B, src.b, cx * C, cz * C);
   bridges(B, cx, cz, src); return [B, T].map((g) => g.count ? g.out(size) : null);
 }
@@ -151,6 +152,8 @@ let give; const files = new Promise((r) => { give = r; }); // the main thread ha
 const ready = Promise.all([files.then((f) => loadWorld(import.meta.env.BASE_URL, undefined, f)), ground]).then(([d]) => { w = d; buildIndex(); w.raw = null; postMessage({ ready: true }); });
 self.onmessage = async ({ data: q }) => {
   if (q.files) { give(q.files); return; }
+  if (q.razed) { for (const i of q.razed) razed.add(i); return; }
+  if (q.unrazed) { for (const i of q.unrazed) razed.delete(i); return; }
   await ready;
   if (q.type === 'overview') {
     const s = q.res / w.w, c = new OffscreenCanvas(q.res, Math.round(w.h * s)), g = c.getContext('2d', { alpha: false }); g.fillStyle = '#62783d'; g.fillRect(0, 0, c.width, c.height); g.setTransform(s, 0, 0, s, -w.x0 * s, -w.z0 * s);

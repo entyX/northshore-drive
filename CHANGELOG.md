@@ -2,6 +2,17 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.23 – THE JSN UPDATE (28 December 2026)
+
+- **Guns:** Northshore Arms on campus and downtown sells a pistol, SMG, shotgun, rifle and RPG. Keys 1–6 switch between them.
+- **BoyTiger:** a name starting with BoyTiger gets Mjolnir, the armour and an endless RPG with no reload, in every mode.
+- **Incursion:** a one-in-a-million event. Lift Mjolnir, fly through the portal to the other Bothell, fight their soldiers and the Void, and bomb their tower before the clock runs out, or our world ends and the run starts over.
+- **Mjolnir:** Asgardian armour and cape, a three-swing combo, a charged throw and recall, lightning, a thunder clap (8), a storm (9) and flight (Y). It knocks down buildings, cars and police, and it cannot be cuffed.
+- **Secret Service:** solve the puzzle wall at Cascadia, bug the bike shop, and get the agency car with missiles, mines, spikes and smoke, and a badge.
+- **Football:** JSN's try-outs and game days at Pop Keeney Stadium.
+- **Police:** more chaos at every star: SWAT ramming, helicopter missiles, jets, better aim. Arrest takes seven seconds. Police cars, SWAT trucks and helicopters can be stolen.
+- **Fair bumps:** brushing someone on a bike is not a crime, and someone who attacks you for it is arrested.
+
 ## 2.22 – Big Rigs and Heavy Iron (27 December 2026)
 
 - **Semis and trailers:** sleeper, day-cab and electric semis, and 12 kinds of trailer, from a dry van to logs, a tanker and a load of cars. Back up to a trailer to hook it, press O to drop it. It cuts corners, weighs the truck down, folds up if you reverse badly and tears off in a hard crash. Pickups and vans tow campers and small trailers.
