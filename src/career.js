@@ -6,13 +6,17 @@ import { ALL_CARS } from './cars.js';
 import { RANKS } from './catalog.js';
 import { cleanLicence, newLicence } from './licence.js';
 import { TRADES } from './work/trades.js';
+import { LICENCES } from './catalog.js';
 import { cleanResume, newResume, seat } from './life-sim/resume.js';
 import { cleanRecord, turnedDown } from './crime/court.js';
 /**
- * kind 'shift': the real work at one place, set up in work/kits.js. kind 'run': carry something to one or more addresses.
+ * kind 'shift': the real work at one place, set up in work/kits.js. kind 'run': carry something to one or more addresses, or with `haul` a trailer to another yard.
  * need: { shifts, car, home }. reach: how far a run goes, in metres. A better job is one that wants a home address.
  */
 export const JOBS = [
+  { id: 'lumber', kind: 'run', haul: 'tflat', place: 'Matheus Lumber', at: [2597, 2015], role: 'Lumber truck driver', item: 'load of lumber', need: { licence: 'cdl' }, pay: 165, rate: 34, reach: [1200, 12000], hurry: 1.7 },
+  { id: 'grocer', kind: 'run', haul: 'treefer', place: 'Costco', at: [3224, -2144], role: 'Grocery freight driver', item: 'trailer of groceries', need: { licence: 'cdl', shifts: 3 }, pay: 185, rate: 36, reach: [1200, 14000], hurry: 1.6 },
+  { id: 'heavyhaul', kind: 'run', haul: 'tlow', place: 'SiteOne Landscape Supply', at: [2838, -633], role: 'Heavy haul driver', item: 'bulldozer', need: { licence: 'cdl', shifts: 8 }, pay: 260, rate: 44, reach: [1200, 14000], hurry: 1.9 },
   { id: 'coffee', kind: 'shift', place: 'Gold Brew', at: [27, 211], role: 'Barista', pay: 58 },
   { id: 'library', kind: 'shift', place: 'Campus Library', poi: 'Library 2', at: [38, 12], role: 'Shelving books', pay: 52 },
   { id: 'kitchen', kind: 'shift', place: 'Food Lab', at: [-191, -256], role: 'Kitchen hand', pay: 64 },
@@ -63,7 +67,7 @@ export function cleanCareer(s) {
 export const worked = (c, f = () => true) => ALL_JOBS.reduce((n, j) => n + (f(j) ? c.jobs[j.id] || 0 : 0), 0);
 /** Why this job is not open right now, or ''. */
 export function closed(c, j, cars) {
-  const n = j.need || {}; if (c.run) return 'Finish your delivery first'; const no = turnedDown(c.record, j); if (no) return no; if (n.car && !cars) return 'You need a car for this'; if (n.home && !c.home) return 'They want someone with a home address'; if (n.home && c.owed) return `Pay the ${dollars(c.owed)} you owe first`;
+  const n = j.need || {}; if (c.run) return 'Finish your delivery first'; const no = turnedDown(c.record, j); if (no) return no; if (n.licence && !c.licence?.[n.licence]) return `You need a ${LICENCES[n.licence]}`; if (n.car && !cars) return 'You need a car for this'; if (n.home && !c.home) return 'They want someone with a home address'; if (n.home && c.owed) return `Pay the ${dollars(c.owed)} you owe first`;
   if (n.shifts && worked(c) < n.shifts) return `Do ${n.shifts - worked(c)} more ${n.shifts - worked(c) === 1 ? 'job' : 'jobs'} first`; if (n.job && (c.jobs[n.job[0]] || 0) < n.job[1]) return `Work ${n.job[1]} ${jobOf(n.job[0]).role.toLowerCase()} shifts here first`;
   return j.kind === 'shift' && c.last.length === 2 && c.last.every((k) => k === seat(j)) ? 'No more hours here today. Try another place, or come back tomorrow' : '';
 }

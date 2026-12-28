@@ -2,6 +2,14 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.22 – Big Rigs and Heavy Iron (27 December 2026)
+
+- **Semis and trailers:** sleeper, day-cab and electric semis, and 12 kinds of trailer, from a dry van to logs, a tanker and a load of cars. Back up to a trailer to hook it, press O to drop it. It cuts corners, weighs the truck down, folds up if you reverse badly and tears off in a hard crash. Pickups and vans tow campers and small trailers.
+- **Heavy equipment:** excavators, bulldozers, loaders, a crane, forklifts, tractors, a combine, a quarry truck and more. Q and E move the bucket, blade, forks, bed or boom.
+- **Where they are:** building yards, stores, rental yards, a building site in Canyon Park and road works by SR 522. Sunbelt Rentals sells them. Semis drive on the freeways.
+- **Campaign:** three trucking jobs (lumber, groceries, heavy haul) with a commercial licence. The company lends you the truck, and you leave the trailer in another yard. Machines need an equipment certificate, earned with a forklift test at Pacific Topsoils.
+- **Traffic:** a cyclist and a car no longer wait for each other for ever, which used to jam downtown streets.
+
 ## 2.21 – Two Wheels and Heavy Loads (27 December 2026)
 
 - **Motorcycles:** 88 of them by make and model, from a $350 scooter to superbikes that beat almost any car to 60 mph. They lean into bends, lift the front wheel under hard power and rest on a stand. You sit on them, so hit something hard and you are thrown off. A few stand in every big lot, and Ride Motorsports in Woodinville sells them, with quads and side-by-sides.

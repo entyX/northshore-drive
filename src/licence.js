@@ -10,6 +10,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2
 export const OFFICES = [
   { id: 'dol', name: 'Worthington Licensing', at: [-1079, -54], give: 'moto', fee: 50, sub: 'Motorcycle endorsement' },
   { id: 'cdl', name: 'Cascadia College truck yard', at: [-53, -63], give: 'cdl', fee: 180, sub: 'Commercial licence' },
+  { id: 'lift', name: 'Pacific Topsoils yard office', at: [-3690, 440], give: 'lift', fee: 90, sub: 'Equipment certificate' },
 ];
 /** [question, right answer, two wrong ones] */
 export const QUESTIONS = {
@@ -33,6 +34,16 @@ export const QUESTIONS = {
     ['Your truck is 13 ft 6 in high. The sign on the bridge says 13 ft 0 in.', 'Find another way', 'Let some air out and try', 'Go fast, it is an estimate'],
     ['You are tired after ten hours at the wheel.', 'Stop and sleep. The hours are limited by law', 'Open the window', 'Drink something and go on'],
   ],
+  lift: [
+    ['You carry a load on the forks. How high do you hold it while driving?', 'Just off the ground, tilted back', 'At eye level', 'As high as it goes'],
+    ['The load is so tall that you cannot see past it.', 'Drive in reverse and look behind you', 'Lean out of the side', 'Go faster to get it over with'],
+    ['A forklift starts to tip over. What do you do?', 'Stay in, hold on and lean away from the fall', 'Jump out', 'Turn the other way'],
+    ['Somebody wants to ride along on the forks.', 'Never', 'If they hold on', 'Only a short way'],
+    ['Before you dig, you call 811. Why?', 'They mark the pipes and cables', 'To rent the machine', 'To close the road'],
+    ['An excavator works next to you. Where do you not stand?', 'Within reach of its swing', 'Where the driver sees you', 'Behind the fence'],
+    ['The arm must pass below a power line.', 'Keep at least 10 feet away', 'Touch it quickly', 'Lower the cab window'],
+    ['You park a wheel loader. Where does the bucket go?', 'Flat on the ground', 'All the way up', 'Halfway'],
+  ],
 };
 export const ASK = 5, NEED = 4;
 /** The questions of one test, each with its answers shuffled: [{ q, a: [text], right }]. r: a random number source. */
@@ -40,8 +51,8 @@ export function paper(kind, r = Math.random) {
   const l = [...QUESTIONS[kind]], out = []; while (out.length < ASK) { const [q, ...a] = l.splice(Math.floor(r() * l.length), 1)[0], order = a.map((t, i) => [r(), t, i]).sort((x, y) => x[0] - y[0]); out.push({ q, a: order.map((o) => o[1]), right: order.findIndex((o) => o[2] === 0) }); } return out;
 }
 
-export const newLicence = () => ({ moto: 0, cdl: 0 });
-export const cleanLicence = (o) => ({ moto: o?.moto ? 1 : 0, cdl: o?.cdl ? 1 : 0 });
+export const newLicence = () => ({ moto: 0, cdl: 0, lift: 0 });
+export const cleanLicence = (o) => ({ moto: o?.moto ? 1 : 0, cdl: o?.cdl ? 1 : 0, lift: o?.lift ? 1 : 0 });
 /** What somebody would need for this vehicle and does not have, in words, or ''. A badge cannot be earned here. */
 export function lacks(licence, spec) { const n = spec?.badge ? 'badge' : spec?.lic; return !n || n !== 'badge' && licence?.[n] ? '' : LICENCES[n]; }
 
@@ -52,6 +63,8 @@ export const COURSES = {
     cones: row([[14, 33], [21, 33], [28, 33], [35, 33], [42, 33], [56, 22], [62, 22], [43, 8], [43, 13], [35, 8], [35, 13], [28, 7], [28, 14], [20, 7], [20, 14]]), gates: [[14, 33, 14, 24], [21, 33, 21, 40], [28, 33, 28, 24], [35, 33, 35, 40], [42, 33, 42, 24], [56, 22, 62, 22], [43, 8, 43, 13], [35, 8, 35, 13]], box: [20, 7, 8, 7] },
   cdl: { size: [96, 60], start: [10, 52, Math.PI / 2], L: 11, W: 2.5, wb: 6.4, back: 3, lock: 0.66, top: 6.5, pull: 1.6, brake: 4.5, time: 85, misses: 2, text: 'A truck cuts its corners. Swing wide at the turn, take the chicane, and stop with the whole truck in the dock.',
     cones: row([[30, 47], [30, 57], [48, 47], [48, 57], [66, 44], [58, 44], [82, 44], [66, 32], [82, 32], [62, 27], [62, 12], [50, 23], [50, 12], [36, 29], [36, 16], [18, 16.5], [18, 23.5], [10, 16.5], [10, 23.5]]), gates: [[30, 47, 30, 57], [48, 47, 48, 57], [66, 44, 82, 44], [66, 32, 82, 32], [62, 27, 62, 12], [36, 29, 36, 16]], box: [4, 16, 16, 8] },
+  lift: { size: [48, 32], start: [5, 27, Math.PI / 2], L: 3.6, W: 1.4, wb: 1.6, back: 1.1, lock: 0.95, top: 4, pull: 2.4, brake: 6, time: 60, misses: 1, text: 'Take the forklift down the aisle, around the end of the shelves, back up the next one, and stop in the box.',
+    cones: row([[12, 24.5], [12, 29.5], [20, 24.5], [20, 29.5], [28, 24.5], [28, 29.5], [36, 24.5], [38, 18], [44, 18], [36, 8.5], [36, 13.5], [28, 8.5], [28, 13.5], [20, 8.5], [20, 13.5]]), gates: [[12, 24.5, 12, 29.5], [28, 24.5, 28, 29.5], [38, 18, 44, 18], [36, 8.5, 36, 13.5], [20, 8.5, 20, 13.5]], box: [6, 8, 7, 6] },
 };
 /** The course while it is driven. x to the right, z down, heading 0 is down, as on the map. */
 export class Course {
@@ -77,7 +90,7 @@ export class Tests {
   /** At the desk. */
   ask(o) {
     const c = this.career.c, name = LICENCES[o.give], has = this.licence[o.give]; if (has) return this.sheet.open({ title: o.name, sub: name, text: 'You already have it.', close: 'Thanks' });
-    this.sheet.open({ title: o.name, sub: o.sub, text: `${ASK} questions, then a short course. ${o.give === 'moto' ? 'It lets you ride motorcycles on the road.' : 'It lets you drive heavy trucks and buses.'}`, rows: [{ text: 'Take the test', note: this.dollars(o.fee), off: c.cash < o.fee ? `${this.dollars(o.fee - c.cash)} short` : '', run: () => { if (this.career.bill(o.fee)) this.write(o, paper(o.give), 0, 0); } }], close: 'Not today' });
+    this.sheet.open({ title: o.name, sub: o.sub, text: `${ASK} questions, then a short course. ${{ moto: 'It lets you ride motorcycles on the road.', cdl: 'It lets you drive heavy trucks and buses.', lift: 'It lets you run forklifts, loaders, excavators and cranes.' }[o.give]}`, rows: [{ text: 'Take the test', note: this.dollars(o.fee), off: c.cash < o.fee ? `${this.dollars(o.fee - c.cash)} short` : '', run: () => { if (this.career.bill(o.fee)) this.write(o, paper(o.give), 0, 0); } }], close: 'Not today' });
   }
   write(o, l, i, right) {
     if (i === l.length) { if (right < NEED) return this.sheet.open({ title: 'Not this time', sub: `${right} of ${ASK} right`, text: `You need ${NEED}. Come back and try again.`, close: 'Leave' }); return this.ready(o, right); }
@@ -90,7 +103,7 @@ export class Tests {
     const frame = (t) => { if (!on) return; const dt = Math.min(0.05, last ? (t - last) / 1000 : 0); last = t; for (let i = 0; i < 4; i++) C.step(dt / 4, go, px, pz); draw(g, C, k * R); if (C.done) { on = false; setTimeout(() => this.result(o, C), 500); return; } requestAnimationFrame(frame); }; requestAnimationFrame(frame);
   }
   result(o, C) {
-    if (C.done !== 'passed') return this.sheet.open({ title: 'Not passed', sub: C.done, rows: [{ text: 'Try the course again', run: () => this.ready(o) }], close: 'Leave' }); this.licence[o.give] = 1; this.save.write(); this.career.chime(true); this.sheet.open({ title: 'You passed', sub: LICENCES[o.give], text: o.give === 'moto' ? 'You may ride any motorcycle now. Ride Motorsports sells them.' : 'You may drive any truck or bus now. Sunbelt Rentals sells work vehicles.', close: 'Thanks' });
+    if (C.done !== 'passed') return this.sheet.open({ title: 'Not passed', sub: C.done, rows: [{ text: 'Try the course again', run: () => this.ready(o) }], close: 'Leave' }); this.licence[o.give] = 1; this.save.write(); this.career.chime(true); this.sheet.open({ title: 'You passed', sub: LICENCES[o.give], text: { moto: 'You may ride any motorcycle now. Ride Motorsports sells them.', cdl: 'You may drive any truck or bus now. Matheus Lumber and Costco look for drivers with trailers.', lift: 'You may run any machine now. Sunbelt Rentals sells them.' }[o.give], close: 'Thanks' });
   }
 }
 function draw(g, C, k) {

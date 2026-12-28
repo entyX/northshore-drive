@@ -4,7 +4,7 @@
  * goes again when nobody touched it.
  */
 import { specOf } from './cars.js';
-import { TRUCKS, MOTOS } from './catalog.js';
+import { TRAILERS, TRUCKS, MOTOS } from './catalog.js';
 import { surface, terrain } from './data.js';
 const hyp = Math.hypot, IN = 230, OUT = 300;
 /** [name, x, z, types] */
@@ -12,10 +12,12 @@ export const DEPOTS = [
   ['Fire Station 42', -441, -214, ['firetruck', 'fireladder', 'ambulance', 'firechief']], ['Fire Station 51', -3952, 93, ['firetruck', 'ambulance', 'firebrush']], ['Fire Station 44', -3491, -3434, ['firetruck', 'ambulance']], ['Fire Station 45', -1501, -4447, ['firetruck', 'firerescue']], ['Fire Station 22', -3967, -5736, ['firetruck', 'firetanker', 'ambulanceb']],
   ['Bothell Police Department', -1033, -132, ['polsuv', 'polpickup', 'mpolice', 'polvan']], ['Northshore School District yard', -956, -4935, ['schoolbus', 'schoolbus', 'schoolbus', 'shortbus', 'schoolbus']], ['Waste Management', 2951, -603, ['garbageside', 'garbage', 'recycling', 'garbageside']],
   ['Bothell post office', -618, -107, ['mail', 'mail', 'mail']], ['Kenmore post office', -4503, 36, ['mail', 'mail']], ['Woodinville post office', 2353, 471, ['mail', 'mail']], ['U-Haul', -4450, 174, ['boxtruck', 'boxtruck', 'hivan']], ['Puget Sound Energy', 411, -1423, ['bucket', 'utility', 'utility']], ['Puget Sound Energy north', 765, -1512, ['bucket', 'utility']],
-  ['Northshore Utility District', -4276, -280, ['utility', 'sweeper', 'plow']], ['Northshore Medical Center', 806, -923, ['ambulance', 'ambulanceb']], ['FedEx', 2548, 629, ['stepvan', 'hivan']], ['The UPS Store', -4284, 186, ['stepvan']], ['Hungry Buzzard', -1148, -7032, ['rollback', 'flatbed']], ['Sunbelt Rentals', 2762, -914, ['flatbed', 'ladderpickup', 'utility']], ['Ride Motorsports', 2688, -679, ['msport', 'mcruiser', 'mnaked', 'madventure', 'mscooter']],
+  ['Northshore Utility District', -4276, -280, ['utility', 'sweeper', 'plow']], ['Northshore Medical Center', 806, -923, ['ambulance', 'ambulanceb']], ['FedEx', 2548, 629, ['stepvan', 'hivan']], ['The UPS Store', -4284, 186, ['stepvan']], ['Hungry Buzzard', -1148, -7032, ['rollback', 'flatbed']], ['Sunbelt Rentals', 2762, -914, ['flatbed', 'ladderpickup', 'utility', 'skid', 'miniex', 'forklift', 'boomlift', 'tcargo']], ['Ride Motorsports', 2688, -679, ['msport', 'mcruiser', 'mnaked', 'madventure', 'mscooter']],
+  ['calportland', -4635, 270, ['mixerb', 'dump', 'mixer', 'loader', 'haul']], ['Pacific Topsoils', -3690, 440, ['dump', 'loader', 'dump', 'skid']], ['Matheus Lumber', 2597, 2015, ['forklift', 'semi', 'tflat']], ['Costco', 3224, -2144, ['treefer', 'daycab', 'tbox', 'forklift']], ['Target', 2801, 134, ['tpup', 'tpup', 'daycab']], ['The Home Depot', 1006, 56, ['tflat', 'forklift', 'tutility']], ['Fred Meyer', -1102, -5233, ['treefer', 'esemi']], ['Safeway Fuel Station', -4164, 211, ['ttank', 'semi']],
+  ['21 Acres', 2573, 1130, ['tractor', 'combine']], ['SiteOne Landscape Supply', 2838, -633, ['backhoe', 'tutility']], ['Canyon Park building site', -84, -3406, ['crane', 'excavator', 'dozer', 'hauler', 'grader']], ['SR 522 road works', -4052, 332, ['roller', 'grader', 'paver', 'tlow', 'tlog']], ['Grand Event Rentals', -639, -4284, ['camper', 'tcargo']], ['Sports Cars International', -1564, 421, ['tcars', 'semi']],
 ];
 /** The same vehicle in the same place for everybody. */
-export function fleetOf([name, , , types]) { const n = {}; return types.map((t) => { const all = [...TRUCKS, ...MOTOS].filter((c) => c.type === t), plain = all.filter((c) => !/correction|hauler|sewer|news|signal|carrier|checkpoint/i.test(c.model)), l = plain.length ? plain : all, i = (n[t] = (n[t] ?? -1) + 1); let h = 7; for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h >>>= 0; return l[(h + i) % l.length]; }); }
+export function fleetOf([name, , , types]) { const n = {}; return types.map((t) => { const all = [...TRUCKS, ...MOTOS, ...TRAILERS].filter((c) => c.type === t), plain = all.filter((c) => !/correction|hauler|sewer|news|signal|carrier|checkpoint/i.test(c.model)), l = plain.length ? plain : all, i = (n[t] = (n[t] ?? -1) + 1); let h = 7; for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h >>>= 0; return l[(h + i) % l.length]; }); }
 
 /** Room for a vehicle near (x, z): level, dry, out of the lanes, clear of walls, trees, stalls and what is in `used`. */
 export function room(w, ground, roads, x, z, c, used, reach = 130) {

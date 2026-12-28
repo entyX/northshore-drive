@@ -71,6 +71,6 @@ export const rankOf = (shifts) => (shifts < 2 ? 0 : shifts < 6 ? 1 : shifts < 14
 /** The work for one shift, or for an interview when n and strict are given. */
 export function workFor(jobId, shifts = 0, o = {}) { const l = WORK[jobId], kit = KITS[l[shifts % l.length]], { station: S } = kit; return new S(kit, { rank: Math.max(kit.least || 0, rankOf(shifts)), ...o }); }
 /** What a delivery job has people do to show that they can work. */
-const RUNS = { subs: 'sandwiches', teriyaki: 'teriyaki', pizza: 'pizza', coffeebeans: 'coffee', post: 'mail', depot: 'hardware', medical: 'lab' };
+const RUNS = { subs: 'sandwiches', teriyaki: 'teriyaki', pizza: 'pizza', coffeebeans: 'coffee', post: 'mail', depot: 'hardware', medical: 'lab', lumber: 'hardware', grocer: 'groceries', heavyhaul: 'garage' };
 /** The work test in an interview: a few of the job's real tasks, with less room for error in better jobs. */
 export function tryout(j, { rnd, n = 0 } = {}) { const L = LEVELS[levelOf(j) || 1], l = RUNS[j.id] ? [RUNS[j.id]] : WORK[j.id], kit = KITS[l[n % l.length]], { station: S } = kit; return new S(kit, { rnd, rank: Math.max(0, levelOf(j) - 2), strict: L.strict, n: L.tasks }); }

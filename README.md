@@ -49,6 +49,7 @@ Move the mouse to look around. Standard gamepads work too: on-screen prompts sho
 
 - There are 27 vehicles, from a Honda Fit to a school bus, with real names and published weight, power and size. The body shapes are our own.
 - Motorcycles that lean and throw you off, and more than 100 work vehicles, from vans to fire engines, at real depots. In the campaign some need a licence.
+- Semis with 12 kinds of trailer that you hook up by backing under them (**O** drops one), and heavy machines whose arms move with **Q** and **E**.
 - More than 2,000 cars, ranked from F- to S+. Outside the campaign, cars up to B+ are free: pick one at a dealer, or find one waiting at a bay marked **G** on campus and at each high school.
 - In the campaign, boats, jet skis and helicopters are rented for a day or bought: walk up to one and press **E**. In the other modes they are free.
 - Andy, at Bicycle Centers of Bothell, pays for adventures in the campaign. Ask for work, then ride a trail, run the rapids or jump out of a helicopter.

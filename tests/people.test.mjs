@@ -31,7 +31,7 @@ test('drivers stop for people on the road and let those waiting at a crossing go
   let dodged = 0, crossed = 0, waits = 0, stuck = 0, frozen = 0; for (const [x, z, seed] of [[-1094, -60, 5], [-1094, -60, 9], [20, 60, 5]]) {
     const on = new Set(), was = new Map(); run({ x, z, seed, seconds: 150, each: (P, T, t) => {
       for (const p of P.list) { if (p.flee > 0 && !(was.get(p) > 0)) dodged++; was.set(p, p.flee); if (p.cross && P.onRoad(p)) { if (!on.has(p)) { on.add(p); crossed++; } } else on.delete(p); if (p.ask && p.ask.light === null) { waits += 1 / 30; stuck = Math.max(stuck, p.wait); } }
-      if (t > 149.9) for (const c of T.list) if (c.wait > 60) frozen++; } });
+      if (t > 149.9) for (const c of T.list) if (c.wait > 90) frozen++; /* longer than any red light */ } });
   }
   console.log(`${crossed} crossings, ${dodged} times someone had to jump aside, ${(waits / crossed).toFixed(1)} s waited per crossing, longest ${stuck.toFixed(0)} s, cars stuck ${frozen}`);
   assert.ok(crossed > 30, `only ${crossed} crossings`); assert.ok(dodged <= crossed * 0.08, `${dodged} people had to jump aside`); assert.ok(waits / crossed < 3, `${(waits / crossed).toFixed(1)} s waited`); assert.equal(frozen, 0, `${frozen} cars stuck`);

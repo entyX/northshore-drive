@@ -83,6 +83,8 @@ export class InputFilter {
 export class CarSim {
   constructor(ground) { this.g = ground; this.car = null; this.good = [0, 0, 0, 0]; this.opts = { help: 'light', abs: true, tc: true, esc: true, manual: false, smooth: true }; this.ctl = new InputFilter(); this.susp = [0, 0, 0, 0]; this.sus = { v: [0, 0, 0], g: null }; this.x = this.z = this.y = this.h = 0; this.ice = this.onIce = 0; this.reset(); }
   get spec() { return this.car; }
+  /** Fastest in reverse, m/s. */
+  get back() { return Math.min(REV_LIMIT, this.car.top); }
   /** Changing car keeps the position and speed, and picks a gear the new gearbox has. */
   set spec(c) { this.car = c; this.cut = this.hold = 0; let g = 1; while (g < c.ratios.length && (Math.abs(this.vf) / c.r) * c.ratios[g - 1] * c.final * 9.549 > c.redline * 0.55) g++; this.gear = g; }
   setOptions(o) { Object.assign(this.opts, o); return this; }
@@ -122,7 +124,7 @@ export class CarSim {
     this.onIce = this.ice && !air && !surf.soft && sp > 4 ? this.ice * icy(this.x, this.z) * Math.min(1, (sp - 4) / 6) : 0; // a hint of a skid in bends and under power, gone again in a car length
     // Direction: S brakes to a stop, waits, then selects reverse. W does the same the other way.
     let thr = ctl.throttle, brk = ctl.brake; const wantR = inp.brake > 0 && !inp.throttle, wantF = inp.throttle > 0;
-    if (this.dir > 0) { if (wantR && (sp < 0.4 || (this.vf < 0 && sp < REV_LIMIT * 0.5))) { this.pause += dt; if (this.pause > 0.25) { this.dir = -1; this.pause = 0; } } else this.pause = 0; }
+    if (this.dir > 0) { if (wantR && (sp < 0.4 || (this.vf < 0 && sp < this.back * 0.5))) { this.pause += dt; if (this.pause > 0.25) { this.dir = -1; this.pause = 0; } } else this.pause = 0; }
     else if (sp < 0.4 && !wantR) { this.pause += dt; if (this.pause > 0.2) { this.dir = 1; this.pause = 0; } } else this.pause = 0;
     this.hot = Math.max(0, (this.hot || 0) + (brk * sp * c.mass * 2.2e-5 - this.hot * (0.03 + sp * 0.0012)) * dt); if (this.hot > 1) brk *= 1 - Math.min(0.45, (this.hot - 1) * 0.6); // brakes that were used hard for long fade until they have cooled
     if (this.dir < 0) { const t = thr; thr = wantF ? 0 : brk; brk = t; } this.rev = this.dir < 0; this.braking = brk > 0.05; this.autoShift(dt, thr);
@@ -138,7 +140,7 @@ export class CarSim {
     const ratio = (this.dir < 0 ? c.rratio : c.ratios[this.gear - 1]) * c.final, wd = c.bias * this.wf + (1 - c.bias) * this.wr, wheelRpm = Math.max(0, (this.dir * wd) / c.r) * ratio * 9.549, stall = c.idling + (c.stall - c.idling) * thr;
     const er = Math.max(stall, wheelRpm), slipping = clamp(1 - wheelRpm / stall, 0, 1); this.engineRpm += ((this.cut ? er * 0.85 : er) - this.engineRpm) * Math.min(1, dt * 18); this.shifting = this.cut > 0;
     let Fd = 0, Fe = 0, me = 0; const taper = clamp((c.redline * 1.02 - er) / (c.redline * 0.03), 0, 1);
-    if (thr > 0.01 && !this.cut) { Fd = ((this.torque(er) * (1 + 0.7 * slipping) * ratio * (c.bias % 1 ? 0.86 : 0.92)) / c.r) * thr * taper * (this.ail ? this.ail.power : 1); Fd *= this.dir < 0 ? clamp((REV_LIMIT - 0.3 - Math.max(sp, -wd)) / 0.8, 0, 1) : clamp((c.top - this.vf) / 2, 0, 1); me = (c.ei * ratio * ratio) / (c.r * c.r); }
+    if (thr > 0.01 && !this.cut) { Fd = ((this.torque(er) * (1 + 0.7 * slipping) * ratio * (c.bias % 1 ? 0.86 : 0.92)) / c.r) * thr * taper * (this.ail ? this.ail.power : 1); Fd *= this.dir < 0 ? clamp((this.back - 0.3 - Math.max(sp, -wd)) / 0.8, 0, 1) : clamp((c.top - this.vf) / 2, 0, 1); me = (c.ei * ratio * ratio) / (c.r * c.r); }
     else if (thr <= 0.01) Fe = ((c.tq[1][1] * 0.16 * (0.3 + wheelRpm / c.redline) * ratio) / c.r) * Math.min(1, Math.abs(wd) / 2);
     this.load = this.cut ? 0 : thr;
     let Df = Fd * c.bias, Dr = Fd * (1 - c.bias);
@@ -151,7 +153,7 @@ export class CarSim {
     if (o.abs && sp > 1.5) { const cap = (N, fy, s) => Math.sqrt(Math.max(0.05, 1 - (fy / (mu * N + 1)) ** 2)) * mu * N * clamp(2.6 - 1.6 * s, 0.15, 0.97); Bf = Math.min(Bf, cap(Nf * 0.94, this.fyF, this.sF)); Br = Math.min(Br, cap(Nr * (c.rear || 1), this.fyR, this.sR)); }
     const rest = thr < 0.02 && sp < 0.4 ? mg : 0, rr = surf.roll * (surf.soft ? 1 - 0.55 * off : 1); Bf += Fe * c.bias + rr * Nf / G + rest; Br += Fe * (1 - c.bias) + rr * Nr / G + rest + ctl.hand * mg * 1.2;
 
-    if (this.dir < 0 && this.vf < 0 && sp > REV_LIMIT) { const hold = c.mass * Math.min(6, (sp - REV_LIMIT) * 6); Bf += hold * 0.5; Br += hold * 0.5; } // reverse gear also holds the car back downhill
+    if (this.dir < 0 && this.vf < 0 && sp > this.back) { const hold = c.mass * Math.min(6, (sp - this.back) * 6); Bf += hold * 0.5; Br += hold * 0.5; } // reverse gear also holds the car back downhill
     this.solve(dt, mu, surf.peak, Nf, Nr, arm, brm, Df, Dr, Bf, Br, me, esc, thr);
     if (rest && this.speed < 0.03 && Math.abs(this.r) < 0.03) this.vf = this.vl = this.r = this.wf = this.wr = 0;
     const max = c.top * 1.3; if (this.speed > max) { if (import.meta.env?.DEV && !this.warned) { this.warned = true; console.warn('CarSim speed limit hit', this.speed); } const k = max / this.speed; this.vf *= k; this.vl *= k; }
@@ -161,7 +163,7 @@ export class CarSim {
   /** One implicit step of body and wheel speeds. Wheel speeds are kept as rim speed in m/s. */
   solve(dt, mu, peak, Nf, Nr, a, b, Df, Dr, Bf, Br, me, esc, thr) {
     const c = this.spec, md = c.mass / dt, J = this.inertia, cs = Math.cos(this.steer), sn = Math.sin(this.steer), mw = c.mass * 0.012, mf = (mw + me * c.bias) / dt, mr = (mw + me * (1 - c.bias)) / dt, wf0 = this.wf + Df / mf, wr0 = this.wr + Dr / mr, v0 = this.vf, l0 = this.vl;
-    const drag = 0.42 * (c.rider ? 0.55 : c.bus ? 5 : c.roof > 1.7 ? 1.5 : 1) * this.speed; // air drag acts along the path
+    const drag = 0.42 * (c.haul ? c.haul : c.rider ? 0.55 : c.bus ? 5 : c.roof > 1.7 ? 1.5 : 1) * this.speed; // air drag acts along the path
     const gf = this.air ? 0 : -c.mass * G * Math.sin(this.pitch), gl = this.air ? 0 : c.mass * G * Math.sin(clamp(this.roll, -0.3, 0.3)); let vf = this.vf, vl = this.vl, r = this.r, wf = this.wf, wr = this.wr, gr = (1 + ((c.rear || 1) - 1) / (1 + this.sR * this.sR * 0.3)) * (1 - 0.12 * this.onIce), Kf = 0, Kr = 0, lockR = false;
     for (let pass = 0; pass < 2; pass++) {
       const fl = vl + a * r, fx = vf * cs + fl * sn, fy = fl * cs - vf * sn, rl = vl - b * r;

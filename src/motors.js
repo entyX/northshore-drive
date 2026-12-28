@@ -16,13 +16,13 @@ export const DEALERS = [
   { id: 'gallery', name: 'Best Gallery Auto', sub: 'Used cars for every budget', at: [-4363, 1059], range: [4000, 32000], cheap: 1 },
   { id: 'buttera', name: 'Buttera Motors', sub: 'Newer cars, trucks and performance', at: [-1246, 3516], range: [28000, 140000], cheap: 0 },
   { id: 'ride', name: 'Ride Motorsports', sub: 'Motorcycles and quads', at: [2688, -679], range: [300, 1e9], cheap: 3, sells: 'moto' },
-  { id: 'sunbelt', name: 'Sunbelt Rentals', sub: 'Vans, trucks and buses, sold after their rental years', at: [2762, -914], range: [9000, 1e9], cheap: 0, sells: 'work' },
+  { id: 'sunbelt', name: 'Sunbelt Rentals', sub: 'Vans, trucks, semis and machines, sold after their rental years', at: [2762, -914], range: [9000, 1e9], cheap: 0, sells: 'work' },
   { id: 'exotic', name: 'Sports Cars International', sub: 'Exotics and collector cars', at: [-1564, 421], range: [90000, 1e9], cheap: 0 },
 ];
 export const MECHANICS = [
   ['Midas', -1532, 643], ['Carstar', -3828, 391], ['Gerber Collision & Glass', 3120, -507], ['R&G Auto Body', 2852, -906], ['K&M Automotive', 2846, -1003], ['F&F Auto Clinic', -1221, -6696], ['Northwest Automotive', -1111, -7015], ['Bothell Toyota Specialists', -1096, -5744], ['Best Auto Repair', -1148, -6732], ['Kenmore Automotive', -5193, 185], ['Automotive Inc', -3583, 463], ['Sunset Transmission', -4343, 1054], ['Woodinville Sports Car Service', 1445, 342], ['Jiffy Lube', 2446, 607],
 ].map(([name, x, z], i) => ({ id: `fix${i}`, name, at: [x, z] }));
-const EACH = 26, POOLS = { cars: ALL_CARS.filter((c) => !c.bus && !c.police && !c.only), moto: [...MOTOS, ...TRUCKS.filter((c) => c.type === 'quad' || c.type === 'utv')].filter((c) => !c.badge), work: TRUCKS.filter((c) => !c.badge && !/^(quad|utv)$/.test(c.type)) };
+const EACH = 26, POOLS = { cars: ALL_CARS.filter((c) => !c.bus && !c.police && !c.only), moto: [...MOTOS, ...TRUCKS.filter((c) => c.type === 'quad' || c.type === 'utv')].filter((c) => !c.badge), work: TRUCKS.filter((c) => !c.badge && !/^(quad|utv|rig.*)$/.test(c.type)) };
 /** What a dealer has in a given week, cheapest first. The same for everybody in that week. */
 export function stockOf(d, week) {
   const SELLABLE = POOLS[d.sells || 'cars'];
