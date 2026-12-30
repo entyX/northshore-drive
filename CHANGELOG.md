@@ -2,6 +2,10 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.6 – Faster Scooters (30 December 2026)
+
+- **Scooters:** electric scooters now pull away hard and reach 50 mph.
+
 ## 2.5 – Adventure and More (27 December 2026)
 
 - **On the water:** three yachts at the new Kenmore Shores dock, and over 1,100 kayaks, canoes, paddleboards, rowing boats, pedal boats, jet skis, motor boats and sail boats on shores all over the map. Each handles in its own way: paddling turns the boat, canoes tip over, and a jet ski only steers under power.

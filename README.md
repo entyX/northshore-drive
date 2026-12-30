@@ -58,7 +58,7 @@ Press **M** and choose **Go** beside a key place, or click its badge on the map,
 
 ## Bikes and scooters
 
-Bikes, e-bikes and electric scooters stand in racks, docks and rows all over town, most of all round Beardslee Boulevard and downtown. Press **E** beside one to ride and **F** to get off. Pedal bikes slow down on hills; e-bikes and scooters help you up. Other people ride too, and stop at red lights. Walk into **Bicycle Centers of Bothell** to look round the shop and take a test ride.
+Bikes, e-bikes and electric scooters stand in racks, docks and rows all over town, most of all round Beardslee Boulevard and downtown. Press **E** beside one to ride and **F** to get off. Pedal bikes slow down on hills; e-bikes and scooters help you up. Electric scooters reach 50 mph, far more than real ones. Other people ride too, and stop at red lights. Walk into **Bicycle Centers of Bothell** to look round the shop and take a test ride.
 
 ## Boats, helicopters and trails
 
