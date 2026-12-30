@@ -2,6 +2,10 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.26 – Faster Scooters (30 December 2026)
+
+- **Scooters:** electric scooters now pull away hard and reach 50 mph.
+
 ## 2.25 – JSN update v2.1 (28 December 2026)
 
 - **Join Bothell Police (campaign):** talk to Sgt. Okafor outside the police department and pass the academy exam (5 of 6, with a clean record). Each patrol shift gives you a car and a uniform and three calls from dispatch: emergency calls against the clock, suspects on foot to chase and arrest, and traffic stops. Calls and shifts pay by rank, and points take you from Officer to Corporal, Sergeant, Lieutenant, Captain and Chief of Police. Nobody chases you while you are on duty.

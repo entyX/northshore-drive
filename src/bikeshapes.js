@@ -9,7 +9,7 @@ import { U } from './materials.js';
 const PAINT = 2, K = '#17191b', STEEL = '#a7acaf', ALU = '#c6c9ca', RUBBER = '#1d1e1f', V = (a) => new THREE.Vector3(...a);
 /**
  * What can be ridden. r: wheel radius; wb: distance between axles; seat: top of the saddle; grip: where the left hand goes; crank: its middle and length.
- * power: what the motor adds, W; fast: where it stops helping, m/s; legs: what the rider gives at an easy pace and flat out.
+ * power: what the motor adds, W; fast: where it stops helping, m/s; push: its strongest pull, N; max: where the governor holds it, m/s; legs: what the rider gives at an easy pace and flat out.
  */
 export const BIKES = {
   city: { id: 'city', name: 'city bike', net: 0, r: 0.345, wb: 1.09, seat: [0.93, -0.26], grip: [0.28, 1.06, 0.27], lean: 0.22, crank: [0.285, -0.05, 0.17], mass: 16, power: 0, fast: 0, legs: [235, 560], cda: 0.36, roll: 0.0065 },
@@ -17,7 +17,7 @@ export const BIKES = {
   road: { id: 'road', name: 'road bike', net: 0, r: 0.34, wb: 0.99, seat: [0.965, -0.25], grip: [0.215, 0.985, 0.47], lean: 0.66, crank: [0.275, -0.05, 0.172], mass: 8.5, power: 0, fast: 0, legs: [255, 720], cda: 0.25, roll: 0.0042 },
   trail: { id: 'trail', name: 'mountain bike', net: 0, r: 0.365, wb: 1.17, seat: [0.93, -0.24], grip: [0.35, 1.03, 0.33], lean: 0.4, crank: [0.33, -0.05, 0.17], mass: 14, power: 0, fast: 0, legs: [240, 640], cda: 0.35, roll: 0.009, rough: true },
   ebike: { id: 'ebike', name: 'e-bike', net: 1, r: 0.35, wb: 1.14, seat: [0.93, -0.27], grip: [0.31, 1.07, 0.29], lean: 0.24, crank: [0.29, -0.05, 0.165], mass: 25, power: 560, fast: 12.5, legs: [190, 420], cda: 0.38, roll: 0.0075 },
-  scooter: { id: 'scooter', name: 'e-scooter', net: 2, r: 0.125, wb: 0.98, deck: 0.15, grip: [0.215, 1.1, 0.34], lean: 0.05, mass: 21, power: 520, fast: 8.1, legs: [0, 0], cda: 0.4, roll: 0.012, small: true },
+  scooter: { id: 'scooter', name: 'e-scooter', net: 2, r: 0.125, wb: 0.98, deck: 0.15, grip: [0.215, 1.1, 0.34], lean: 0.05, mass: 21, power: 6200, fast: 24, push: 300, max: 22.35, legs: [0, 0], cda: 0.4, roll: 0.012, small: true },
 };
 export const KINDS = Object.keys(BIKES), PAINTS = { city: ['#7fa9a3', '#c9b48a', '#8c2f39', '#33526b', '#e4ddcf', '#4d6b4a'], hybrid: ['#23272b', '#8a9299', '#1f4e79', '#a62b22', '#3f5a43', '#d8d8d2'], road: ['#c3161c', '#111417', '#e9e9e6', '#1c4fa0', '#ef7d1a', '#5a6a72'], trail: ['#2e3b34', '#d9611e', '#15171a', '#2b6cb0', '#a7b52a', '#7a1f2b'], ebike: ['#1b1e21', '#e6e6e2', '#2f6f6a', '#5b6770', '#23395b'], scooter: ['#30c25b', '#f2f2ef', '#ff7a1a', '#22d0c4'] };
 /** What most people buy: the mix in a rack and on the road. */
