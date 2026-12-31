@@ -17,15 +17,20 @@ export const within = (X, Z, m = 0) => { const [x, z] = into(X, Z); return Math.
 const TERRACE = 2, STEP0 = DOOR - 1.7, STEP1 = DOOR + 1.7, FOOT = 4, RAMP = [-SIDE - 0.3, -SIDE - 4.4];
 /** Shelves, counters and stands that can be bumped into: [x, z, half width, half depth, height]. */
 const FIXED = [[4.1, -8.1, 1.5, 0.4, 1.1], [2.35, -8.9, 0.35, 0.6, 1.1], [-3.4, -9.25, 2.6, 0.35, 1], [-6.2, -5, 0.3, 2.6, 2], [0.4, -5.2, 0.5, 1.3, 1.5], [-3.6, -3.6, 0.55, 0.55, 1.4], [-3.1, -7.4, 0.3, 0.3, 1.2], [-5.0, -7.4, 0.3, 0.3, 1.2]];
-/** Bikes on show: [kind, colour, x, z, turn, height, takeable, roll]. Those on the floor can be taken for a ride. */
+/** The two-tier rack along the right-hand wall: a bike over a bike in every bay, front wheels to the aisle. x of the bikes, first bay, bay width, height of the upper trays. */
+export const RACK = { x: 5.5, z: -1.45, gap: 0.7, n: 8, up: 1.42 };
+/** Where a bike from the rack is rolled out to: clear floor, pointing at the door. */
+const READY = [2, -4.2, -0.75];
+const bay = (i) => RACK.z - i * RACK.gap, POSTS = [0, 2, 4, 6, 8].map((i) => RACK.z + RACK.gap / 2 - i * RACK.gap);
+for (const z of POSTS) FIXED.push([4.55, z, 0.05, 0.05, 2.6]);
+/** Bikes on show: [kind, colour, x, z, turn, height, takeable]. Those in the rack can be taken for a ride: the lower one first, then the one above it. */
 export const STOCK = [
-  ...[-1.5, -3.35, -5.2, -7.05].map((z, i) => [['road', 'trail', 'road', 'hybrid'][i], ['#c3161c', '#1f4e79', '#e8e6df', '#2f6f6a'][i], 6.18, z, i % 2 ? Math.PI : 0, 1.75, false]),
-  ...[-1.5, -3.35, -5.2].map((z, i) => [['hybrid', 'ebike', 'city'][i], ['#23272b', '#7a8a94', '#7fa9a3'][i], 5.9, z, i % 2 ? 0 : Math.PI, 0, true]),
-  ...[-1.9, -3.0, -4.1, -5.2, -6.3].map((z, i) => [['ebike', 'ebike', 'hybrid', 'trail', 'road'][i], ['#2f6f6a', '#b9bdc0', '#1f4e79', '#d9611e', '#20242a'][i], 3.0, z, Math.PI / 2 + 0.25, 0, true]),
+  ...[['ebike', '#2f6f6a'], ['ebike', '#b9bdc0'], ['ebike', '#7a8a94'], ['hybrid', '#1f4e79'], ['city', '#7fa9a3'], ['hybrid', '#23272b'], ['trail', '#d9611e'], ['road', '#20242a']].map(([k, c], i) => [k, c, RACK.x, bay(i), -Math.PI / 2, 0, true]),
+  ...[['road', '#c3161c'], ['trail', '#1f4e79'], ['road', '#e8e6df'], ['hybrid', '#2f6f6a'], ['trail', '#30a45b'], ['city', '#8c2f39'], ['road', '#d9a21e'], ['hybrid', '#d8d8d2']].map(([k, c], i) => [k, c, RACK.x, bay(i), -Math.PI / 2, RACK.up, true]),
   ...[-7.1, -7.75].map((z, i) => ['scooter', ['#23272b', '#c3161c'][i], 1.9 - i * 0.05, z, Math.PI / 2 + 0.2, 0, true]),
   ['trail', '#30a45b', -5.1, -1.25, Math.PI / 2, 0.3, false], ['ebike', '#c3161c', 2.6, -0.95, Math.PI / 2, 0.3, false], ['road', '#1f4e79', -3.1, -7.15, Math.PI / 2, 0.62, false], ['hybrid', '#d9a21e', -5.0, -7.55, -1.35, 0.62, false],
 ];
-export const stock = () => STOCK.map(([kind, paint, x, z, turn, up, free]) => { const [X, Z] = out(x, z); return { kind, paint, x: X, y: O[1] + 0.07 + up, z: Z, h: H + turn, tilt: free ? 0.03 : 0, wall: !free, shop: true }; });
+export const stock = () => STOCK.map(([kind, paint, x, z, turn, up, free]) => { const [X, Z] = out(x, z), [rx, rz] = out(READY[0], READY[1]); return { ready: free && x === RACK.x ? { x: rx, z: rz, h: H + READY[2] } : null, kind, paint, x: X, y: O[1] + 0.07 + up, z: Z, h: H + turn, tilt: free ? 0.03 : 0, wall: !free, shop: true, lift: free ? up : 0 }; });
 
 /** Who works here, and a customer: [x, z, turn]. */
 export const crew = () => [[4.5, -8.95, 0.1], [-3.9, -8.35, 0.5], [-2.2, -5.6, 2.6]].map(([x, z, a]) => { const [X, Z] = out(x, z); return { x: X, y: O[1] + 0.07, z: Z, h: H + a }; });
@@ -56,9 +61,9 @@ function inside() {
   k.box(SIDE * 2, 0.1, -B, 0, TALL + 0.05, B / 2, '#3b3f42'); k.box(0.1, TALL, -B, SIDE + 0.02, TALL / 2, B / 2, WHITE).box(0.1, TALL, -B, -SIDE - 0.02, TALL / 2, B / 2, WHITE).box(SIDE * 2, TALL, 0.1, 0, TALL / 2, B - 0.02, WHITE); for (const s of [1, -1]) k.box(0.03, 0.12, -B, s * (SIDE - 0.045), 0.08, B / 2, DARK); k.box(SIDE * 2, 0.12, 0.03, 0, 0.08, B + 0.045, DARK);
   for (let y = 0.4; y < 2.9; y += 0.16) { k.box(0.02, 0.012, 5.4, -SIDE + 0.04, y, -5, '#a9a89f'); k.box(0.02, 0.012, 8.8, SIDE - 0.04, y, -4.8, '#a9a89f'); } for (let i = 0; i < 26; i++) k.box(0.18, 2.95, 0.035, 1.55 + i * 0.19, 1.55, B + 0.06, PINE, { tone: 0.82 + 0.28 * Math.abs(Math.sin(i * 12.7)) });
   for (const x of [-3.9, 0, 3.9]) { k.box(0.16, 0.05, 7.6, x, TALL - 0.32, -4.9, '#fffdf4', { tone: 2.6 }).box(0.24, 0.07, 7.7, x, TALL - 0.26, -4.9, DARK); for (const z of [-1.6, -4.9, -8.2]) k.bar(x, TALL - 0.24, z, x, TALL, z, 0.008, BLACK, 4); } k.bar(-1.95, TALL - 0.28, -0.6, -1.95, TALL - 0.28, B + 0.1, 0.17, '#a9adae', 12); for (let z = -1.4; z > B; z -= 1.5) k.bar(-1.95, TALL - 0.28, z, -1.95, TALL - 0.28, z - 0.05, 0.185, '#7f8486', 12); k.bar(-SIDE, TALL - 0.12, -2.4, SIDE, TALL - 0.12, -2.4, 0.03, '#7e2020', 6);
-  // bikes on the right-hand wall: hooks above, a rail with wheel trays below
-  for (const z of [-1.5, -3.35, -5.2, -7.05]) for (const e of [0.52, -0.52]) k.bar(SIDE - 0.05, 2.12, z + e, SIDE - 0.42, 2.12, z + e, 0.014, BLACK, 5).bar(SIDE - 0.42, 2.12, z + e, SIDE - 0.44, 2.2, z + e, 0.014, RED, 5); for (const z of [-1.5, -3.35, -5.2]) k.box(0.13, 0.05, 1.7, 5.9, 0.05, z, DARK);
-  for (const z of [-1.9, -3, -4.1, -5.2, -6.3]) { k.box(0.5, 0.03, 0.12, 2.55, 0.045, z - 0.1, DARK); for (const e of [0.05, -0.05]) k.bar(2.35, 0.05, z - 0.1 + e, 2.45, 0.5, z - 0.1 + e, 0.009, STEEL, 5).bar(2.45, 0.5, z - 0.1 + e, 2.7, 0.05, z - 0.1 + e, 0.009, STEEL, 5); k.box(0.11, 0.16, 0.006, 3.9, 0.76, z + 0.33, '#ffffff').box(0.09, 0.03, 0.008, 3.9, 0.81, z + 0.33, RED); }
+  // the two-tier rack: steel uprights and beams, a tray for each bike, and a red handle to pull the upper ones down
+  { const f = 4.55, e = SIDE - 0.1, m = (f + e) / 2, z0 = POSTS[0], z1 = POSTS.at(-1), top = RACK.up + 0.03; for (const z of POSTS) { for (const x of [f, e]) k.box(0.07, x === f ? top : 2.3, 0.07, x, (x === f ? top : 2.3) / 2 + 0.02, z, DARK); k.box(e - f, 0.06, 0.05, m, top - 0.05, z, DARK).box(e - f + 0.2, 0.04, 0.09, m, 0.045, z, DARK).bar(f + 0.03, top - 0.5, z, f + 0.5, top - 0.06, z, 0.014, STEEL, 5); } for (const x of [f, e]) k.box(0.06, 0.08, z0 - z1 + 0.07, x, top - 0.05, (z0 + z1) / 2, RED); k.box(0.04, 0.06, z0 - z1, e, 2.28, (z0 + z1) / 2, DARK);
+    for (let i = 0; i < RACK.n; i++) { const z = bay(i); for (const y of [0.05, top + 0.01]) { k.box(e - f, 0.018, 0.12, m, y, z, STEEL); for (const s of [1, -1]) k.box(e - f, 0.05, 0.012, m, y + 0.02, z + s * 0.06, STEEL).bar(f + 0.12, y, z + s * 0.05, f + 0.3, y + 0.42, z + s * 0.05, 0.009, DARK, 5).bar(f + 0.3, y + 0.42, z + s * 0.05, f + 0.48, y, z + s * 0.05, 0.009, DARK, 5); k.bar(f + 0.3, y + 0.42, z - 0.05, f + 0.3, y + 0.42, z + 0.05, 0.009, DARK, 5); } k.bar(f - 0.02, top + 0.01, z, f - 0.2, top - 0.05, z, 0.013, STEEL, 5).bar(f - 0.2, top - 0.05, z - 0.09, f - 0.2, top - 0.05, z + 0.09, 0.019, RED, 6).box(0.006, 0.11, 0.15, f - 0.036, top - 0.06, z + 0.2, '#ffffff').box(0.008, 0.03, 0.12, f - 0.037, top - 0.025, z + 0.2, RED); } }
   // window displays on low plinths with turf and a few leaves
   for (const [x, a] of [[-5.05, 1.25], [2.6, 1.7]]) { k.box(a * 2, 0.24, 1.15, x, 0.14, -0.95, OAK).box(a * 2 - 0.08, 0.04, 1.07, x, 0.275, -0.95, '#4e6b35'); for (let i = 0; i < 9; i++) k.ball(0.12, 0.05, 0.1, x + (i / 8 - 0.5) * a * 1.8, 0.3, -0.95 + 0.42 * Math.sin(i * 5), i % 2 ? '#a8622b' : '#c18a35', 0); } for (const [x, r] of [[5.4, 0.2], [0.55, 0.17]]) { k.post(x, 0.03, -0.75, 0.42, r, '#d8d3c6', 12, r * 1.15); for (let i = 0; i < 11; i++) { const a = i * 2.4; k.bar(x, 0.45, -0.75, x + Math.cos(a) * 0.32, 0.8 + (i % 4) * 0.12, -0.75 + Math.sin(a) * 0.32, 0.018, '#3f6b38', 4, 0.05); } }
   // helmets and shoes on the left wall

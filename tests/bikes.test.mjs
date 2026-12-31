@@ -8,7 +8,7 @@ import { Ground } from '../src/physics.js';
 import { Walker } from '../src/walker.js';
 import { Traffic } from '../src/traffic.js';
 import { People } from '../src/people.js';
-import { addShop, stock, out, into, within, H, DOOR, SIDE, BACK } from '../src/bikeshop.js';
+import { addShop, stock, out, into, within, H, DOOR, SIDE, BACK, RACK } from '../src/bikeshop.js';
 import { CarSim } from '../src/physics.js';
 import { CARS, buildCar } from '../src/vehicles.js';
 import { loadJolt } from '../src/rigid.js';
@@ -53,6 +53,9 @@ test('the bike shop: in through the door on foot and by bike, walls and glass ho
   let p = go(DOOR, 6, 0, -1, 5); assert.ok(p[1] < -2.5 && Math.abs(p[0] - DOOR) < 0.5, `stopped at ${p}`); assert.ok(Math.abs(W.y - 13.93) < 0.06, `floor at ${W.y}`); p = go(4, 1.2, 0, -1, 3); assert.ok(p[1] > 0.1, `through the window: ${p}`); p = go(0, -3, 1, 0, 6); assert.ok(p[0] < SIDE - 0.1, `through the wall: ${p}`); p = go(-0.8, -6.5, 0, -1, 6); assert.ok(p[1] > BACK, `through the back: ${p}`); p = go(-11.5, 1.1, 1, 0, 6); assert.ok(p[0] > -6 && Math.abs(W.y - 13.93) < 0.06, `up the ramp: ${p} ${W.y}`);
   const s = new BikeSim(ground, BIKES.hybrid), [X, Z] = at(DOOR, 8); s.place(X, Z, H + Math.PI); for (let t = 0; t < 7 && into(s.x, s.z)[1] > -3; t += dt) s.step(dt, { throttle: s.vf > 3 ? 0 : 1, brake: 0, steer: 0 }); assert.ok(!s.crash, 'fell off on the way in'); assert.ok(within(s.x, s.z), `rode to ${into(s.x, s.z)}`);
   const list = stock(); assert.ok(list.length > 14); assert.ok(list.filter((q) => !q.wall).length > 6); for (const q of list) assert.ok(within(q.x, q.z, 0.05), 'a bike outside the shop'); const C = new Cycles({ w, ground, life: { racks: [], stands: [] }, extra: list }), one = list.find((q) => !q.wall), t = C.closest(one.x, one.z, 13.93, 0); assert.ok(t?.slot && !t.slot.wall); C.take(t); C.reset();
+  // the two-tier rack: a bike straight above a bike in every bay, and both can be had from the floor
+  const low = list.filter((q) => !q.wall && !q.lift && q.kind !== 'scooter'), high = list.filter((q) => q.lift); assert.equal(high.length, RACK.n); assert.equal(low.length, RACK.n); for (const q of high) assert.ok(low.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.01 && q.y - o.y > 1.2 && q.y - o.y < 1.6), 'nothing under an upper bike');
+  const D = new Cycles({ w, ground, life: { racks: [], stands: [] }, extra: stock() }), [ax, az] = at(4.5, RACK.z - 2 * RACK.gap), a = D.closest(ax, az, 13.93, H + Math.PI / 2); assert.equal(a.slot.lift, 0); D.take(a); const c = D.closest(low[2].x, low[2].z, 13.93, H + Math.PI / 2, 0.3); assert.equal(c.slot?.lift, RACK.up); const q = D.take(c); assert.ok(Math.abs(q.sim.y - 13.93) < 0.06, `the upper bike comes down to ${q.sim.y}`); let out_ = false; for (let t = 0; t < 6 && !out_; t += dt) { const [x, z] = into(q.sim.x, q.sim.z), to = Math.atan2(DOOR - x, 1.5 - z) + H, e = Math.atan2(Math.sin(to - q.sim.h), Math.cos(to - q.sim.h)); q.sim.step(dt, { throttle: q.sim.vf < 2.2 ? 1 : 0, brake: 0, steer: Math.max(-1, Math.min(1, e * 3)) }); out_ = z > 0.8; } assert.ok(out_ && !q.sim.crash, `could not ride out: ${into(q.sim.x, q.sim.z)}`);
 });
 test('riders in the street keep to the right-hand edge, move along, stop at red lights and do not hold up traffic', () => {
   const save = Math.random, R = random(5); Math.random = R; try {

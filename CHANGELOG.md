@@ -2,6 +2,10 @@
 
 The big updates to Northshore Drive, newest first. Small updates go up by 0.1; very large ones get a whole number.
 
+## 2.27 – Stacked Bike Racks (31 December 2026)
+
+- **Bicycle Centers of Bothell:** the bikes for sale now stand in a two-tier rack along one wall, eight above eight, and the middle of the shop is clear. Bikes on both levels can be taken for a ride.
+
 ## 2.26 – Faster Scooters (30 December 2026)
 
 - **Scooters:** electric scooters now pull away hard and reach 50 mph.

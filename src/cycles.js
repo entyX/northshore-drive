@@ -30,7 +30,7 @@ export class Cycles {
   /** extra: more slots with a height of their own, such as the bikes in the shop. */
   constructor({ w, ground, scene, life, extra = [] }) {
     Object.assign(this, { w, ground, scene }); const { slots, hoops, docks } = slotsOf(life), F = furnitureOf(w); this.F = F; this.slots = [...slots, ...extra]; this.grid = new Map(); this.rides = []; this.impact = null; this.stock = []; this.clock = 0;
-    this.slots.forEach((s, i) => { s.i = i; s.y ??= terrain(w, s.x, s.z) + 0.05; s.item = { kind: 'cycle', own: true, id: i, x: s.x, z: s.z, y: s.y, r: 0.24, h: 0.95, mass: BIKES[s.kind].mass, breakAt: 1.2, broken: false, slot: s, loose: (hit) => this.scatter(s, hit) }; if (!s.wall) F.put(s.item); const k = this.key(s.x, s.z); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(s); s.m = this.matrix(s, new THREE.Matrix4()); s.c = new THREE.Color(s.paint); });
+    this.slots.forEach((s, i) => { s.i = i; s.y ??= terrain(w, s.x, s.z) + 0.05; s.item = { kind: 'cycle', own: true, id: i, x: s.x, z: s.z, y: s.y, r: 0.24, h: 0.95, mass: BIKES[s.kind].mass, breakAt: 1.2, broken: false, slot: s, loose: (hit) => this.scatter(s, hit) }; if (!s.wall && !s.lift) F.put(s.item); const k = this.key(s.x, s.z); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(s); s.m = this.matrix(s, new THREE.Matrix4()); s.c = new THREE.Color(s.paint); });
     this.hoops = hoops.map(([x, z, h], id) => { const o = { kind: 'hoop', own: true, id, x, z, r: 0.05, h: 0.85, mass: 22, breakAt: 4.5, broken: false, turn: h }; o.loose = (hit) => this.uproot(o, hit); F.put(o); return o; }); docks.forEach(([x, z, h], id) => { const o = { kind: 'dock', own: true, id, x: x - Math.sin(h) * 0.75, z: z - Math.cos(h) * 0.75, r: 0.12, h: 0.9, mass: 60, breakAt: 6, broken: false, turn: h }; o.loose = (hit) => this.uproot(o, hit); F.put(o); this.hoops.push(o); });
     if (!scene) return; const many = (g, m, n, shade = true) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = shade; q.receiveShadow = true; q.count = 0; scene.add(q); return q; };
     this.sets = {}; for (const k of KINDS) { this.sets[k] = [[true, NEAR], [false, MANY]].map(([fine, n]) => { const g = bikeShape(k, fine).clone(), m = many(g, bikeMaterial(k, fine), n); m.turns = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iW', m.turns); m.setColorAt(0, col.set('#fff')); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); return m; }); }
@@ -44,7 +44,7 @@ export class Cycles {
   // ---------------------------------------------------------- taking, riding, dropping
   /** The bike someone on foot could take: { slot } or { ride }. The one they face wins. */
   closest(x, z, y, h, r = 1.35) {
-    let best = null, bd = 1e9; const see = (o, k) => { const d = hyp(o.x - x, o.z - z); if (d > r || Math.abs(o.y - y) > 1.4) return; const f = d + 0.6 * (1 - Math.cos(Math.atan2(o.x - x, o.z - z) - h)); if (f < bd) { bd = f; best = { [k]: o, kind: o.kind, d }; } }; for (const s of this.near(x, z, r)) if (!s.item.broken && !s.wall) see(s, 'slot'); for (const q of this.rides) if (!q.rider && !q.carried) see(q, 'ride'); return best;
+    let best = null, bd = 1e9; const see = (o, k) => { const d = hyp(o.x - x, o.z - z); if (d > r || Math.abs(o.y - (o.lift || 0) - y) > 1.4) return; const f = d + 0.6 * (1 - Math.cos(Math.atan2(o.x - x, o.z - z) - h)); if (f < bd) { bd = f; best = { [k]: o, kind: o.kind, d }; } }; for (const s of this.near(x, z, r)) if (!s.item.broken && !s.wall) see(s, 'slot'); for (const q of this.rides) if (!q.rider && !q.carried) see(q, 'ride'); return best;
   }
   title(t) { return BIKES[t.kind].name; }
   /** A bike of its own from now on: { kind, paint, sim, model }. */
@@ -56,7 +56,7 @@ export class Cycles {
   /** The physics keeps a post for it; that has to go too. */
   unpost(o) { const R = this.impact?.R; if (!R) return; const k = `${Math.floor(o.x / 20)},${Math.floor(o.z / 20)}`, c = R.cells.get(k); if (c) for (let i = c.out.length - 1; i >= 0; i--) if (c.out[i].item === o) { R.remove(c.out[i]); c.out.splice(i, 1); } }
   /** Out of the rack, or up off the ground. Returns the ride. */
-  take(t) { const q = t.ride || this.make(t.slot.kind, t.slot.paint, t.slot, t.slot); if (t.slot) this.gone(t.slot); this.still(q); for (const r of this.rides) r.kept = r === q; return q; }
+  take(t) { const q = t.ride || this.make(t.slot.kind, t.slot.paint, t.slot, t.slot); if (t.slot) { this.gone(t.slot); if (t.slot.ready) { Object.assign(q, t.slot.ready); q.sim.place(q.x, q.z, q.h, q.y); } } this.still(q); for (const r of this.rides) r.kept = r === q; return q; }
   still(q) { if (q.t) { this.impact?.R.remove(q.t); q.t = null; } q.q = null; }
   /** Left standing. */
   park(q) { const s = q.sim; q.rider = null; Object.assign(q, { x: s.x, y: s.y, z: s.z, h: s.h, tilt: q.kind === 'scooter' ? 0.12 : 0.1, roll: undefined, pitch: s.pitch }); s.stop(); q.age = 0; q.kept = true; this.pose(q); }
