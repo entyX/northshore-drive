@@ -25,7 +25,7 @@ import { flyPose, overlay, LEN } from './moves.js';
 import { turns } from '../rig.js';
 import { Careers } from './careers.js';
 
-const STORE = 'northshore-drive.legends', ease = (t) => t * t * (3 - 2 * t), hyp = Math.hypot, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const SEE_R = 5, SEE_A = 0.62, STORE = 'northshore-drive.legends', ease = (t) => t * t * (3 - 2 * t), hyp = Math.hypot, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), DIR = new THREE.Vector3();
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const AGENCY = { ...HEAVY[0], id: 'agency-suv', name: 'Agency Suburban', maker: 'Chevrolet', model: 'Suburban, armoured', corps: undefined, seats: undefined, coat: '#0b0c0e', police: false, siren: 'police', top: 74, tq: HEAVY[0].tq.map(([r, t]) => [r, Math.round(t * 1.35)]), gadgets: true, source: 'An armoured agency SUV for the game. Every figure is made up.' };
@@ -411,6 +411,7 @@ export class Legends {
     else if (P.on && this.planting !== null) { text = 'Planting the bomb'; sub = 'Stay at the foot of the tower'; at = P.plantAt; tag = 'PLANT'; }
     else if (P.on) { text = 'Plant the bomb at the foot of their tower'; sub = this.nearCore() ? 'Press E now' : 'Follow the gold marker, then press E'; at = P.plantAt; tag = 'PLANT THE BOMB'; }
     else if (this.rift && !this.rift.closing && this.dropped && !this.mighty && !this.ascend) { text = 'Lift Mjolnir'; sub = 'Walk to it and press E'; at = [this.dropped.x, this.dropped.y + 1, this.dropped.z]; tag = 'MJOLNIR'; }
+    else if (!this.rift && !P.on && this.mission && !this.mission.failed) { const left = this.mission.bugs.filter((q) => !q.done), W = this.C.player.walker, n = left.sort((a, b) => hyp(a.x - W.x, a.z - W.z) - hyp(b.x - W.x, b.z - W.z))[0]; text = `Plant the bugs: ${left.length} left`; sub = inShop(W.x, W.z) ? 'Stay out of the red: that is where the staff are looking. Press E on a green ring' : 'Inside Bicycle Centers of Bothell'; if (n) { at = [n.x, 14.4, n.z]; tag = 'BUG'; } }
     else if (!this.rift && !P.on) { const g = this.careers.goal(); if (g) ({ text, sub, at = null, tag = '' } = g); }
     else if (this.rift && !this.rift.closing && this.mighty && !this.ascend) { text = 'Fly into the portal'; sub = 'Y to fly, Space to climb, Shift to go faster'; at = [this.rift.x, this.rift.y, this.rift.z]; tag = 'PORTAL'; }
     const g = this.el.goal; if (text !== this.goalText) { this.goalText = text; g.innerHTML = text ? `${text}<small>${sub}</small>` : ''; } else if (text) g.querySelector('small').textContent = sub; g.style.display = text ? 'block' : 'none';
@@ -500,19 +501,27 @@ export class Legends {
   recruited() {
     this.data.agent = 1; this.keep(); const W = this.C.player.walker, x = W.x + Math.sin(W.h + 2) * 2.2, z = W.z + Math.cos(W.h + 2) * 2.2; if (this.agent) this.drop(this.agent); this.agent = this.npc({ ...anyLook(5), top: 7, legs: 3, shoes: 3, glasses: 3, hat: 0, bag: 0, suit: { topColour: '#101216', legsColour: '#101216' } }, x, this.C.ground.height(x, z, W.y + 1), z, Math.atan2(W.x - x, W.z - z), 'Agent Reyes'); this.agent.t = 22;
     const [dx, dz] = shopOut(0, 2); this.lines([['Agent Reyes', 'Nobody has solved that wall in eleven years. The Secret Service could use somebody like you.'], ['Agent Reyes', 'First job: get inside Bicycle Centers of Bothell and plant three bugs. Do not let the staff see you.'], ['Agent Reyes', 'Do it and you get a badge, and a car with a few extras.']]);
-    this.mission = { bugs: [[-5.2, -2.6], [5.6, -6.6], [0.6, -9.0]].map(([a, b]) => { const [x2, z2] = shopOut(a, b), m = shapes.ringMark(0.5, '#5bff8a'); m.position.set(x2, 13.86 + 0.12, z2); this.C.scene.add(m); return { x: x2, z: z2, m, done: false }; }), sus: 0, failed: false, out: 0 };
+    this.mission = { bugs: this.bugSpots().map(([x2, z2]) => { const m = shapes.ringMark(0.5, '#5bff8a'); m.position.set(x2, 13.86 + 0.12, z2); this.C.scene.add(m); return { x: x2, z: z2, m, done: false }; }), sus: 0, failed: false, out: 0, cones: this.cones() };
     this.C.setRoute?.({ x: dx, z: dz, name: 'Bicycle Centers of Bothell' });
   }
   lines(list, secs = 5) { list.forEach(([who, t], i) => setTimeout(() => this.line(`<b>${who}:</b> ${t}`, secs), i * secs * 1000)); }
+  /** Where each of the staff can see: a red wedge on the shop floor, so it is clear where not to be. */
+  cones() { const out = []; for (const c of crew()) { const g = new THREE.Mesh(new THREE.CircleGeometry(SEE_R, 28, c.h - Math.PI / 2 - SEE_A, SEE_A * 2), new THREE.MeshBasicMaterial({ color: '#ff3030', transparent: true, opacity: 0.32, depthWrite: false })); g.rotation.x = -Math.PI / 2; g.position.set(c.x, 13.86 + 0.04, c.z); this.C.scene.add(g); out.push(g); } return out; }
+  seenBy(x, z) { let look = 0; for (const c of crew()) { const d = hyp(x - c.x, z - c.z); if (d > SEE_R) continue; const a = Math.abs(wrap(Math.atan2(x - c.x, z - c.z) - c.h)); if (a < SEE_A) look = Math.max(look, 1.2 - d / SEE_R); } return look; }
+  /** Three places for the bugs that nobody is looking at, well apart, on open floor. */
+  bugSpots() {
+    const g = this.C.ground, ok = []; for (let a = -6.5; a <= 6.5; a += 0.7) for (let b = -10.5; b <= 4.5; b += 0.7) { const [x, z] = shopOut(a, b); if (!inShop(x, z) || g.hit(x, z, 0.35, 13.86 + 0.4)) continue; if (crew().some((c) => hyp(x - c.x, z - c.z) < 2.4)) continue; let safe = true; for (const c of crew()) { const d = hyp(x - c.x, z - c.z), q = Math.abs(wrap(Math.atan2(x - c.x, z - c.z) - c.h)); if (d < SEE_R + 1.2 && q < SEE_A + 0.35) safe = false; } if (safe) ok.push([x, z]); }
+    if (ok.length < 3) return [[-5.2, -2.6], [5.6, -6.6], [0.6, -9.0]].map(([a, b]) => shopOut(a, b)); const pick = [ok[Math.floor(ok.length / 2)]]; while (pick.length < 3) { let best = null, bd = -1; for (const q of ok) { const d = Math.min(...pick.map((p) => hyp(p[0] - q[0], p[1] - q[1]))); if (d > bd) { bd = d; best = q; } } pick.push(best); } return pick;
+  }
   stepMission(dt) {
     const M = this.mission; if (!M) return; const W = this.C.player.walker, inside = inShop(W.x, W.z); for (const q of M.bugs) if (!q.done) { q.m.visible = !M.failed; q.m.material.opacity = 0.5 + 0.4 * Math.sin(this.t * 5); }
     if (!inside) { if (M.failed && (M.out += dt) > 3) { M.failed = false; M.sus = 0; M.out = 0; for (const q of M.bugs) { q.done = false; } this.C.toast('Try again: the bugs have to go in without anybody seeing'); } return; }
-    if (M.failed) return; let look = 0; for (const c of crew()) { const d = hyp(W.x - c.x, W.z - c.z); if (d > 6.5) continue; const a = Math.abs(wrap(Math.atan2(W.x - c.x, W.z - c.z) - c.h)); if (a < 0.95) look = Math.max(look, 1.3 - d / 6.5); }
-    M.sus = clamp(M.sus + (look ? look * dt * 0.75 : -dt * 0.25), 0, 1); if (look || M.sus > 0.05) this.line(`Suspicion <b>${'■'.repeat(Math.round(M.sus * 8))}${'□'.repeat(8 - Math.round(M.sus * 8))}</b>`, 0.6);
-    if (M.sus >= 1) { M.failed = true; this.line('<b>Andy:</b> Hey, what are you doing back there? <br>Mission failed. Walk out and come back.', 5); }
+    if (M.failed) return; const look = this.seenBy(W.x, W.z), still = hyp(W.vx || 0, W.vz || 0) < 0.4; for (const c of M.cones) c.material.opacity = look ? 0.5 : 0.32;
+    M.sus = clamp(M.sus + (look ? look * dt * (still ? 0.22 : 0.45) : -dt * 0.4), 0, 1); if (look || M.sus > 0.05) this.line(`Suspicion <b>${'■'.repeat(Math.round(M.sus * 8))}${'□'.repeat(8 - Math.round(M.sus * 8))}</b>`, 0.6);
+    if (M.sus >= 1) { M.failed = true; this.line('<b>Andy:</b> Hey, what are you doing back there? <br>Mission failed. Walk out and come back. Keep out of the red.', 5); }
   }
   missionDone() {
-    for (const q of this.mission.bugs) q.m.removeFromParent(); this.mission = null; this.data.agent = 2; this.keep(); this.pay(3000);
+    for (const q of this.mission.bugs) q.m.removeFromParent(); for (const c of this.mission.cones || []) { c.removeFromParent(); c.geometry.dispose(); c.material.dispose(); } this.mission = null; this.data.agent = 2; this.keep(); this.pay(3000);
     this.C.toast('Mission complete: $3,000'); this.lines([['Agent Reyes', 'Clean work. Welcome to the Secret Service.'], ['Agent Reyes', 'Press 0 to show your badge when the police are after you. Agency cars wait by the wall at Cascadia.']], 6);
   }
   agencyCar() {
